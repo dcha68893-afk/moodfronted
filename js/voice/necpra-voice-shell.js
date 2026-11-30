@@ -12,9 +12,21 @@
 
   async function forward(page, result, mode, timeoutMs) {
     var host = cfg.host(), f = frameFor(page); if (!host || !f) return false;
-    if (!host.hasSession(f)) { if (!(await host.waitForSession(f, 15000))) return false; }   /* a module opened for the first time can take several seconds to boot */
+    // Navigation can create/reload an iframe. A voice hello handshake alone is not enough:
+    // wait until the destination document has finished executing its module scripts first.
+    try {
+      var fd = f.contentDocument;
+      if (!fd || fd.readyState !== 'complete') {
+        await new Promise(function (resolve) {
+          var settled = false, finish = function () { if (settled) return; settled = true; f.removeEventListener('load', finish); resolve(); };
+          f.addEventListener('load', finish, { once: true });
+          root.setTimeout(finish, 15000);
+        });
+      }
+    } catch (_) {}
+    if (!host.hasSession(f)) { if (!(await host.waitForSession(f, 15000))) return false; }
     var r = await host.sendIntent(f, { transcript: result.transcript, lang: result.lang, mode: mode || result.mode }, timeoutMs);
-    return !!r.handled;
+    return !!(r && r.handled);
   }
   // Is this bare "open Denis" really a person? Ask Messenger WITHOUT leaving the current screen (probe = look up only).
   async function isContact(result) {

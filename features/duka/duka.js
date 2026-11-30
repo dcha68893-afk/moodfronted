@@ -2637,7 +2637,18 @@ window.__necpraDukaVoice = {
   },
   // a spoken request forwarded by the app shell while this screen is open
   onIntent: async function (text) {
-    if (!S.shopId) return false;
+    // Duka boot() restores the active shop asynchronously. A command can arrive after
+    // the iframe handshake but before that restore finishes; wait briefly instead of
+    // returning false and letting the shell announce a misleading "not understood".
+    if (!S.shopId) {
+      for (var waitShop = 0; waitShop < 20 && !S.shopId; waitShop++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 250); });
+      }
+    }
+    if (!S.shopId) {
+      vSay(T('Your shop is still loading. Please try that request again in a moment.', 'Duka lako bado linapakia. Tafadhali jaribu tena baada ya muda mfupi.'));
+      return true;
+    }
     S.va.remote = true; S.va.spoke = true;
     // Answer inventory totals directly from this signed-in shop's live product
     // endpoint. Do not depend on the local assistant's action-label vocabulary.

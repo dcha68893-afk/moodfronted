@@ -1,6 +1,31 @@
 (function () {
   'use strict';
-  if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
+  if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) {
+    // Capacitor's bridge can become available after this script executes when Android resumes a WebView.
+    // Do not silently abandon native session restoration: retry this same script once the bridge is ready.
+    var nativeUa = /NecpraApp\\//i.test((window.navigator && window.navigator.userAgent) || '');
+    var currentScript = document.currentScript;
+    if (nativeUa && currentScript && currentScript.src && !window.__necpraNativeInitDeferred) {
+      window.__necpraNativeInitDeferred = true;
+      var attempts = 0;
+      var retryTimer = window.setInterval(function () {
+        attempts++;
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+          window.clearInterval(retryTimer);
+          window.__necpraNativeInitDeferred = false;
+          var retry = document.createElement('script');
+          retry.src = currentScript.src;
+          retry.async = false;
+          (document.head || document.documentElement).appendChild(retry);
+        } else if (attempts >= 200) {
+          window.clearInterval(retryTimer);
+          window.__necpraNativeInitDeferred = false;
+          console.warn('[native-auth] Capacitor bridge did not become ready; native session restore was not started.');
+        }
+      }, 50);
+    }
+    return;
+  }
 
   var Plugins = window.Capacitor.Plugins || {};
 
