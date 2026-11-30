@@ -56,7 +56,7 @@
       </div>
 
       <div class="download">
-        <a id="apkButton" class="btn primary" href="https://nexorah-xnv6.onrender.com/download/necpra-android.apk">Download Android App</a>
+        <a id="apkButton" class="btn primary" href="https://github.com/dcha68893-afk/moodfronted/releases/latest/download/necpra-android.apk">Download Android App</a>
         <a class="btn secondary" href="/">Open Necpra Web</a>
       </div>
       <div id="notice" class="notice"></div>
@@ -83,37 +83,20 @@
 
   <script>
     (function(){
-      var apkUrl='https://nexorah-xnv6.onrender.com/download/necpra-android.apk';
       var btn=document.getElementById('apkButton');
       var notice=document.getElementById('notice');
       var version=document.getElementById('version');
 
-      function showNotice(message){
-        notice.textContent=message;
+      // GitHub Actions publishes each successful signed build as a Release.
+      // Use the stable latest-release asset URL instead of a Render proxy that
+      // may not yet have picked up the newest published APK.
+      version.textContent='Latest signed APK';
+
+      if(!/Android/i.test(navigator.userAgent||'')){
+        notice.textContent='You are viewing this page on a non-Android device. The APK is intended for Android phones and tablets. You can still send this page to an Android device.';
         notice.style.display='block';
       }
 
-      if(!/Android/i.test(navigator.userAgent||'')){
-        showNotice('You are viewing this page on a non-Android device. The APK is intended for Android phones and tablets. You can still send this page to an Android device.');
-      }
-
-      fetch(apkUrl,{method:'HEAD',cache:'no-store'}).then(function(r){
-        if(r.ok){
-          var size=r.headers.get('content-length');
-          var label='APK ready';
-          if(size) label+=' · '+(Number(size)/1048576).toFixed(1)+' MB';
-          version.textContent=label;
-        }else{
-          btn.classList.add('disabled');
-          showNotice('The download page is live, but no latest signed APK has been published yet. Run the Android release workflow to publish it.');
-          version.textContent='APK awaiting publication';
-        }
-      }).catch(function(){
-        version.textContent='APK status unavailable';
-      });
-
-      // Start the latest signed APK directly. The release asset is the stable
-      // download endpoint maintained by the Necpra Android release pipeline.
       btn.addEventListener('click',function(){
         btn.textContent='Opening download…';
         setTimeout(function(){ btn.textContent='Download Android App'; },1500);
