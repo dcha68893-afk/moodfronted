@@ -27,6 +27,11 @@
     var s = clean(input).replace(/[.!?,]+$/, ''), n = I.norm(s), m;
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, ''); n = I.norm(s);
     if ((m = /^(?:post|share|add|put|weka|chapisha)\s+(?:a\s+|new\s+)*(?:status|moment|story|hali)\s*(?:saying|that|:|kwamba)?\s*(.*)$/i.exec(s)) || (m = /^(?:update|change|set|badilisha)\s+my\s+status\s+(?:to|kuwa)\s+(.+)$/i.exec(s))) return { type: 'post', text: clean(m[1]) };
+    if ((m = /^(?:post|share|put|add|weka|chapisha)\s+(.+?)\s+(?:to|on|in|as|into|kwenye|kama)\s+(?:my\s+|a\s+|new\s+)*(?:status|moment|story|hali)$/i.exec(s))) {   // "post hello to status", "post this word on my status"
+      var body = clean(m[1]).replace(/^(?:the\s+)?(?:following\s+)?(?:words?|text|message|this)\s*(?:saying|that|:)?\s*/i, '');
+      if (/^(?:this|the|that)?\s*(?:word|words|text|message|thing)?$/i.test(body)) body = '';   // "post this word to status": the words come next, ask for them
+      return { type: 'post', text: clean(body) };
+    }
     if (/^(?:new|create|add|start)\s+(?:a\s+)?(?:status|moment)$/.test(n)) return { type: 'post', text: '' };
     // Your OWN status: "show my status" (used to find nothing because "my" is not a person) and "who viewed my status" (viewer names only the owner may see).
     if (/^(?:who|nani)\b.*\b(?:viewed|seen|saw|watched|looked at|views?|ameona|wameona|wametazama|walioona|walitazama)\b.*\b(?:my|yangu)\b.*\b(?:status|statuses|moment|story|hali)\b/.test(n) || /^(?:how many (?:views|people (?:viewed|saw|watched))|my status views|views on my status|idadi ya waliotazama hali yangu)\b/.test(n)) return { type: 'viewers' };

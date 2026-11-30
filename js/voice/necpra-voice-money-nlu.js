@@ -36,7 +36,10 @@
       ['newRequest', /^(?:(?:please )?(?:open|start|show|create|new|fungua|anza|unda) )?(?:a )?(?:new )?(?:payment request|money request|request money|pay for someone|ask someone to pay|omba pesa)(?: screen| page)?$/]
     ];
     for (var ai = 0; ai < ACTIONS.length; ai++) if (ACTIONS[ai][1].test(s)) return { type: 'action', action: ACTIONS[ai][0] };
-    if (/(outstanding|still owe|balance due|remaining|bado|deni la chama|nadaiwa|unpaid)/.test(s) && /(chama|circle|contribution|michango|mchango|kikundi)/.test(s)) return { type: 'chama_outstanding' };
+    if (/(outstanding|still owe|balance due|remaining|bado|deni la chama|nadaiwa|unpaid|(?:am i|is any(?:thing)?|what is|what s) due|next contribution|contribution due|michango inayodaiwa)/.test(s) && /(chama|circle|contribution|michango|mchango|kikundi)/.test(s)) return { type: 'chama_outstanding' };
+    if (/(how many|number of|count|idadi|ngapi)/.test(s) && /(chamas?|circles?|vikundi)/.test(s)) return { type: 'chama_count' };
+    if (/(how much|progress|status|saved|saving|nimeweka|nimehifadhi|kiasi|how are)/.test(s) && /(savings?|goals?|saved|akiba|malengo|lengo)/.test(s) && !/(new|create|open|start|unda|anza|fungua)/.test(s)) return { type: 'goals' };
+    if (/(pending|waiting|incoming|outgoing|how many|any|kuna|ngapi|zinazosubiri|bado)/.test(s) && /(payment requests?|money requests?|requests?|maombi)/.test(s) && !/(new|create|make|send|omba|unda)/.test(s)) return { type: 'requests_pending' };
     if (/(contribut|michango|mchango)/.test(s) && /(month|mwezi|this month)/.test(s)) return { type: 'chama_month' };
     if (/(how much|kiasi gani|ni kiasi|nimetumia).*(spen[dt]|used|nimetumia|matumizi)|(spent|spending|matumizi)/.test(s) && /(today|leo|month|mwezi|spen|matumizi|nimetumia)/.test(s)) return { type: 'spent', period: /(month|mwezi)/.test(s) ? 'month' : 'today' };
     if (/(how much|kiasi).*(received|got|came in|nimepokea|nimepata)/.test(s)) return { type: 'received' };

@@ -95,6 +95,7 @@
       ensurePermission: function () { return Promise.resolve(true); }, // the browser prompts on start()
       createRun: function (cfg, cb) {
         var rec = new Ctor(), seen = {};
+        try { if (root.navigator && root.navigator.onLine === false && 'processLocally' in rec) rec.processLocally = true; } catch (_) {}   // offline: use on-device recognition where the browser offers it
         rec.lang = cfg.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5; // the recogniser's runner-up guesses let a command still match when the top guess mishears one word
         rec.onaudiostart = function () { cb.audio(); };
         rec.onspeechstart = function () { cb.activity(); };

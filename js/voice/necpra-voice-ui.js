@@ -26,7 +26,18 @@
   function T(en, s) { return sw() ? s : en; }
   function el(tag, attrs, text) { var e = doc.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
   function liveRegion() { var r = doc.getElementById('nv-live'); if (!r) { r = el('div', { id: 'nv-live', 'aria-live': 'polite', role: 'status', style: 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden' }); doc.body.appendChild(r); } return r; }
-  function announce(t) { liveRegion().textContent = ''; setTimeout(function () { liveRegion().textContent = t; }, 30); }
+  // An answer must never depend on the phone being able to speak: the live region above is invisible (screen readers only), so every announcement is ALSO
+  // shown as a short on-screen message. (Not while the capture sheet is open: it already shows its own status text.)
+  var toastEl = null, toastT = 0;
+  function showToast(t) {
+    try {
+      t = String(t == null ? '' : t).trim(); if (!t || doc.querySelector('.nv-ov')) return;
+      if (!toastEl || !toastEl.isConnected) { toastEl = el('div', { class: 'nv-toast', 'aria-hidden': 'true', style: 'position:fixed;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:2147483000;max-width:560px;margin:0 auto;padding:12px 16px;border-radius:14px;background:rgba(20,24,33,.95);color:#fff;font:500 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;display:none' }); doc.body.appendChild(toastEl); }
+      toastEl.textContent = t; toastEl.style.display = 'block'; root.clearTimeout(toastT);
+      toastT = root.setTimeout(function () { if (toastEl) toastEl.style.display = 'none'; }, Math.min(12000, 3500 + t.length * 55));
+    } catch (_) {}
+  }
+  function announce(t) { liveRegion().textContent = ''; setTimeout(function () { liveRegion().textContent = t; }, 30); showToast(t); }
 
   var STATE_LABEL = function (s) { return ({ idle: T('Ready', 'Tayari'), requesting: T('Starting microphone…', 'Inawasha kipaza sauti…'), listening: T('Listening', 'Inasikiliza'), processing: T('Processing…', 'Inachakata…'), error: T('Problem', 'Tatizo') })[s] || s; };
 
@@ -127,6 +138,12 @@
         // failure: keep the sheet open so nothing is lost, explain, and offer retry or use of the partial text
         closed = false; message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
         st.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf);
+        if ((o.mode || 'dictation') === 'command' || r.error === 'offline' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
+          var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:10px 12px;font:inherit;border-radius:10px;border:1px solid rgba(128,128,128,.5)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button' }, T('Go', 'Nenda'));
+          var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, { ok: true, reason: 'typed', transcript: v, partial: false, message: null, error: null, segments: [{ text: v }], uncertain: [] })); };
+          tGo.onclick = goTyped; tIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goTyped(); } };
+          tRow.appendChild(tIn); tRow.appendChild(tGo); sh.insertBefore(tRow, row);
+        }
         bFinish.textContent = r.transcript ? T('Use what I heard', 'Tumia nilichosikia') : T('Close', 'Funga'); bRepeat.textContent = T('Try again', 'Jaribu tena');
         bFinish.onclick = function () { closed = false; close(r.transcript ? Object.assign({}, r, { ok: true, reason: 'partial-accepted', partial: true }) : r); };
         bCancel.onclick = function () { V.clearRecovery(); close(Object.assign({}, r, { cancelled: true })); };

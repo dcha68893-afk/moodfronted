@@ -1232,7 +1232,27 @@
     } catch (_) { return false; }
   }
 
+  // RETURNING-USER FAST PATH (installed app opened on the landing page): index.html's head script only skips the landing page when the
+  // WebView still holds the 'ever authenticated' marker. If that marker was lost (storage cleared / WebView reset) while the native secure
+  // session still exists, the landing page painted. Ask the native layer - it is the authority - and go straight into the app.
   function installNativeAuthLaunch() {
+    if (!window.NecpraNative || !window.NecpraNative.authGetSession) return installNativeAuthLaunchMain();
+    if (!document.getElementById('landingScreen')) return;
+    if (/[?&](reason|logout|force)=/.test(window.location.search)) return installNativeAuthLaunchMain();   // explicit logout / expired session: show login
+    if (window.__necpraNativeResumeChecked) return;
+    window.__necpraNativeResumeChecked = true;
+    try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the landing page while we ask
+    var fallback = function () { showWebLandingAgain(); installNativeAuthLaunchMain(); };
+    Promise.resolve().then(function () { return window.NecpraNative.authGetSession(); }).then(function (s) {
+      if (s && s.hasSession) {
+        try { localStorage.setItem('kynecta_ever_authenticated', '1'); } catch (_) {}
+        window.location.replace('chat.html');
+        return;
+      }
+      fallback();
+    }, fallback);
+  }
+  function installNativeAuthLaunchMain() {
     if (!window.NecpraNative || !window.NecpraNative.openNativeAuth) return;
     if (window.__necpraAuthLaunchInstalled) return;
     if (!document.getElementById('landingScreen')) return;            // only the landing/login page (index.html)

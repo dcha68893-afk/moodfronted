@@ -13,7 +13,7 @@
 
   // Private figures: always shown on screen; spoken only if the user enabled "Allow reading private info aloud".
   async function tell(en, sw) {
-    var m = T(en, sw); UI.announce(m); if (A.toast) A.toast(m);
+    var m = T(en, sw); UI.announce(m);
     var spoken = await V.speak(m, { sensitive: true });
     if (!spoken) await V.speak(T('It is shown on your screen. To hear private amounts read aloud, turn on “Allow reading private info aloud” in voice settings.', 'Imeonyeshwa kwenye skrini. Ili kusikia kiasi cha siri kikisomwa, washa “Ruhusu kusoma taarifa za siri” kwenye mipangilio ya sauti.'));
   }
@@ -76,6 +76,21 @@
         var dues = ((so.overview && so.overview.dues) || []).map(function (d) { return T('You owe ', 'Unadaiwa ') + ksh(d.amount) + T(' for ', ' kwa ') + d.name; });
         if (!parts.length && !dues.length) { await plain('None of your chamas has a target or a contribution due.', 'Hakuna chama yenye lengo au mchango unaodaiwa.'); return true; }
         await tell('Still outstanding: ' + parts.concat(dues).join('; ') + '.', 'Bado kinadaiwa: ' + parts.concat(dues).join('; ') + '.'); return true;
+      }
+      if (it.type === 'chama_count') {
+        A.setTab('circles'); var sc = await ready(), cl = sc.circles || [];
+        await plain('You are in ' + cl.length + (cl.length === 1 ? ' chama' : ' chamas') + (cl.length ? ': ' + cl.slice(0, 5).map(function (c) { return c.name; }).join(', ') + '.' : '.'), 'Uko kwenye chama ' + cl.length + (cl.length ? ': ' + cl.slice(0, 5).map(function (c) { return c.name; }).join(', ') + '.' : '.')); return true;
+      }
+      if (it.type === 'goals') {
+        A.setTab('goals'); var sg = await ready(), gl = (sg.goals || []).filter(function (g) { return !g.status || g.status === 'active'; });
+        if (!gl.length) { await plain('You have no savings goals yet. Say new savings goal to create one.', 'Huna malengo ya akiba bado. Sema lengo jipya la akiba kuunda.'); return true; }
+        var tot = gl.reduce(function (n, g) { return n + Number(g.saved || 0); }, 0);
+        var parts2 = gl.slice(0, 3).map(function (g) { return g.name + ': ' + ksh(g.saved) + (Number(g.target) > 0 ? ' ' + T('of ', 'ya ') + ksh(g.target) : ''); });
+        await tell('You have ' + gl.length + (gl.length === 1 ? ' savings goal' : ' savings goals') + ' with ' + ksh(tot) + ' saved. ' + parts2.join('; ') + '.', 'Una malengo ' + gl.length + ' ya akiba yenye ' + ksh(tot) + '. ' + parts2.join('; ') + '.'); return true;
+      }
+      if (it.type === 'requests_pending') {
+        A.setTab('requests'); var sr = await ready(), pin = (sr.incoming || []).filter(function (r) { return r.status === 'requested'; }).length, pout = (sr.outgoing || []).filter(function (r) { return r.status === 'requested'; }).length;
+        await plain('You have ' + pin + ' incoming and ' + pout + ' outgoing pending payment ' + (pin + pout === 1 ? 'request' : 'requests') + '.', 'Una maombi ' + pin + ' yanayokuja na ' + pout + ' yanayotoka yanayosubiri.'); return true;
       }
       if (it.type === 'prepare_transfer') {
         var to = it.to;

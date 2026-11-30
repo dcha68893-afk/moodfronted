@@ -7,6 +7,8 @@
   function T(en, s) { return sw() ? s : en; }
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function frameFor(page) { return doc.getElementById(page + 'Iframe'); }
+  // Words that name one of DUKA's OWN tabs. While DUKA is open these belong to DUKA ("open money" = its Money tab, "open settings" = My shop), not to module navigation.
+  var DUKA_OWN = /^(?:please\s+|tafadhali\s+)?(?:open|go to|show(?: me)?|take me to|switch to|fungua|nenda kwa|nionyeshe)\s+(?:the\s+|my\s+)?(?:money|settings|shop settings|my shop|sales|products|expenses|reports?|suppliers?|debts|waste|sell|dashboard|buy together|financing)(?:\s+(?:tab|screen|page|section))?$/i;
 
   async function forward(page, result, mode, timeoutMs) {
     var host = cfg.host(), f = frameFor(page); if (!host || !f) return false;
@@ -135,6 +137,10 @@
       if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'executed', lang: result.lang }); return true; }
       if (previousPage && previousPage !== 'tools') cfg.navigate(previousPage);
     }
+    // IN-MODULE FIRST: the screen the user is looking at gets the first chance at words naming its own tabs, before module navigation can swallow them.
+    if (cfg.getPage() === 'tools' && DUKA_OWN.test(clean(text)) && cfg.allowedPages.indexOf('tools') >= 0) {
+      if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
     var nav = I.parseNav(text);
     if (nav && nav.type === 'back') { V.audit('voice.nav', { module: 'shell', outcome: 'executed', lang: result.lang }); (cfg.back || function () { root.history.back(); })(); return true; }
     if (nav && nav.type === 'navigate') {
@@ -145,7 +151,10 @@
       return true;
     }
     if (oc && oc.soft && cfg.allowedPages.indexOf('messages') >= 0) { // bare "open Denis": only a chat if Denis is a real contact
-      var here = cfg.getPage(), known = here === 'messages' ? true : await isContact(result);
+      var here = cfg.getPage();
+      // A bare "open <something>" inside DUKA / Wallet is far more likely one of that screen's own features than a person: let the open screen try first (no Messenger round trip, no screen switching).
+      if ((here === 'tools' || here === 'money') && await forward(here, result)) return true;
+      var known = here === 'messages' ? true : await isContact(result);
       if (known === true || known === null) {                          // null: Messenger not loaded yet, so try it and come back if it is not a person
         if (here !== 'messages') cfg.navigate('messages');
         if (await forward('messages', result)) return true;
@@ -172,7 +181,7 @@
       } else if (local && local.kind === 'need') { V.speak(local.say, { force: true }); return true; }   // the action is clear but the name/amount is missing
     }
     // (2) NECPRA Intelligence Engine on our own backend (free, no third-party AI; only if the backend has it on and the user allows it). Silent no-op when off, offline, slow or unsure.
-    if (!result.__understood && !result.usedAlternative && root.NecpraVoiceUnderstand) {
+    if (!result.__understood && !result.usedAlternative && root.NecpraVoiceUnderstand && !(root.navigator && root.navigator.onLine === false)) {   // the Intelligence Engine needs the network: offline, skip it silently
       // FIX (NO SIGN OF LIFE WHILE THE HELPER THINKS): say so after 1.5s instead of staying silent.
       var _wait = setTimeout(function () { try { V.speak(T('One moment…', 'Subiri kidogo…'), { force: true }); } catch (_) {} }, 1500);
       var u; try { u = await root.NecpraVoiceUnderstand.rewrite(result, page); } finally { clearTimeout(_wait); }

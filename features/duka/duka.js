@@ -1780,7 +1780,7 @@ var EX = (function () {
     var u = new Uint8Array(out.length); for (i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255;
     return u;
   }
-  return { xlsx: xlsx, pdf: pdf, crc32: crc32 };
+  return { xlsx: xlsx, pdf: pdf, crc32: crc32, money: money };
 })();
 async function exSave(name, mime, bytes) {
   try {
@@ -1794,7 +1794,7 @@ async function exSave(name, mime, bytes) {
 function exStamp() { return 'Generated ' + new Date().toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
 /* The figures for each export come only from what is already loaded from real records; nothing is estimated or invented here. */
 function exDoc(kind) {
-  var sh = shop(), sn = sh ? sh.name : 'Shop', M = 'money', doc = { stamp: exStamp(), lines: [sn], sheets: [] };
+  var sh = shop(), sn = sh ? sh.name : 'Shop', M = 'money', money = EX.money, doc = { stamp: exStamp(), lines: [sn], sheets: [] };
   if (S.staleAt) doc.lines.push('Note: these figures were saved on this phone on ' + fmtWhen(new Date(S.staleAt).toISOString()) + ' and may be out of date.');
   if (kind === 'rep') {
     var d = S.fd && S.fd.rep; if (!d) return null; var t = d.totals, ps = d.position;
