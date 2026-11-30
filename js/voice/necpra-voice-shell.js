@@ -170,6 +170,15 @@
     }
     var page = cfg.getPage(), done = page ? await forward(page, result) : false; // anything else goes to the screen the user is looking at
     if (done) return true;
+    // Route data/action questions to the owning module BEFORE optional network AI. This keeps ordinary
+    // cross-module requests working even when the user is offline or the AI helper is disabled/slow.
+    var topic = I.topicOf ? I.topicOf(text) : null;
+    if (topic && topic !== page && cfg.allowedPages.indexOf(topic) >= 0) {
+      var questionPreviousPage = page;
+      cfg.navigate(topic);
+      if (await forward(topic, result)) { V.audit('voice.nav', { module: topic, outcome: 'answered-natural-question', lang: result.lang }); return true; }
+      if (questionPreviousPage && cfg.getPage() !== questionPreviousPage) cfg.navigate(questionPreviousPage);
+    }
     // Nothing on screen understood it. (1) Free in-app understanding: many ways of saying each action, English / Kiswahili / Sheng, no network.
     // It yields a canonical phrase that the screens' own handlers parse, so their confirmations and privacy rules still apply.
     var NLU = root.NecpraVoiceNLU;
@@ -189,17 +198,6 @@
       if (u && u.phrase && (await runUnderstood(u, result, page))) return true;
     }
     if (!result.__understood && !result.usedAlternative && NLU && V.getSettings().logUnheard) NLU.logUnheard(result.transcript);   // opt-in, stays on the phone
-    // Natural data questions ("how many friends?", "what is my balance?",
-    // "who viewed my status?", "how many members are in this group?") go to
-    // the module that owns the data. Preserve the words so its own handler can
-    // query the authenticated account and speak the result.
-    var topic = I.topicOf ? I.topicOf(text) : null;
-    if (topic && topic !== page && cfg.allowedPages.indexOf(topic) >= 0) {
-      var questionPreviousPage = page;
-      cfg.navigate(topic);
-      if (await forward(topic, result)) { V.audit('voice.nav', { module: topic, outcome: 'answered-natural-question', lang: result.lang }); return true; }
-      if (questionPreviousPage && cfg.getPage() !== questionPreviousPage) cfg.navigate(questionPreviousPage);
-    }
     return false; // not something any screen could do: the caller says so honestly and points to "what can you do" (never a made-up answer)
   }
 

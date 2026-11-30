@@ -1131,7 +1131,7 @@
     // ONE-SCREEN LAUNCH: while index.html is still deciding between "go to chat" and "show landing", keep the native splash up so
     // the user never sees the landing page flash or a second loading screen. Gives up after ~4s so it can never get stuck.
     try {
-      if (document.documentElement.classList.contains('necpra-native-auth-pending') && splashTries++ < 30) { setTimeout(hideSplash, 150); return; }
+      if (document.documentElement.classList.contains('necpra-native-auth-pending') && splashTries++ < 80) { setTimeout(hideSplash, 150); return; }
     } catch (_) {}
     try { SplashScreen.hide({ fadeOutDuration: 150 }).catch(function () {}); } catch (_) {}
   }
@@ -1167,7 +1167,7 @@
   }
 
   function showWebLandingAgain() {
-    try { document.documentElement.classList.remove('necpra-native-auth-pending'); } catch (_) {}
+    try { if (typeof window.__necpraRevealLanding === 'function') window.__necpraRevealLanding(); else document.documentElement.classList.remove('necpra-native-auth-pending'); } catch (_) {}
   }
 
   function waitFor(test, ms) {
@@ -1249,14 +1249,21 @@
     window.__necpraNativeResumeChecked = true;
     try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the landing page while we ask
     var fallback = function () { showWebLandingAgain(); installNativeAuthLaunchMain(); };
-    Promise.resolve().then(function () { return window.NecpraNative.authGetSession(); }).then(function (s) {
+    // Secure-store restoration can stall briefly while Android/WebView resumes. Bound the wait, but do not
+    // reveal the landing page on an arbitrary short timer while a valid session is still being restored.
+    var authTimer = null;
+    var sessionCheck = Promise.race([
+      Promise.resolve().then(function () { return window.NecpraNative.authGetSession(); }),
+      new Promise(function (_, reject) { authTimer = setTimeout(function () { reject(new Error('Native session restore timed out')); }, 8000); })
+    ]);
+    sessionCheck.then(function (s) {
       if (s && s.hasSession) {
         try { localStorage.setItem('kynecta_ever_authenticated', '1'); } catch (_) {}
         window.location.replace('chat.html');
         return;
       }
       fallback();
-    }, fallback);
+    }, fallback).then(function () { if (authTimer) clearTimeout(authTimer); });
   }
   function installNativeAuthLaunchMain() {
     if (!window.NecpraNative || !window.NecpraNative.openNativeAuth) return;
@@ -1287,5 +1294,5 @@
     }, { once: true });
   }
 
-  setTimeout(hideSplash, 4000);
+  setTimeout(hideSplash, 12000);
 })();
