@@ -32,7 +32,7 @@ jobs:
           java-version: '21'
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Build live frontend
         run: npm run build
