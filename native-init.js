@@ -1125,9 +1125,15 @@
     } catch (_) {}
   }
 
+  var splashTries = 0;
   function hideSplash() {
     if (!SplashScreen) return;
-    try { SplashScreen.hide({ fadeOutDuration: 200 }).catch(function () {}); } catch (_) {}
+    // ONE-SCREEN LAUNCH: while index.html is still deciding between "go to chat" and "show landing", keep the native splash up so
+    // the user never sees the landing page flash or a second loading screen. Gives up after ~4s so it can never get stuck.
+    try {
+      if (document.documentElement.classList.contains('necpra-native-auth-pending') && splashTries++ < 30) { setTimeout(hideSplash, 150); return; }
+    } catch (_) {}
+    try { SplashScreen.hide({ fadeOutDuration: 150 }).catch(function () {}); } catch (_) {}
   }
 
   // ---------------------------------------------------------------------------------------------

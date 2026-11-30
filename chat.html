@@ -652,11 +652,10 @@
             backdrop-filter: blur(4px);
             z-index: 10001;
             display: flex;
-            align-items: flex-end;
+            align-items:center;
             visibility: hidden;
             opacity: 0;
-            transition: opacity 0.25s, visibility 0.25s;
-        }
+            transition: opacity 0.25s, visibility 0.25s;padding:16px;box-sizing:border-box;}
         #profileEditPanel.active {
             visibility: visible;
             opacity: 1;
@@ -665,7 +664,7 @@
             width: 100%;
             max-height: 90vh;
             background: #fff;
-            border-radius: 28px 28px 0 0;
+            border-radius:28px;
             overflow-y: auto;
             transform: translateY(40px);
             transition: transform 0.28s cubic-bezier(0.34,1.2,0.64,1);
@@ -1576,6 +1575,11 @@
          manifest.json ships for the installed PWA) under the real product name,
          with a plain tile kept only as an onerror fallback so the screen never
          goes blank if the image 404s. -->
+    <script>
+    /* ONE-SCREEN LAUNCH: in the installed app the native splash (or the OS app-start screen) is already the loading screen,
+       so the in-page "Necpra Loading..." screen is skipped instead of being shown as a second screen. Plain browser tabs keep it. */
+    (function(){try{var n=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;if(n||s){var st=document.createElement("style");st.textContent="#loadingScreen{display:none!important}";document.head.appendChild(st);}}catch(_){}})();
+    </script>
     <div id="loadingScreen">
         <div style="text-align: center;">
             <img src="/icons/necpra-192.png" alt="Necpra"

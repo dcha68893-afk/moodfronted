@@ -282,7 +282,7 @@ async function saveNewProduct(btn) {
   busy(btn, true, 'Saving…');
   try {
     var w = await write({ type: 'product.create', id: o.id, path: '/shops/' + S.shopId + '/products', body: o, label: 'Add product: ' + o.name, offlineOk: true });
-    closeModal(); toast(w.queued ? 'Saved on this phone — it will sync when you are online' : 'Product added'); S.draftId = null; await refresh();
+    closeModal(); toast(w.queued ? 'Saved ✓ It will be sent automatically' : 'Product added'); S.draftId = null; await refresh();
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 async function openProduct(id) {
@@ -302,12 +302,15 @@ async function loadMovements(id) {
     var d = await api('GET', '/shops/' + S.shopId + '/products/' + id + '/movements?limit=15');
     var el = $('mvList'); if (!el) return;
     el.innerHTML = d.movements.length ? d.movements.map(function (m) { return '<div class="mv"><span>' + esc(m.type) + (m.note ? ' · ' + esc(m.note) : '') + '<div class="s">' + new Date(m.createdAt).toLocaleString('en-KE') + '</div></div><span class="' + (m.qtyChange >= 0 ? 'pos' : 'neg') + '">' + (m.qtyChange >= 0 ? '+' : '') + QTY(m.qtyChange) + ' → ' + QTY(m.balanceAfter) + '</span></div>'; }).join('') : '<div class="s">No stock changes yet.</div>';
-  } catch (e) { var el2 = $('mvList'); if (el2) el2.innerHTML = '<div class="s">' + (e.offline ? 'Stock history needs internet. Changes you make now are saved and will sync.' : esc(e.message)) + '</div>'; }
+  } catch (e) { var el2 = $('mvList'); if (el2) el2.innerHTML = '<div class="s">' + (e.offline ? 'Stock history is not available right now. Changes you make are saved and will sync.' : esc(e.message)) + '</div>'; }
 }
 async function saveProduct(btn, id) {
   var o = productPayload(false), m = clientCheck(o); if (m) return toast(m, true);
   busy(btn, true, 'Saving…');
-  try { await api('PATCH', '/shops/' + S.shopId + '/products/' + id, o); closeModal(); toast('Product updated'); await refresh(); } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
+  try {
+    var w = await write({ type: 'product.update', id: uuid(), method: 'PATCH', path: '/shops/' + S.shopId + '/products/' + id, body: o, label: 'Edit product: ' + (o.name || ''), meta: { productId: id }, offlineOk: true });
+    closeModal(); toast(w.queued ? 'Saved ✓ It will be sent automatically' : 'Product updated'); await refresh();
+  } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 async function adjust(btn, id, sign) {
   var q = Number(val('adjQty')); if (!q || q <= 0) return toast('Enter a quantity greater than zero', true);
@@ -720,6 +723,9 @@ async function openCheckout() {
   S.coId = S.coId || uuid();
   openModal('Checkout', '<div class="spin">Loading…</div>');
   try { S.customers = (await api('GET', '/shops/' + S.shopId + '/customers?limit=500')).customers; } catch (e) { S.customers = []; }
+  obPending().filter(function (o) { return o.shopId === S.shopId && o.type === 'customer.create'; }).forEach(function (o) {
+    if (!S.customers.some(function (x) { return x.id === o.body.id; })) S.customers.push({ id: o.body.id, name: o.body.name + ' (not synced yet)', outstandingBalance: 0 });
+  });
   var custOpts = '<option value="">— No customer —</option>' + S.customers.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + (x.outstandingBalance > 0 ? ' (owes ' + KSH(x.outstandingBalance) + ')' : '') + '</option>'; }).join('') + '<option value="__new">+ Add new customer…</option>';
   $('mBody').innerHTML = '<div class="tot big" style="border:0;margin:0"><span>Total to pay</span><span id="coTotal">' + KC(c.total) + '</span></div>' +
     '<label>Discount (optional)</label><div class="two"><select id="dType"><option value="amount"' + (S.disc.type === 'amount' ? ' selected' : '') + '>KSh</option><option value="percent"' + (S.disc.type === 'percent' ? ' selected' : '') + '>%</option></select><input id="dVal" inputmode="decimal" value="' + esc(S.disc.value) + '" placeholder="0"></div>' +
@@ -750,23 +756,28 @@ async function confirmSale(btn) {
   busy(btn, true, 'Saving…');
   try {
     var customerId = cust || null;
-    if (cust === '__new') customerId = (await api('POST', '/shops/' + S.shopId + '/customers', { id: S.coId, name: ncName, phone: val('ncPhone') || null })).customer.id;
+    var needsNet = s.mp > 0 && !externalMpesa;      // only a verified NECPRA M-PESA code truly needs internet
+    if (cust === '__new') {
+      await write({ type: 'customer.create', id: S.coId, path: '/shops/' + S.shopId + '/customers', body: { id: S.coId, name: ncName, phone: val('ncPhone') || null }, label: 'New customer: ' + ncName, offlineOk: !needsNet,
+        offlineMsg: 'The NECPRA M-PESA prompt could not be reached, so that payment could not be checked. Nothing was saved and your cart is kept. Use cash, credit, or your own Till (pending), or try M-PESA again in a moment.' });
+      customerId = S.coId;
+    }
     var body = {
       id: S.saleId, customerId: customerId, payments: payments, pendingPayments: pendingPayments, note: val('coNote') || null,
       items: S.cart.map(function (l) { return { productId: l.productId, qty: Number(l.qty), unitPrice: Number(l.price) }; })
     };
     if (S.disc.value !== '' && Number(S.disc.value) > 0) body.discount = { type: S.disc.type, value: Number(S.disc.value) };
-    var canQueue = s.mp === 0 && pendingPayments.length === 0 && s.balance === 0 && cust !== '__new';
-    var w = await write({ type: 'sale.create', id: S.saleId, path: '/shops/' + S.shopId + '/sales', body: body, label: 'Cash sale ' + KC(c.total), meta: { total: c.total / 100 }, offlineOk: canQueue,
-      offlineMsg: 'No internet. M-PESA and credit sales cannot be recorded offline because the payment cannot be confirmed. Nothing was saved and your cart is kept. Take the full amount in cash, or try again when you are online.' });
-    var d = w.queued ? provisionalReceipt(c, payments, customerId) : w.data;
+    var canQueue = !needsNet;
+    var w = await write({ type: 'sale.create', id: S.saleId, path: '/shops/' + S.shopId + '/sales', body: body, label: (s.balance > 0 ? 'Credit sale ' : pendingPayments.length ? 'Sale (M-PESA to confirm) ' : 'Cash sale ') + KC(c.total), meta: { total: c.total / 100 }, offlineOk: canQueue,
+      offlineMsg: 'The NECPRA M-PESA prompt could not be reached, so that payment could not be checked. Nothing was saved and your cart is kept. Use cash, credit, or your own Till (it stays pending until you confirm it), or try M-PESA again in a moment.' });
+    var d = w.queued ? provisionalReceipt(c, payments, customerId, s.balance / 100, cust === '__new' ? ncName : null) : w.data;
     var expected = c.total / 100;
     S.cart = []; S.saleId = null; S.coId = null; S.disc = { type: 'amount', value: '' }; saveCart();
-    var warn = w.queued ? 'Saved on this phone only. It gets its official receipt number when it syncs — keep the goods/receipt note until then.' : d.idempotent ? (Math.abs(d.sale.total - expected) > 0.005 ? 'This sale had already been saved earlier with a different total (' + KSH(d.sale.total) + '). Please check this receipt.' : 'This sale was already saved — nothing was recorded twice.') : '';
+    var warn = w.queued ? 'Saved ✓ It gets its official receipt number automatically in a moment.' : d.idempotent ? (Math.abs(d.sale.total - expected) > 0.005 ? 'This sale had already been saved earlier with a different total (' + KSH(d.sale.total) + '). Please check this receipt.' : 'This sale was already saved — nothing was recorded twice.') : '';
     openReceipt(d, warn);
     refresh();
   } catch (e) {
-    if (e.offline || e.status === 0) toast(e.nosave ? e.message : 'No internet — the sale was NOT saved. Your cart is kept: tap Confirm sale again.', true);
+    if (e.offline || e.status === 0) toast(e.nosave ? e.message : 'The sale could not be saved right now. Your cart is kept: tap Confirm sale again.', true);
     else if (e.code === 'MPESA_NOT_VERIFIED' || e.code === 'MPESA_RECEIPT_USED') { var me = $('mpErr'); if (me) { me.textContent = e.message; me.classList.remove('hid'); } toast('M-PESA payment not confirmed — sale not saved', true); }
     else { toast(e.message, true); if (e.code === 'INSUFFICIENT_STOCK' || e.code === 'PRODUCT_NOT_FOUND' || e.code === 'PRODUCT_INACTIVE') { try { await loadTab(); syncCart(); } catch (_) {} } }
   } finally { busy(btn, false); }
@@ -835,7 +846,7 @@ async function doVoidSale(btn, id) {
     openReceipt(d, due > 0 ? 'Sale cancelled. Hand back ' + KSH(due) + ' to the customer.' : 'Sale cancelled. Stock has been restored.');
     toast('Sale cancelled'); refresh();
   } catch (e) {
-    toast(e.offline || e.status === 0 ? 'You need internet to cancel a sale. Nothing was changed.' : e.message, true);
+    toast(e.offline || e.status === 0 ? 'Cancelling a sale could not be done right now. Nothing was changed. Please try again in a moment.' : e.message, true);
   } finally { busy(btn, false); }
 }
 async function shareReceipt() {
@@ -930,7 +941,7 @@ async function saveExpense(btn) {
   busy(btn, true, 'Saving…');
   try {
     var w = await write({ type: 'expense.create', id: S.draftId, path: '/shops/' + S.shopId + '/expenses', body: { id: S.draftId, amount: amt, category: val('xCat'), description: val('xDesc') || null, method: val('xMeth'), expenseDate: val('xDate') || undefined }, label: 'Expense: ' + val('xCat') + ' ' + KSH(amt), meta: { amount: amt }, offlineOk: true });
-    S.draftId = null; closeModal(); toast(w.queued ? 'Saved on this phone — it will sync when you are online' : 'Expense saved'); refresh();
+    S.draftId = null; closeModal(); toast(w.queued ? 'Saved ✓ It will be sent automatically' : 'Expense saved'); refresh();
   }
   catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
@@ -971,7 +982,10 @@ async function doCollect(btn) {
   var m = val('cMeth'); if (m === 'mpesa' && !val('cCode')) return toast('Enter the M-PESA receipt code', true);
   busy(btn, true, 'Saving…');
   try {
-    var d = await api('POST', '/shops/' + S.shopId + '/customers/' + S.collectId + '/payments', { id: S.draftId, amount: amt, method: m, mpesaReceipt: m === 'mpesa' ? val('cCode') : undefined, note: val('cNote') || null });
+    var cw = await write({ type: 'customer.payment', id: S.draftId, path: '/shops/' + S.shopId + '/customers/' + S.collectId + '/payments', body: { id: S.draftId, amount: amt, method: m, mpesaReceipt: m === 'mpesa' ? val('cCode') : undefined, note: val('cNote') || null }, label: 'Payment received ' + KSH(amt), meta: { amount: amt }, offlineOk: m === 'cash',
+      offlineMsg: 'That M-PESA payment could not be checked right now. Nothing was saved. Record it as cash only if you really received cash, or try again in a moment.' });
+    if (cw.queued) { S.draftId = null; closeModal(); toast('Saved ✓ It will be sent automatically'); refresh(); return; }
+    var d = cw.data;
     S.draftId = null; closeModal(); toast('Received ' + KSH(d.payment.amount) + '. Still owed: ' + KSH(d.remainingBalance)); refresh();
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
@@ -980,7 +994,9 @@ function viewSuppliers() {
   var d = S.fd.sup; if (!d) return '<div class="spin">Loading…</div>';
   return '<div class="grid"><div class="card stat ' + (d.totalOwed > 0 ? 'warn' : '') + '"><small>You owe suppliers</small><b>' + KSH(d.totalOwed) + '</b></div></div>' +
     '<div class="actions" style="margin:0 0 12px"><button class="btn" data-act="addSupplier" type="button"><i class="fas fa-plus"></i> Add supplier</button></div>' +
-    (d.suppliers.length ? d.suppliers.map(function (x) {
+    (d.suppliers.length || obPending().some(function (o) { return o.type === 'supplier.create' && o.shopId === S.shopId; }) ? obPending().filter(function (o) { return o.type === 'supplier.create' && o.shopId === S.shopId && !d.suppliers.some(function (x) { return x.id === o.body.id; }); }).map(function (o) {
+      return '<div class="item"><div class="grow"><div class="t">' + esc(o.body.name) + '</div><div class="s">Not synced yet' + (o.body.phone ? ' · ' + esc(o.body.phone) : '') + '</div></div></div>';
+    }).join('') + d.suppliers.map(function (x) {
       return '<div class="item" data-act="supplier" data-id="' + esc(x.id) + '"><div class="grow"><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.owed > 0 ? 'You owe ' + KSH(x.owed) : 'Nothing owed') + (x.phone ? ' · ' + esc(x.phone) : '') + '</div></div></div>';
     }).join('') : '<div class="note">No suppliers yet. Add the people you buy stock from to track what you owe them.</div>');
 }
@@ -992,7 +1008,7 @@ function openAddSupplier() {
 async function saveSupplier(btn) {
   if (!val('sName')) return toast('Enter the supplier name', true);
   busy(btn, true, 'Saving…');
-  try { await api('POST', '/shops/' + S.shopId + '/suppliers', { id: S.draftId, name: val('sName'), phone: val('sPhone') || null, notes: val('sNotes') || null }); S.draftId = null; closeModal(); toast('Supplier added'); refresh(); }
+  try { var sw = await write({ type: 'supplier.create', id: S.draftId, path: '/shops/' + S.shopId + '/suppliers', body: { id: S.draftId, name: val('sName'), phone: val('sPhone') || null, notes: val('sNotes') || null }, label: 'Add supplier: ' + val('sName'), offlineOk: true }); S.draftId = null; closeModal(); toast(sw.queued ? 'Saved ✓ It will be sent automatically' : 'Supplier added'); refresh(); }
   catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 async function openSupplier(id) {
@@ -1103,7 +1119,7 @@ async function write(spec) {
     try { return { data: await api(spec.method || 'POST', spec.path, spec.body, { noCache: true }), queued: false }; }
     catch (e) { if (!e.offline) throw e; }
   }
-  if (!spec.offlineOk) throw Object.assign(new Error(spec.offlineMsg || 'No internet connection. This needs internet — please try again when you are back online.'), { status: 0, offline: true, nosave: true });
+  if (!spec.offlineOk) throw Object.assign(new Error(spec.offlineMsg || 'This could not be completed right now. Please try again in a moment.'), { status: 0, offline: true, nosave: true });
   if (spec.precheck) spec.precheck();
   if (!enqueue(spec)) throw new Error('Could not save on this phone (storage full).');
   render(); setTimeout(syncNow, 800);
@@ -1126,6 +1142,14 @@ function applyPending(list) {
       var b = o.body, p = { id: b.id, name: b.name, barcode: b.barcode, category: b.category, unit: b.unit || 'piece', buyingPrice: Number(b.buyingPrice) || 0, sellingPrice: Number(b.sellingPrice) || 0, stockQty: Number(b.stockQty) || 0, minStock: Number(b.minStock) || 0, isActive: true, pending: true };
       if ((S.q && (p.name + ' ' + (p.barcode || '')).toLowerCase().indexOf(S.q.toLowerCase()) < 0) || (S.cat && p.category !== S.cat)) return;
       byId[p.id] = p; list.push(p);
+    }
+  });
+  ops.forEach(function (o) {
+    if (o.type === 'product.update' && o.meta && byId[o.meta.productId]) {
+      var up = byId[o.meta.productId], ub = o.body || {};
+      ['name', 'barcode', 'category', 'unit'].forEach(function (k) { if (ub[k] !== undefined && ub[k] !== null) up[k] = ub[k]; });
+      ['buyingPrice', 'sellingPrice', 'minStock'].forEach(function (k) { if (ub[k] !== undefined && ub[k] !== null && ub[k] !== '') up[k] = Number(ub[k]) || 0; });
+      up.pending = true;
     }
   });
   ops.forEach(function (o) { pendingDelta(o).forEach(function (d) { var p = byId[d[0]]; if (p) p.stockQty = Math.round((p.stockQty + d[1]) * 1000) / 1000; }); });
@@ -1156,7 +1180,7 @@ async function syncNow() {
     }
   } finally { syncing = false; leaseDrop(); S.syncState = ''; }
   if (done) { toast(done + ' change' + (done === 1 ? '' : 's') + ' synced'); try { S.staleAt = 0; await loadTab(); } catch (_) {} }
-  if (stop === 'auth') toast('Your session has expired. Log in again — your offline changes are kept and will sync after.', true);
+  if (stop === 'auth') toast('Your session has expired. Log in again — your saved changes are kept and will be sent after.', true);
   render();
   if (stop === 'offline' || stop === 'server') setTimeout(syncNow, 30000);
 }
@@ -1170,14 +1194,12 @@ function pendingSummary(list) {
   var s = list.filter(function (o) { return o.type === 'sale.create'; }), e = list.filter(function (o) { return o.type === 'expense.create'; }), p = list.length - s.length - e.length, out = [];
   if (s.length) out.push(s.length + ' sale' + (s.length === 1 ? '' : 's') + ' (' + KSH(s.reduce(function (a, o) { return a + Number(o.meta.total || 0); }, 0)) + ')');
   if (e.length) out.push(e.length + ' expense' + (e.length === 1 ? '' : 's') + ' (' + KSH(e.reduce(function (a, o) { return a + Number(o.meta.amount || 0); }, 0)) + ')');
-  if (p) out.push(p + ' product/stock/loss update' + (p === 1 ? '' : 's'));
-  return out.length ? ': ' + out.join(', ') + '. Not in your sales history or reports until synced.' : '';
+  if (p) out.push(p + ' other update' + (p === 1 ? '' : 's'));
+  return out.length ? ': ' + out.join(', ') + '. They appear in your history and reports once sent.' : '';
 }
 function syncBar() {
   var pend = obPending(), fail = obFailed(), h = '';
-  if (navigator.onLine === false) h += '<div class="note"><b>You are offline.</b> You can still add products, change stock, receive stock, record spoiled stock, fully paid cash sales and expenses. They are kept on this phone and sent when you are back online. M-PESA, credit sales and customer payments need internet.</div>';
-  if (S.staleAt) h += '<div class="note">Showing information saved on this phone (' + esc(fmtWhen(new Date(S.staleAt).toISOString())) + '). It may be out of date.</div>';
-  if (pend.length) h += '<div class="note" data-act="syncStatus" style="cursor:pointer">' + (S.syncState === 'syncing' ? 'Syncing… ' : '') + '<b>' + pend.length + ' change' + (pend.length === 1 ? '' : 's') + ' waiting to sync</b>' + esc(pendingSummary(pend)) + ' <u>Details</u></div>';
+  if (pend.length) h += '<div class="note" data-act="syncStatus" style="cursor:pointer">' + (S.syncState === 'syncing' ? 'Syncing… ' : '') + '<b>' + pend.length + ' saved</b> — sending automatically' + esc(pendingSummary(pend)) + ' <u>Details</u></div>';
   if (fail.length) h += '<div class="note err" data-act="syncStatus" style="cursor:pointer"><b>' + fail.length + ' change' + (fail.length === 1 ? '' : 's') + ' need attention</b> — the server did not accept ' + (fail.length === 1 ? 'it' : 'them') + '. <u>Review</u></div>';
   return h;
 }
@@ -1187,7 +1209,7 @@ function openSyncStatus() {
     return '<div class="item"><div class="grow"><div class="t">' + esc(o.label) + '</div><div class="s">' + esc(fmtWhen(new Date(o.createdAt).toISOString())) + ' · ' + (o.status === 'failed' ? '<b style="color:#b42318">Needs attention</b>' : 'Waiting to sync' + (o.attempts ? ' (tried ' + o.attempts + '×)' : '')) + '</div>' + (o.err ? '<div class="s">' + esc(o.err) + '</div>' : '') + '</div>' +
       (o.status === 'failed' ? '<div><button class="btn2" data-act="retryOp" data-id="' + esc(o.opId) + '" type="button">Retry</button> <button class="btn2" data-act="discardOp" data-id="' + esc(o.opId) + '" type="button">Discard</button></div>' : '') + '</div>';
   }).join('');
-  openModal('Sync status', (navigator.onLine === false ? '<div class="note">You are offline.</div>' : '') + (rows || '<div class="note">Everything is synced. Nothing is waiting.</div>') +
+  openModal('Sync status', (rows || '<div class="note">Everything is synced. Nothing is waiting.</div>') +
     (notes.length ? '<h3>Recent results</h3>' + notes.slice(0, 8).map(function (n) { return '<div class="note' + (n.warn ? ' err' : '') + '">' + esc(n.text) + '</div>'; }).join('') : '') +
     '<div class="actions"><button class="btn2" data-act="closeModal" type="button">Close</button>' + (obPending().length ? '<button class="btn" data-act="syncNow" type="button">Sync now</button>' : '') + '</div>');
 }
@@ -1200,9 +1222,9 @@ window.addEventListener('online', function () { setTimeout(syncNow, 1000); rende
 window.addEventListener('offline', function () { render(true); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) syncNow(); });
 setInterval(function () { if (obPending().length) syncNow(); }, 30000);
-function provisionalReceipt(c, payments, custId) {
+function provisionalReceipt(c, payments, custId, balance, newName) {
   var cu = (S.customers || []).filter(function (x) { return x.id === custId; })[0];
-  return { shop: shop() || { name: 'My Duka' }, sale: { receiptNo: 'PENDING SYNC', soldAt: new Date().toISOString(), customerName: cu ? cu.name : null, subtotal: c.sub / 100, discountAmount: c.disc / 100, total: c.total / 100, balanceDue: 0 },
+  return { shop: shop() || { name: 'My Duka' }, sale: { receiptNo: 'PENDING SYNC', soldAt: new Date().toISOString(), customerName: cu ? cu.name : (newName || null), subtotal: c.sub / 100, discountAmount: c.disc / 100, total: c.total / 100, balanceDue: balance || 0 },
     items: S.cart.map(function (l) { return { name: l.name, unit: l.unit, qty: Number(l.qty), unitPrice: Number(l.price), lineTotal: l.lineTotal / 100 }; }), payments: payments };
 }
 
@@ -1531,12 +1553,12 @@ async function vaConfirm(btn) {
     if (P.kind === 'expense') {
       var amt = Number(val('vaAmt').replace(',', '.')); if (!(amt > 0)) throw new Error(T('Enter the amount spent.', 'Weka kiasi kilichotumika.'));
       var w = await write({ type: 'expense.create', id: P.id, path: '/shops/' + S.shopId + '/expenses', body: { id: P.id, amount: amt, category: val('vaCat'), description: val('vaDesc') || null, method: 'cash' }, label: 'Expense: ' + val('vaCat') + ' ' + KSH(amt), meta: { amount: amt }, offlineOk: true });
-      msg = w.queued ? T('Saved on this phone. Expense ' + KSH(amt) + ' will sync when you are online.', 'Imehifadhiwa kwenye simu. Gharama ' + KSH(amt) + ' itatumwa ukiwa mtandaoni.') : T('Expense of ' + KSH(amt) + ' recorded.', 'Gharama ya ' + KSH(amt) + ' imerekodiwa.');
+      msg = w.queued ? T('Saved ✓ Expense ' + KSH(amt) + ' will be sent automatically.', 'Imehifadhiwa. Gharama ' + KSH(amt) + ' itatumwa ukiwa mtandaoni.') : T('Expense of ' + KSH(amt) + ' recorded.', 'Gharama ya ' + KSH(amt) + ' imerekodiwa.');
     } else if (P.kind === 'product') {
       var o = { id: P.id, name: val('vaName'), category: null, unit: 'piece', buyingPrice: val('vaBuy') === '' ? null : Number(val('vaBuy')), sellingPrice: val('vaSell') === '' ? null : Number(val('vaSell')), minStock: 0, stockQty: val('vaStock') === '' ? 0 : Number(val('vaStock')), barcode: null, clientOpId: uuid() };
       confirmedLoss = true; var bad = clientCheck(o); if (bad) throw new Error(bad); if (!(o.stockQty >= 0)) throw new Error(T('Stock cannot be negative.', 'Stoku haiwezi kuwa hasi.'));
       var w2 = await write({ type: 'product.create', id: P.id, path: '/shops/' + S.shopId + '/products', body: o, label: 'Add product: ' + o.name, offlineOk: true });
-      msg = w2.queued ? T('Saved on this phone. "' + o.name + '" will sync when you are online.', 'Imehifadhiwa kwenye simu. "' + o.name + '" itatumwa ukiwa mtandaoni.') : T('"' + o.name + '" added.', '"' + o.name + '" imeongezwa.');
+      msg = w2.queued ? T('Saved ✓ "' + o.name + '" will be sent automatically.', 'Imehifadhiwa. "' + o.name + '" itatumwa ukiwa mtandaoni.') : T('"' + o.name + '" added.', '"' + o.name + '" imeongezwa.');
     } else if (P.kind === 'sale') {
       var items = [], tot = 0;
       P.d.lines.forEach(function (l, i) {
@@ -1547,7 +1569,7 @@ async function vaConfirm(btn) {
       });
       var body = { id: P.id, items: items, payments: [{ method: 'cash', amount: tot / 100 }] };
       var w3 = await write({ type: 'sale.create', id: P.id, path: '/shops/' + S.shopId + '/sales', body: body, label: 'Cash sale ' + KC(tot), meta: { total: tot / 100 }, offlineOk: true });
-      msg = w3.queued ? T('Saved on this phone. Cash sale of ' + KC(tot) + ' will sync when you are online.', 'Imehifadhiwa kwenye simu. Mauzo ya ' + KC(tot) + ' yatatumwa ukiwa mtandaoni.') : T('Sale recorded: ' + KC(tot) + ' cash (receipt #' + w3.data.sale.receiptNo + ').', 'Mauzo yamerekodiwa: ' + KC(tot) + ' taslimu (risiti #' + w3.data.sale.receiptNo + ').');
+      msg = w3.queued ? T('Saved ✓ Cash sale of ' + KC(tot) + ' will be sent automatically.', 'Imehifadhiwa. Mauzo ya ' + KC(tot) + ' yatatumwa ukiwa mtandaoni.') : T('Sale recorded: ' + KC(tot) + ' cash (receipt #' + w3.data.sale.receiptNo + ').', 'Mauzo yamerekodiwa: ' + KC(tot) + ' taslimu (risiti #' + w3.data.sale.receiptNo + ').');
     }
     P.done = true; S.va.pending = null; vSay(msg); S.va.spoke = S.va.spoke; vRender();
     try { await loadTab(); render(); vRender(); } catch (_) {}
@@ -1629,10 +1651,10 @@ function gbDraftSaveJoin() {
 /* Offline: no live order details are available, so only the saved list row is shown — never invented quotes, prices or savings. */
 function gbOfflineOpen(id) {
   var o = (S.gb && S.gb.orders || []).filter(function (x) { return x.id === id; })[0];
-  if (!o) return toast(T('No internet connection.', 'Hakuna mtandao.'), true);
+  if (!o) return toast(T('Could not open this right now.', 'Imeshindikana kufungua sasa.'), true);
   S.gbOff = o;
   var ex = gbDrafts().filter(function (d) { return d.kind === 'join' && d.orderId === id; })[0];
-  openModal(esc(o.productName), '<div class="note"><b>' + T('You are offline.', 'Hauko mtandaoni.') + '</b> ' + T('Supplier quotes, prices and payments are live and cannot be shown or confirmed now. You can save a draft and send it when you are back online.', 'Bei na malipo ni za moja kwa moja. Unaweza kuhifadhi rasimu na kuituma ukiwa mtandaoni.') + '</div>' +
+  openModal(esc(o.productName), '<div class="note"><b>' + T('Order saved as a draft.', 'Oda imehifadhiwa kama rasimu.') + '</b> ' + T('Live supplier prices and payments are confirmed when you send it. Your draft is kept safely.', 'Bei na malipo huthibitishwa unapotuma. Rasimu yako imehifadhiwa salama.') + '</div>' +
     '<div class="s">' + esc(o.market) + ' · ' + QTY(o.combinedQty) + ' ' + esc(o.unit) + ' · ' + T('closes ', 'inafungwa ') + esc(fmtWhen(o.closesAt)) + ' · ' + T('as last saved on this phone', 'kama ilivyohifadhiwa mwisho') + '</div>' +
     '<label>' + T('Your quantity', 'Kiasi chako') + ' (' + esc(o.unit) + ')</label><input id="gbJQty" type="number" min="0" step="any" inputmode="decimal" value="' + (ex ? ex.qty : '') + '">' +
     '<label>' + T('What you usually pay per unit (optional)', 'Bei unayolipa kawaida (si lazima)') + '</label><input id="gbJRef" type="number" min="0" step="any" inputmode="decimal" value="' + (ex && ex.referencePrice != null ? ex.referencePrice : '') + '">' +
@@ -1640,7 +1662,7 @@ function gbOfflineOpen(id) {
 }
 async function gbSendDraft(btn, id, quiet) {
   var d = gbDraftsAll().filter(function (x) { return x.id === id; })[0]; if (!d) return false;
-  if (navigator.onLine === false) { toast(T('Still offline. Draft kept.', 'Bado uko nje ya mtandao. Rasimu imehifadhiwa.'), true); return false; }
+  if (navigator.onLine === false) { toast(T('Not sent yet. Your draft is kept.', 'Haijatumwa bado. Rasimu imehifadhiwa.'), true); return false; }
   busy(btn, true, T('Sending…', 'Inatuma…'));
   try {
     if (d.kind === 'order') {
@@ -1867,7 +1889,7 @@ function gbNew() {
     '<div class="two"><div><label>' + T('Closes in (hours)', 'Inafungwa baada ya (saa)') + '</label><input id="gbClose" type="number" min="1" value="24"></div><div><label>' + T('Pay within (hours of closing)', 'Lipa ndani ya (saa)') + '</label><input id="gbPay" type="number" min="1" value="24"></div></div>' +
     '<label>' + T('What you usually pay per unit (optional, only used to show YOUR saving)', 'Bei unayolipa kawaida (si lazima)') + '</label><input id="gbRef" type="number" min="0" step="any" inputmode="decimal">' +
     '<div class="actions"><button class="btn2" data-act="closeModal" type="button">' + T('Cancel', 'Ghairi') + '</button><button class="btn2" data-act="gbSaveDraft" type="button">' + T('Save draft', 'Hifadhi rasimu') + '</button><button class="btn" data-act="gbCreate" type="button">' + T('Create', 'Unda') + '</button></div>' +
-    '<div class="s">' + T('No internet? Save a draft and send it later. A draft is not an order.', 'Hakuna mtandao? Hifadhi rasimu utume baadaye.') + '</div>');
+    '<div class="s">' + T('You can save a draft and send it later. A draft is not an order.', 'Unaweza kuhifadhi rasimu utume baadaye.') + '</div>');
 }
 async function gbCreate(btn) {
   var close = Number(val('gbClose')) || 24, pay = Number(val('gbPay')) || 24;
@@ -1877,7 +1899,7 @@ async function gbCreate(btn) {
   busy(btn, true);
   try { await api('POST', '/group-buy/orders', body); S.gbNewId = S.gbDraftId = null; closeModal(); toast(T('Group order created', 'Oda imeundwa')); refresh(); }
   catch (e) {
-    if (e.offline) { var dr = gbDraftFromForm(); if (gbDraftOk(dr) && gbDraftSave(dr)) { S.gbNewId = S.gbDraftId = null; closeModal(); toast(T('No internet — saved as a draft. Nothing was ordered yet.', 'Hakuna mtandao — imehifadhiwa kama rasimu. Hakuna kilichoagizwa.')); render(); } }
+    if (e.offline) { var dr = gbDraftFromForm(); if (gbDraftOk(dr) && gbDraftSave(dr)) { S.gbNewId = S.gbDraftId = null; closeModal(); toast(T('Saved as a draft. Nothing was ordered yet.', 'Imehifadhiwa kama rasimu. Hakuna kilichoagizwa.')); render(); } }
     else gbBad(e);
   } finally { busy(btn, false); }
 }
@@ -2359,7 +2381,7 @@ async function wsBatchSave(btn) {
     var body = Object.assign({ id: S.batchId, shelfLifeDays: shelf || undefined, condition: val('wbCond') || undefined }, packMode ? { packs: n, packCost: c } : { qty: n, unitCost: c });
     var w = await write({ type: 'stock.batch', id: S.batchId, path: '/shops/' + S.shopId + '/products/' + pid + '/batches', body: body, label: 'Receive ' + QTY(units) + ' ' + pr.unit + ': ' + pr.name, meta: { productId: pid, qty: units }, offlineOk: true });
     S.batchId = null; S.batchPerId = null;
-    closeModal(); toast(w.queued ? T('Saved on this phone — it will sync when you are online', 'Imehifadhiwa kwenye simu — itatumwa ukiwa mtandaoni') : T('Stock added', 'Stoku imeongezwa')); if (!w.queued) refresh(); else { bumpLocal(pid, units); render(); }
+    closeModal(); toast(w.queued ? T('Saved ✓ It will be sent automatically', 'Imehifadhiwa ✓ Itatumwa yenyewe') : T('Stock added', 'Stoku imeongezwa')); if (!w.queued) refresh(); else { bumpLocal(pid, units); render(); }
   } catch (e) { gbBad(e); } finally { busy(btn, false); }
 }
 function wsLoss() {
@@ -2381,7 +2403,7 @@ async function wsLossSave(btn) {
       body: { id: S.lossId, productId: pid, qty: q, reason: val('wlReason'), handling: val('wlHandling'), condition: val('wlCond') || undefined },
       precheck: function () { if (q > pr.stockQty) throw new Error(T('You only have ', 'Una tu ') + QTY(pr.stockQty) + ' ' + pr.unit + T(' of ', ' ya ') + pr.name); } });
     S.lossId = null;
-    closeModal(); toast(w.queued ? T('Saved on this phone — it will sync when you are online', 'Imehifadhiwa kwenye simu — itatumwa ukiwa mtandaoni') : T('Loss recorded', 'Hasara imerekodiwa')); if (!w.queued) refresh(); else { bumpLocal(pid, -q); render(); }
+    closeModal(); toast(w.queued ? T('Saved ✓ It will be sent automatically', 'Imehifadhiwa ✓ Itatumwa yenyewe') : T('Loss recorded', 'Hasara imerekodiwa')); if (!w.queued) refresh(); else { bumpLocal(pid, -q); render(); }
   } catch (e) { gbBad(e); } finally { busy(btn, false); }
 }
 async function wsApply(btn, id, price, warn) {
@@ -2521,7 +2543,7 @@ async function vExtra(text) {
     await refresh();
   }
   if (/^(?:please |tafadhali )?(?:sync now|sync pending changes|synchronize now|tuma mabadiliko|sawazisha sasa)$/.test(n)) {
-    if (navigator.onLine === false) return say('You are offline. Your changes remain safely on this phone and will sync when you reconnect.', 'Huna mtandao. Mabadiliko yako yamehifadhiwa kwenye simu na yatatumwa mtandao ukirudi.');
+    if (navigator.onLine === false) return say('Your changes are saved and will be sent automatically.', 'Mabadiliko yako yamehifadhiwa na yatatumwa yenyewe.');
     await syncNow(); return say('I checked the sync queue. Any saved changes that can be sent have now been processed.', 'Nimeangalia foleni ya usawazishaji. Mabadiliko yanayoweza kutumwa yameshughulikiwa.');
   }
   if (/^(?:please |tafadhali )?(?:show|open|check|view|status of)\s+(?:the |my )?(?:sync|synchronisation|synchronization|pending changes|offline changes)(?: status)?$/.test(n) || /^(?:sync status|hali ya usawazishaji)$/.test(n)) {

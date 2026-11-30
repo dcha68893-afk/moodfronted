@@ -194,8 +194,8 @@ async function _api(method, endpoint, body=null, _isRetry=false, _extraHeaders=n
     .adv-referral-stat-label{font-size:11px;color:#6b7280;margin-top:3px}
 
     /* ── Product Comparison ────────────────────────────────────────────────── */
-    .adv-compare-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90000;display:flex;align-items:flex-end;justify-content:center}
-    .adv-compare-sheet{background:#fff;width:100%;max-height:90vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;animation:adv-in .35s ease}
+    .adv-compare-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
+    .adv-compare-sheet{background:#fff;width:100%;max-height:90vh;border-radius:20px;display:flex;flex-direction:column;animation:adv-in .35s ease}
     .adv-compare-head{padding:16px 20px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;gap:12px}
     .adv-compare-title{font-weight:800;font-size:16px;flex:1}
     .adv-compare-body{flex:1;overflow:auto;padding:0 0 20px}

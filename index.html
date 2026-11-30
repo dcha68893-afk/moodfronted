@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<style>.necpra-native-auth-pending #landingScreen,.necpra-native-auth-pending #authPanel,.necpra-native-auth-pending .landing-screen{visibility:hidden!important}</style>
 <script>
     (function(){try{var raw=localStorage.getItem("kynecta_auth"),a=raw?JSON.parse(raw):null,t=a&&a.token,v=false;if(t&&t.split(".").length===3){var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"),x=JSON.parse(atob(p+"=".repeat((4-p.length%4)%4)));v=!x.exp||x.exp*1000>Date.now()}/* FIX (WEBSITE SKIPPED, APP OPENED DIRECTLY): the auto-launch below used to run for EVERY visit, including a plain browser tab, so
        anyone who had ever logged in on that browser never saw the landing page (Install / Login / Sign up). UPDATE (mode separation): browser tabs ALWAYS show the landing page (Login / Sign up), logged in before or not; only the installed app (PWA standalone / Capacitor / TWA) skips it for a signed-in user. Previously the app-first launch only
@@ -22,7 +23,7 @@
        paint before the native session was restored. A device that has authenticated before (marker
        is removed on logout / invalid session) goes straight to chat.html, whose own loading screen
        (screen A) is the only thing shown while the session is restored or the server wakes up. */
-    var native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+    var native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());/* ONE-SCREEN LAUNCH: in the installed app the landing page must never paint while native-init.js is still asking whether a session exists (it loads at the end of the body, too late). Hide it from the first paint; native-init removes the class when the landing is really needed, with a failsafe so it can never stay hidden. */if(native){document.documentElement.classList.add("necpra-native-auth-pending");setTimeout(function(){try{document.documentElement.classList.remove("necpra-native-auth-pending")}catch(_){}},3500);}
     if(!a&&native&&localStorage.getItem("kynecta_ever_authenticated")==="1"&&!/[?&](reason|logout|force)=/.test(location.search)&&window.top===window.self){
         document.documentElement.style.visibility="hidden";
         location.replace("chat.html");
@@ -4640,7 +4641,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             inset: 0;
             background: rgba(0, 0, 0, 0.55);
             z-index: 99999;
-            align-items: flex-end;
+            align-items:center;
             justify-content: center;
             padding: 0;
             animation: overlayFadeIn 0.2s ease;
@@ -4659,7 +4660,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             width: 100%;
             max-width: 520px;
             max-height: 80vh;
-            border-radius: 20px 20px 0 0;
+            border-radius:20px;
             box-shadow: 0 -8px 40px rgba(0,0,0,0.18);
             display: flex;
             flex-direction: column;

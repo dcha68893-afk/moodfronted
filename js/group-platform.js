@@ -36,7 +36,7 @@
     style.id = 'groupPlatformStyles';
     style.textContent = `
       #groupPlatformBtn{width:35px;height:35px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text)}
-      #groupPlatformPanel{position:fixed;inset:0;background:#0008;z-index:100;display:none;align-items:flex-end;justify-content:center;padding:10px}
+      #groupPlatformPanel{position:fixed;inset:0;background:#0008;z-index:100;display:none;align-items:center;justify-content:center;padding:10px}
       #groupPlatformPanel.open{display:flex}
       #groupPlatformCard{width:min(720px,100%);max-height:88vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px}
       .gp-head{position:sticky;top:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:14px;border-bottom:1px solid var(--border);z-index:2}

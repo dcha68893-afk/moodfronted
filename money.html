@@ -50,9 +50,9 @@ button.small{padding:7px 11px;font-size:12px;border-radius:10px}button[disabled]
 button:focus-visible,.action:focus-visible,.tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .empty{padding:26px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}.empty i{display:block;font-size:30px;margin-bottom:8px;opacity:.5}
 .skel{height:56px;border-radius:12px;margin:10px 0;background:linear-gradient(90deg,var(--surface) 25%,var(--line) 50%,var(--surface) 75%);background-size:200% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-200% 0}}
-.modal{position:fixed;inset:0;background:var(--kyn-bg-overlay,rgba(0,0,0,.5));display:none;align-items:flex-end;justify-content:center;z-index:200}.modal.open{display:flex}
-.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);color:var(--text);border-radius:22px 22px 0 0;padding:8px 18px calc(20px + env(safe-area-inset-bottom,0px));animation:up .22s ease}@keyframes up{from{transform:translateY(30px);opacity:0}}
-.grab{width:42px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 12px}
+.modal{position:fixed;inset:0;background:var(--kyn-bg-overlay,rgba(0,0,0,.5));display:none;align-items:center;justify-content:center;padding:16px;z-index:200}.modal.open{display:flex}
+.sheet{width:100%;max-width:420px;max-height:86vh;overflow:auto;background:var(--card);color:var(--text);border-radius:22px;padding:20px 18px;box-shadow:0 20px 60px rgba(0,0,0,.28);animation:up .22s ease}@keyframes up{from{transform:translateY(30px);opacity:0}}
+.grab{display:none}
 .sheet h3{margin:0 0 12px;font-size:17px}
 label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 5px}
 .input,select.input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:14px}.input:focus{outline:2px solid var(--blue);border-color:transparent}
@@ -160,8 +160,25 @@ var $=function(id){return document.getElementById(id)};
 function token(){return window.__kynToken||window.__accessToken||localStorage.getItem('authToken')||localStorage.getItem('token')||localStorage.getItem('accessToken')||(window.parent&&(window.parent.__kynToken||window.parent.__accessToken))||''}
 function apiBase(){return((window.__getApiBase&&window.__getApiBase())||(window.__kynAPI&&window.__kynAPI.baseUrl)||window.API_BASE_URL||(window.parent&&window.parent.__getApiBase&&window.parent.__getApiBase())||(window.parent&&window.parent.API_BASE_URL)||'').replace(/\/$/,'')}
 async function api(path,opt){opt=opt||{};var b=apiBase();if(!b)throw Error('API is not configured');
-  var r=await fetch(b+path,Object.assign({},opt,{headers:Object.assign({'Content-Type':'application/json'},token()?{Authorization:'Bearer '+token()}:{},opt.headers||{})}));
-  var d=await r.json().catch(function(){return{}});if(!r.ok){var er=Error(d.message||d.error||('Request failed ('+r.status+')'));er.status=r.status;er.errorCode=d.errorCode||d.code||'';if(er.errorCode==='ADULT_CONFIRMATION_REQUIRED'){try{localStorage.removeItem(adultKey());adultGate()}catch(_){}}throw er}return d}
+  var isGet=!opt.method||String(opt.method).toUpperCase()==='GET',cacheable=isGet&&!/lookup|quote|step-up|topup|search/i.test(path);
+  function offlineFail(){var hit=cacheable?gRead(path):null;if(hit!=null){window.__moneyStale=true;return{hit:hit}}var oe=Error(isGet?'Could not refresh right now. Showing your last saved information.':'That could not be completed right now. Nothing was changed \u2014 please try again in a moment.');oe.offline=true;oe.status=0;throw oe}
+  if(navigator.onLine===false){var o1=offlineFail();return o1.hit}
+  var r;try{r=await fetch(b+path,Object.assign({},opt,{headers:Object.assign({'Content-Type':'application/json'},token()?{Authorization:'Bearer '+token()}:{},opt.headers||{})}))}catch(netErr){var o2=offlineFail();return o2.hit}
+  window.__moneyStale=false;
+  var d=await r.json().catch(function(){return{}});if(!r.ok){var er=Error(d.message||d.error||('Request failed ('+r.status+')'));er.status=r.status;er.errorCode=d.errorCode||d.code||'';if(er.errorCode==='ADULT_CONFIRMATION_REQUIRED'){try{localStorage.removeItem(adultKey());adultGate()}catch(_){}}throw er}if(cacheable)gSave(path,d);return d}
+/* ---------- OFFLINE: last-saved answers for every screen + payments saved to send later ---------- */
+function gKey(p){return wKey('get.'+String(p).replace(/[^a-z0-9]/gi,'_').slice(0,120))}
+function gSave(p,d){try{var k=gKey(p);if(!k)return;localStorage.setItem(k,JSON.stringify(d));var ix=wRead('gidx')||[];ix=ix.filter(function(x){return x!==k});ix.push(k);while(ix.length>40){try{localStorage.removeItem(ix.shift())}catch(_){}}wSave('gidx',ix)}catch(_){}}
+function gRead(p){try{var k=gKey(p);return k?JSON.parse(localStorage.getItem(k)||'null'):null}catch(_){return null}}
+function dKey(){var id=uidNow();return id?'necpra.money.drafts.v1.'+id:null}
+function dRead(){try{var k=dKey(),a=k?JSON.parse(localStorage.getItem(k)||'[]'):[];return Array.isArray(a)?a:[]}catch(_){return[]}}
+function dWrite(a){try{var k=dKey();if(!k)return false;localStorage.setItem(k,JSON.stringify(a));return true}catch(_){return false}}
+function offlineBar(){var h='',off=navigator.onLine===false||window.__moneyStale;
+  var ds=dRead();
+  if(ds.length)h+='<div class="card" style="padding:10px 14px"><div class="row-title" style="margin-bottom:6px">Payments saved to send later</div>'+ds.map(function(x){return '<div class="row" style="padding:8px 0"><div class="mid"><div class="row-title">'+esc(x.to)+' \u00b7 '+money(x.amount)+'</div><div class="row-sub">'+esc(x.note||'')+' Saved '+esc(ago(x.at))+' \u2014 not sent yet</div></div>'+(navigator.onLine===false?'':'<button class="primary small" data-act="draftSend" data-id="'+esc(x.id)+'" type="button">Send</button> ')+'<button class="secondary small" data-act="draftDel" data-id="'+esc(x.id)+'" type="button">Delete</button></div>'}).join('')+'</div>';
+  return h}
+function draftSend(id){var d=dRead().filter(function(x){return x.id===id})[0];if(!d)return;window.__activeDraft=id;window.__necpraMoneyVoice.prepareTransfer({to:d.to,amount:d.amount});setTimeout(function(){var n=$('smNote');if(n&&d.note)n.value=d.note},60)}
+function draftDone(){if(!window.__activeDraft)return;var id=window.__activeDraft;window.__activeDraft=null;dWrite(dRead().filter(function(x){return x.id!==id}));render()}
 function money(n){return 'KSh '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:2})}
 var SHOW_KEY='necpra_money_show_balance';
 var BAL_SHOWN=false;try{BAL_SHOWN=sessionStorage.getItem(SHOW_KEY)==='1'}catch(_){}
@@ -275,10 +292,10 @@ function renderPage(){var t=S.page,b=$('pgBody');if(!t||!PG[t])return;
   else if(S.loading&&!S.overview)body=skeleton();
   else if(t==='circles')body=viewCircles();else if(t==='requests')body=viewRequests();else body=viewActivity();
   var err=(S.err&&!S.overview&&t!=='goals')?'<div class="notice warn">'+esc(S.err)+' <button class="secondary small" data-act="retry" type="button">Try again</button></div>':'';
-  var st=b.scrollTop;b.innerHTML=pageHero(t)+err+body;b.scrollTop=st}
+  var st=b.scrollTop;b.innerHTML=pageHero(t)+(navigator.onLine===false?'':'')+err+body;b.scrollTop=st}
 function render(){
   document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.tab===(S.page||'wallet'))});
-  $('pane').innerHTML=viewWallet();
+  $('pane').innerHTML=offlineBar()+viewWallet();
   if(S.page)renderPage()}
 /* ================= WALLET: dashboard, add money, send, withdraw, receipts, savings goals ================= */
 var KT={topup:'Money added',transfer_in:'Money received',transfer_out:'Money sent',withdrawal:'Withdrawal to M-PESA',withdrawal_reversal:'Withdrawal refunded',order_payment:'Order payment',refund:'Refund',goal_deposit:'Saved to goal',goal_withdraw:'Moved from goal',admin_credit:'Credit from support',cashback:'Cashback',referral:'Referral bonus',reward:'Reward'};
@@ -383,17 +400,18 @@ async function watchTopup(cid,amount,sandbox){
 
 /* ----- send to another NECPRA user (username or phone), with fees + limits shown before confirming ----- */
 function sendMoney(){
-  modal('Send money','<div class="notice">Send wallet money to another NECPRA user. Find them by username or phone number.</div><label>Username or phone</label><input class="input" id="smTo" placeholder="@username or 07XX XXX XXX" autocomplete="off"><div id="smWho" class="row-sub" style="margin-top:6px;min-height:16px"></div><label>Amount (KSh)</label><input class="input" id="smAmt" type="number" inputmode="decimal" min="1" placeholder="500"><div class="row-sub" id="smBal">Available: '+wm(S.wallet&&S.wallet.balance)+'</div><label>Note (optional)</label><input class="input" id="smNote" maxlength="140" placeholder="What is it for?"><div class="actions"><button class="secondary" data-act="close" type="button">Cancel</button><button class="primary" id="smGo" type="button">Review</button></div>');
+  modal('Send money','<div class="notice">Send wallet money to another NECPRA user. Find them by username or phone number.'+(navigator.onLine===false?' <b>You can save this payment now; it will be ready to send as soon as you are connected (you will confirm with your password then).</b>':'')+'</div><label>Username or phone</label><input class="input" id="smTo" placeholder="@username or 07XX XXX XXX" autocomplete="off"><div id="smWho" class="row-sub" style="margin-top:6px;min-height:16px"></div><label>Amount (KSh)</label><input class="input" id="smAmt" type="number" inputmode="decimal" min="1" placeholder="500"><div class="row-sub" id="smBal">Available: '+wm(S.wallet&&S.wallet.balance)+'</div><label>Note (optional)</label><input class="input" id="smNote" maxlength="140" placeholder="What is it for?"><div class="actions"><button class="secondary" data-act="close" type="button">Cancel</button><button class="primary" id="smGo" type="button">Review</button></div>');
   var who=null,timer=null,seq=0;
   async function resolve(v){var my=++seq,out=$('smWho');if(!out)return null;out.textContent='Looking up…';try{var r=ud(await api('/wallet/lookup?q='+encodeURIComponent(v)));if(my!==seq||!$('smWho'))return null;who=r;out.innerHTML='<b style="color:#16a34a">✓ '+esc(r.displayName||r.username)+'</b> (@'+esc(r.username)+')';return r}catch(e){if(my===seq){who=null;out.textContent=e.message}return null}}
-  $('smTo').addEventListener('input',function(){who=null;clearTimeout(timer);var v=this.value.trim();if(v.replace(/^@/,'').length<3){$('smWho').textContent='';return}timer=setTimeout(function(){resolve(v)},400)});
+  $('smTo').addEventListener('input',function(){who=null;clearTimeout(timer);var v=this.value.trim();if(v.replace(/^@/,'').length<3){$('smWho').textContent='';return}if(navigator.onLine===false){$('smWho').textContent='The recipient is checked when you send.';return}timer=setTimeout(function(){resolve(v)},400)});
   $('smGo').onclick=async function(){var b=this;clearTimeout(timer);try{var v=$('smTo').value.trim(),amt=Number($('smAmt').value||0),note=$('smNote').value.trim();
-    if(!v)throw Error('Enter a username or phone number');if(!(amt>0))throw Error('Enter an amount');busy(b,true,'Checking…');
+    if(!v)throw Error('Enter a username or phone number');if(!(amt>0))throw Error('Enter an amount');if(navigator.onLine===false){var ds=dRead();ds.push({id:newIdem(),to:v,amount:amt,note:note,at:new Date().toISOString()});if(!dWrite(ds))throw Error('Could not save on this phone');closeModal();toast('Payment saved. Tap Send on it when you are ready.');render();return}
+    busy(b,true,'Checking…');
     var r=who||await resolve(v);if(!r)throw Error('Recipient not found');var q=ud(await api('/wallet/quote?type=transfer&amount='+encodeURIComponent(amt)));busy(b,false);
     modal('Confirm transfer','<div style="text-align:center;margin-bottom:8px"><div class="row-sub">Sending to</div><div style="font-weight:800;font-size:17px">'+esc(r.displayName||r.username)+'</div><div class="row-sub">@'+esc(r.username)+'</div></div>'+quoteRows(q)+(note?'<div class="row-sub">Note: '+esc(note)+'</div>':'')+'<div class="actions"><button class="secondary" id="smBack" type="button">Back</button><button class="primary" id="smConfirm" type="button"'+(q.canProceed?'':' disabled')+'>Send '+money(q.amount)+'</button></div>');
     $('smBack').onclick=sendMoney;var idem=newIdem();
     $('smConfirm').onclick=async function(){var c=this;try{busy(c,true,'Sending…');var res=await withStep(function(st){return api('/wallet/transfer',{method:'POST',headers:{'Idempotency-Key':idem,'X-Money-Step-Up':st},body:JSON.stringify({recipient:r.username,amount:amt,note:note||undefined,idempotencyKey:idem})})});
-      if(!res){busy(c,false);return}var d=ud(res)||{};loadWallet();try{load()}catch(_){}
+      if(!res){busy(c,false);return}var d=ud(res)||{};draftDone();loadWallet();try{load()}catch(_){}
       openReceipt({kind:'transfer_out',direction:'debit',status:'completed',amount:d.amount||amt,fee:q.fee,counterparty:'@'+((d.recipient&&d.recipient.username)||r.username),note:note,reference:d.transferId?'TRF-'+d.transferId:'',createdAt:d.createdAt||new Date().toISOString(),balanceAfter:d.balance})}
      catch(e){busy(c,false);toast(e.message,true)}}}catch(e){busy(b,false);toast(e.message,true)}}}
 
@@ -665,6 +683,7 @@ document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('.dsvc'))return;var t=e.target.closest('[data-tab],[data-act]');if(!t){if(e.target.id==='modal')closeModal();return}
   if(t.dataset.tab){var tt=t.dataset.tab;if(tt==='wallet')closePage();else openPage(tt);return}
   var a=t.dataset.act,id=t.dataset.id;
+  if(a==='draftSend'){draftSend(id);return}if(a==='draftDel'){dWrite(dRead().filter(function(x){return x.id!==id}));render();return}
   if(a==='addMoney')addMoney();else if(a==='sendMoney')sendMoney();else if(a==='withdraw')withdrawMoney();else if(a==='receive')receiveMoney();else if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
   else if(a==='newCircle')newCircle();else if(a==='newRequest')newRequest();else if(a==='close')closeModal();
   else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){return}else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
@@ -674,6 +693,7 @@ document.addEventListener('click',function(e){
   else if(a&&a.indexOf('seg:')===0){S.reqSeg=a.slice(4);render()}
   else if(a&&a.indexOf('goto:')===0){var gt=a.slice(5);if(gt==='wallet')closePage();else openPage(gt)}
 });
+window.addEventListener('online',function(){window.__moneyStale=false;try{load();loadWallet()}catch(_){}render()});window.addEventListener('offline',function(){render()});
 $('eyeBtn').addEventListener('click',function(){BAL_SHOWN=!BAL_SHOWN;try{sessionStorage.setItem(SHOW_KEY,BAL_SHOWN?'1':'0')}catch(_){}header();render()});
 $('refreshBtn').addEventListener('click',function(){load(true);loadWallet(true);if(S.page==='goals')loadGoals();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});

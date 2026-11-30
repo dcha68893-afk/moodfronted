@@ -4868,9 +4868,9 @@ window.addEventListener('tools:active', function() {
         }, 1000);
         document.body.insertAdjacentHTML('beforeend', `
 <style>
-.mp-panel{position:fixed;inset:0;z-index:9000;display:none;align-items:flex-end;background:rgba(0,0,0,.5);}
+.mp-panel{position:fixed;inset:0;z-index:9000;display:none;align-items:center;background:rgba(0,0,0,.5);padding:16px;box-sizing:border-box;}
 .mp-panel.active{display:flex;}
-.mp-sheet{background:var(--kyn-bg-modal);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;max-height:90vh;overflow-y:auto;padding:20px;box-sizing:border-box;}
+.mp-sheet{background:var(--kyn-bg-modal);width:100%;max-width:640px;margin:0 auto;border-radius:20px;max-height:90vh;overflow-y:auto;padding:20px;box-sizing:border-box;}
 .mp-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
 .mp-hdr h3{margin:0;font-size:18px;font-weight:700;}
 .mp-x{background:none;border:none;font-size:22px;cursor:pointer;color:var(--text-secondary);line-height:1;}
@@ -4914,7 +4914,7 @@ window.addEventListener('tools:active', function() {
 .mp-product-tile-price{font-size:12px;color:var(--primary-color);font-weight:700;}
 /* ── Responsive overrides ───────────────────────────────────────────────── */
 @media(max-width:480px){
-  .mp-sheet{border-radius:16px 16px 0 0;padding:16px 14px;max-height:95vh;}
+  .mp-sheet{border-radius:16px;padding:16px 14px;max-height:95vh;}
   .mp-btn{padding:9px 12px;font-size:13px;}
   .mp-tabs{gap:0;}
   .mp-tab{padding:8px 10px;font-size:12px;}

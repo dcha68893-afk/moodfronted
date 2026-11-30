@@ -129,7 +129,9 @@ const SW_VERSION = '19.65.0';
 //      cache-first staticAsset() path.
 // Now pages and ALL same-origin html/css/js/json are FRESH-FIRST: the network answer wins when it arrives within a short timeout and the
 // cached copy is used only when offline/slow. Images, fonts and icons stay cache-first. No more manual CACHE_NAME bump needed to see a deploy.
-const CACHE_NAME = 'necpra-static-v148';
+// v149: ONE-SCREEN launch (landing hidden in the installed app, no second loading screen), centered modals instead of bottom sheets, chess menu alignment,
+// and offline DUKA (credit sales, own-Till M-PESA pending, new customers, product edits, cash debt payments, suppliers) + offline Wallet (saved balance/receipts, payments saved to send later).
+const CACHE_NAME = 'necpra-static-v149';
 // v138: DUKA/Wallet reopen on the tab and scroll position they were left on (kept in localStorage, not sessionStorage), Wallet finds its saved balance in the installed app,
 // and DUKA/Wallet/Games tell the shell when a real screen is drawn so the 'last screen' picture is saved at once. money.html, game.html, chat.html, duka.js changed.
 // v137: DUKA no longer waits on the server before painting (layout shell + parallel loads, user-id fallback for the APK), Games has a

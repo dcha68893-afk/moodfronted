@@ -108,9 +108,9 @@ function _toast(msg, type='info', icon='ℹ️') {
     @keyframes co-pulse{0%,100%{opacity:1}50%{opacity:.4}}
     @keyframes co-track-fill{from{height:0}to{height:100%}}
 
-    .co-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90000;display:flex;align-items:flex-end;justify-content:center}
+    .co-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
     @media(min-width:600px){.co-overlay{align-items:center}}
-    .co-modal{background:#fff;width:100%;max-width:520px;max-height:92vh;border-radius:20px 20px 0 0;overflow:hidden;display:flex;flex-direction:column;animation:co-slide-up .35s ease}
+    .co-modal{background:#fff;width:100%;max-width:520px;max-height:92vh;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;animation:co-slide-up .35s ease}
     @media(min-width:600px){.co-modal{border-radius:20px}}
     .co-modal-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid #f3f4f6;flex-shrink:0;background:#fff}
     .co-modal-title{font-weight:700;font-size:16px;flex:1}
@@ -225,9 +225,9 @@ function _toast(msg, type='info', icon='ℹ️') {
     .co-track-action-btn:hover{opacity:.88}
 
     /* Review Modal */
-    .co-review-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:95000;display:flex;align-items:flex-end;justify-content:center}
+    .co-review-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:95000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
     @media(min-width:600px){.co-review-modal{align-items:center}}
-    .co-review-sheet{background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:24px 20px;animation:co-slide-up .3s ease}
+    .co-review-sheet{background:#fff;width:100%;max-width:480px;border-radius:20px;padding:24px 20px;animation:co-slide-up .3s ease}
     @media(min-width:600px){.co-review-sheet{border-radius:20px}}
     .co-review-title{font-weight:800;font-size:17px;margin-bottom:4px}
     .co-review-product{font-size:13px;color:#6b7280;margin-bottom:16px}
@@ -240,7 +240,7 @@ function _toast(msg, type='info', icon='ℹ️') {
     .co-review-submit:disabled{background:#d1d5db}
 
     /* Address Form Sheet */
-    .co-addr-form{background:#fff;border-radius:16px 16px 0 0;padding:20px;max-height:85vh;overflow-y:auto}
+    .co-addr-form{background:#fff;border-radius:16px;padding:20px;max-height:85vh;overflow-y:auto}
     @media(min-width:600px){.co-addr-form{border-radius:16px;max-width:480px;width:100%;max-height:80vh}}
     `;
     document.head.appendChild(s);

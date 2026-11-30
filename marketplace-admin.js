@@ -250,8 +250,8 @@ window.addEventListener('message', function(e) {
     .adm-filter-btn.active{background:#111;color:#fff}
 
     /* Modal overlay */
-    .adm-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99000;display:flex;align-items:flex-end;justify-content:center}
-    .adm-modal{background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px;max-height:85vh;overflow-y:auto}
+    .adm-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
+    .adm-modal{background:#fff;width:100%;max-width:480px;border-radius:20px;padding:20px;max-height:85vh;overflow-y:auto}
     .adm-modal-title{font-weight:800;font-size:16px;margin-bottom:14px}
     .adm-modal input,.adm-modal textarea,.adm-modal select{width:100%;border:1.5px solid #e5e7eb;border-radius:10px;padding:10px 14px;font-size:14px;box-sizing:border-box;margin-bottom:10px;outline:none}
     .adm-modal input:focus,.adm-modal textarea:focus,.adm-modal select:focus{border-color:#111}
