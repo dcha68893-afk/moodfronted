@@ -1398,7 +1398,7 @@ async function vAskIntelligence(raw) {
   } catch (_) { return null; }
   finally { if (timer) clearTimeout(timer); }
 }
-var V_QUESTION = /^(?:what|which|who|where|when|why|how|is|are|do|does|can|could|tell me|show me|ni|nani|nini|wapi|lini|kwa nini|je|naweza|unaweza|niambie|onyesha)\\b|\\?$/i;
+var V_QUESTION = /^(?:(?:what|which|who|where|when|why|how|is|are|do|does|can|could|tell me|show me|give me|compare|my|show my|show stock|list|check|ni|nani|nini|wapi|lini|kwa nini|je|naweza|nina|unaweza|niambie|onyesha|nionyeshe|bei|biashara yangu|nimeuza|nimepata|kiasi gani|stock iko aje|stoku iko aje|mauzo yangu|faida yangu)\b)|\?$/i;
 function vProducts() {
   return api('GET', '/shops/' + S.shopId + '/products?limit=500').then(function (d) {
     var sq = S.q, sc = S.cat, sl = S.low; S.q = ''; S.cat = ''; S.low = false;
@@ -2580,6 +2580,71 @@ async function vExtra(text) {
     S.tab = tab; if (fin) S.fin = fin;
     try { pset('necpra_duka_tab', tab); if (fin) pset('necpra_duka_fin', fin); } catch (_) {}
     await refresh();
+  }
+  // Help and feature explanations: answer from features that actually exist in Duka.
+  if (/^(?:what can i do in duka|what do you understand|what can you do|what features do you have|unaelewa nini|naweza kufanya nini dukani|naweza kuongea kiswahili|can i speak (?:kiswahili|swahili|sheng)|do you understand sheng)$/.test(n)) {
+    return say('I can help you check stock and prices, record sales, add products and expenses, review profit and debts, manage suppliers, view waste and group-buying activity, scan barcodes, and check offline sync. I understand English and Kiswahili; Sheng wording may vary, so I will ask when I am unsure.',
+      'Naweza kusaidia kuangalia stoku na bei, kurekodi mauzo, kuongeza bidhaa na matumizi, kuangalia faida na madeni, wasambazaji, upotevu na group buying, kuchanganua barcode na hali ya usawazishaji. Naelewa Kiswahili na Kiingereza; nikikosa kuelewa Sheng vizuri nitauliza badala ya kubahatisha.');
+  }
+  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:record|make|complete|sell|rekodi|uza|malizia)\s+(?:a\s+)?(?:sale|purchase|mauzo|mauzo ya bidhaa)$/.test(n)) {
+    await openTabReady('pos');
+    return say('The Sell screen is open. Add each item to the basket, check quantities and prices, then open Checkout. A sale is recorded only after you review and confirm it.',
+      'Sehemu ya Kuuza imefunguliwa. Ongeza bidhaa kwenye kikapu, hakiki idadi na bei, kisha fungua Malipo. Mauzo yatarekodiwa baada ya kuyakagua na kuthibitisha.');
+  }
+  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:add|register|create|ongeza|sajili)\s+(?:a\s+)?(?:product|item|bidhaa)$/.test(n)) {
+    await openTabReady('products');
+    return say('Products is open. Choose Add product, enter its name, buying price, selling price, unit and opening stock, then save after checking the details.',
+      'Sehemu ya Bidhaa imefunguliwa. Chagua Ongeza bidhaa, weka jina, bei ya kununua, bei ya kuuza, kipimo na stoku ya kuanzia, kisha hifadhi baada ya kuhakiki.');
+  }
+  if (/^(?:show|check|what is|how much is|jumla ya|onyesha|angalia)\s+(?:my\s+|the\s+|this\s+)?(?:basket|cart|customer basket|current order|kikapu)(?:\s+(?:total|jumla))?$/.test(n) || /^(?:how much is|what is)\s+(?:the\s+)?(?:customer|basket|cart)\s+total$/.test(n)) {
+    if (!S.cart.length) return say('The customer basket is empty.', 'Kikapu cha mteja kiko tupu.');
+    var basket = calc();
+    if (basket.bad) return say('Please correct the basket first: ' + basket.bad, 'Tafadhali rekebisha kikapu kwanza: ' + basket.bad);
+    return say('There are ' + S.cart.length + ' item lines in the current basket. The total is ' + KC(basket.total) + '. Nothing has been recorded as a sale yet.',
+      'Kuna mistari ' + S.cart.length + ' ya bidhaa kwenye kikapu. Jumla ni ' + KC(basket.total) + '. Bado hakuna mauzo yaliyorekodiwa.');
+  }
+  if (/^(?:clear|empty|remove all|futa|safisha)\s+(?:the\s+|my\s+|current\s+)?(?:customer\s+)?(?:basket|cart|kikapu)$/.test(n)) {
+    if (!S.cart.length) return say('The basket is already empty.', 'Kikapu tayari kiko tupu.');
+    if (!window.confirm('Clear the current customer basket? Completed sales and daily records will not be deleted.')) return say('Basket was not cleared.', 'Kikapu hakikufutwa.');
+    S.cart = []; S.saleId = null; S.disc = { type: 'amount', value: '' }; saveCart(); render();
+    return say('The current basket is clear. Completed sales and daily records were not changed.', 'Kikapu cha sasa kimesafishwa. Mauzo yaliyokamilika na rekodi za siku hazijabadilishwa.');
+  }
+  if (/^(?:checkout|open checkout|complete (?:this |the )?(?:customer'?s? )?(?:purchase|basket|cart)|finish (?:this )?sale|malizia (?:mauzo|ununuzi)|fungua malipo)$/.test(n)) {
+    if (!S.cart.length) return say('The basket is empty. Add products before checkout.', 'Kikapu kiko tupu. Ongeza bidhaa kabla ya malipo.');
+    await openCheckout();
+    return say('Checkout is open. Review the customer, amounts and payment details, then tap Confirm sale. I have not recorded the sale yet.',
+      'Sehemu ya malipo imefunguliwa. Hakiki mteja, kiasi na maelezo ya malipo, kisha bonyeza Thibitisha mauzo. Bado sijarekodi mauzo.');
+  }
+  if ((m = /^(?:calculate|work out|hesabu|what is)\s+(-?\d+(?:\.\d+)?)\s*(plus|add|ongeza|\+|minus|subtract|toa|-|times|multiply|multiplied by|x|divide(?:d by)?|gawa|\/|÷)\s*(-?\d+(?:\.\d+)?)$/.exec(n))) {
+    var left = Number(m[1]), right = Number(m[3]), op = m[2], answer;
+    if (/^(?:plus|add|ongeza|\+)$/.test(op)) answer = left + right;
+    else if (/^(?:minus|subtract|toa|-) $/.test(op) || /^(?:minus|subtract|toa|-)$/.test(op)) answer = left - right;
+    else if (/^(?:times|multiply|multiplied by|x)$/.test(op)) answer = left * right;
+    else { if (right === 0) return say('I cannot divide by zero.', 'Siwezi kugawanya kwa sifuri.'); answer = left / right; }
+    return say('The answer is ' + Number(answer.toFixed(4)) + '.', 'Jibu ni ' + Number(answer.toFixed(4)) + '.');
+  }
+  if ((m = /^(?:if i buy at|buying at|nikinunua kwa)\s*(\d+(?:\.\d+)?)\s+(?:and|then|na)\s+(?:sell at|selling at|kuuza kwa)\s*(\d+(?:\.\d+)?).*?(?:profit|faida)$/.exec(n))) {
+    var margin = Number(m[2]) - Number(m[1]);
+    return say('The gross profit per unit is ' + KSH(margin) + ', before expenses and other losses.', 'Faida ghafi kwa kipimo ni ' + KSH(margin) + ', kabla ya matumizi na hasara nyingine.');
+  }
+  if (/^(?:can i|will i be able to)\s+(?:record|make|save)\s+(?:a\s+)?sale\s+(?:without internet|offline)$/.test(n) || /^(?:naweza kuuza bila internet|naweza kurekodi mauzo bila internet)$/.test(n)) {
+    return say('Yes. Duka can queue supported sales locally when the shop data is available on this device. They remain pending until synchronization succeeds. M-PESA payments are not verified offline; check the sync status after reconnecting.',
+      'Ndiyo. Duka inaweza kuhifadhi mauzo yanayoungwa mkono kwenye foleni ya simu ikiwa taarifa za duka zipo kwenye kifaa. Yatasubiri hadi usawazishaji ufaulu. Malipo ya M-PESA hayawezi kuthibitishwa bila internet; angalia hali ya usawazishaji mtandao ukirudi.');
+  }
+  if (/^(?:has|have)\s+(?:my\s+)?(?:sale|changes|records|transactions)\s+(?:been\s+)?(?:saved|synced|synchroni[sz]ed|uploaded)\??$/.test(n) || /^(?:mauzo yangu yamehifadhiwa|taarifa zangu zimesawazishwa)\??$/.test(n)) {
+    var waiting = obPending().filter(function (o) { return o.shopId === S.shopId; });
+    openSyncStatus();
+    return say(waiting.length ? waiting.length + ' local change(s) are still waiting to sync. I have opened Sync status so you can inspect them. I will not call them synchronized yet.' : 'There are no pending local changes in the current queue. Sync status is open; check the latest server result there.',
+      waiting.length ? 'Kuna mabadiliko ' + waiting.length + ' yanayosubiri kutumwa. Nimefungua hali ya usawazishaji ili uyakague. Sijasema kuwa yamesawazishwa.' : 'Hakuna mabadiliko yanayosubiri kwenye foleni ya sasa. Hali ya usawazishaji imefunguliwa; angalia majibu ya seva hapo.');
+  }
+  if ((m = /^(?:change|update|edit|badilisha|rekebisha)\s+(?:the\s+)?(?:selling price|buying price|price|name|details)\s+(?:of\s+)?(.+)$/.exec(n)) || (m = /^(?:delete|remove|futa|ondoa)\s+(?:the\s+)?product\s+(.+)$/.exec(n))) {
+    var target = String(m[1] || m[2] || '').replace(/\s+(?:to|kwa)\s+\d+(?:\.\d+)?$/, '').trim();
+    var products = await vProducts(), matches = vMatch(target, products);
+    if (!matches.length) return say('I could not find that product. Nothing was changed.', 'Sikupata bidhaa hiyo. Hakuna kilichobadilishwa.');
+    if (matches.length > 1) { await openTabReady('products'); return say('I found several matching products. Choose the exact product from the Products list; nothing has been changed.', 'Nimepata bidhaa kadhaa zinazofanana. Chagua bidhaa sahihi kwenye orodha; hakuna kilichobadilishwa.'); }
+    await openTabReady('products'); await openProduct(matches[0].id);
+    return say('The product details are open. Review the fields and tap Save changes, or use Delete product and confirm on screen. Nothing has been changed by voice.',
+      'Maelezo ya bidhaa yamefunguliwa. Hakiki sehemu na bonyeza Hifadhi mabadiliko, au chagua Futa bidhaa na uthibitishe kwenye skrini. Sauti haijabadilisha chochote.');
   }
   if (/^(?:please |tafadhali )?(?:sync now|sync pending changes|synchronize now|tuma mabadiliko|sawazisha sasa)$/.test(n)) {
     if (navigator.onLine === false) return say('Your changes are saved and will be sent automatically.', 'Mabadiliko yako yamehifadhiwa na yatatumwa yenyewe.');
