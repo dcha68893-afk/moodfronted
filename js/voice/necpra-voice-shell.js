@@ -127,10 +127,17 @@
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
     if (I.normalizeUtterance) { text = I.normalizeUtterance(text) || text; result = Object.assign({}, result, { transcript: text }); } // "please open the shama screen" / bare "chama" -> "open chama"
+    // Let Money's detailed built-in FAQ run before the broad guide. Both are local and work without a backend.
+    // Otherwise questions such as "how does an M-PESA deposit work?" are swallowed by the generic Money overview.
+    var moneyIntent = root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text);
+    if (moneyIntent && moneyIntent.type === 'help' && cfg.allowedPages.indexOf('money') >= 0) {
+      if (cfg.getPage() !== 'money') cfg.navigate('money');
+      if (await forward('money', result)) { V.audit('voice.nav', { module: 'money', outcome: 'answered-local-help', lang: result.lang }); return true; }
+    }
     // Questions about the app itself ("how do I add a friend", "what can you do") are answered from the written guide, never sent to a screen as a command.
     if (K && K.isHowTo(text) && K.respond(text)) return true;
     if (!result.__understood && (await directAnswer(text, result))) return true;   // TIER 1: instant answer from the server, no screen switch
-    if (root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text) && cfg.allowedPages.indexOf('money') >= 0) { // wallet / chama / orders / prepared payment
+    if (moneyIntent && cfg.allowedPages.indexOf('money') >= 0) { // wallet / chama / orders / prepared payment
       if (cfg.getPage() !== 'money') cfg.navigate('money');
       if (await forward('money', result)) return true;
     }
