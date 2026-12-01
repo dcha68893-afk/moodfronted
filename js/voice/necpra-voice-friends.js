@@ -36,6 +36,42 @@
     var s = clean(input).replace(/[.!?,]+$/, ''), n = I.norm(s), m;
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, '');
     n = I.norm(s);
+
+    /* Expanded built-in Friend/social grammar. These routes use NECPRA's own APIs only. */
+
+    if (/^(?:show|list) (?:my )?(?:friends )?(?:online|active)|^(?:show|list) (?:my )?friends who are online|^which friends are online|^ni marafiki gani wako mtandaoni/.test(n)) return {type:'social-read',what:'online-friends'};
+    if (/^(?:show|list) (?:my )?(?:friends )?(?:offline|inactive)|^(?:show|list) (?:my )?friends who are offline|^which friends are offline|^ni marafiki gani hawako mtandaoni/.test(n)) return {type:'social-read',what:'offline-friends'};
+    if (/^(?:show|find|list) (?:all )?(?:verified people|verified users)|^nionyeshe watu waliothibitishwa/.test(n)) return {type:'social-read',what:'verified'};
+    if (/^(?:how many|count) (?:discoverable )?groups|^vikundi vingapi/.test(n)) return {type:'social-read',what:'group-count'};
+    if ((m = /^(?:how many )?(?:members|people) (?:are )?in (?:the )?(.+)$/i.exec(s)) || (m = /^kikundi cha (.+) kina wanachama wangapi$/i.exec(s))) return {type:'social-read',what:'group-info',name:strip(m[1])};
+    if (/^(?:refresh|reload|update|onyesha upya|sasisha)(?: my)? (?:friends|discover|nearby|groups|requests|sent requests|marafiki|vikundi)?$/.test(n)) return {type:'refresh'};
+    if (/^(?:show|list|who are) (?:my )?(?:followers|people following me)|^who follows me|^nani ananifuata|^nionyeshe wanaonifuata/.test(n)) return {type:'social-read',what:'followers'};
+    if (/^(?:show|list) (?:my )?(?:following|people i follow)|^who am i following|^who do i follow|^nionyeshe watu ninaofuatilia/.test(n)) return {type:'social-read',what:'following'};
+    if (/^(?:how many|count) (?:people )?(?:follow me|followers)|^nina wafuasi wangapi/.test(n)) return {type:'social-read',what:'followers-count'};
+    if (/^(?:how many|count) (?:people )?(?:i follow|following)|^ninafuatilia watu wangapi/.test(n)) return {type:'social-read',what:'following-count'};
+    if (/^(?:show|list|who are) (?:my )?blocked users|^who have i blocked|^nionyeshe watu niliowazuia|^nimezuia nani/.test(n)) return {type:'social-read',what:'blocked'};
+    if (/^(?:show|open|view) (?:my )?profile$|^what information is on my profile|^fungua wasifu wangu|^nionyeshe wasifu wangu/.test(n)) return {type:'social-read',what:'my-profile'};
+    if (/^(?:who can see my profile|is my profile public|what are my profile privacy settings|^nani anaweza kuona wasifu wangu)/.test(n)) return {type:'social-read',what:'privacy'};
+    if (/^(?:who viewed my profile|who visited my profile|how many profile views|profile views|nani alitembelea wasifu wangu)/.test(n)) return {type:'social-read',what:'profile-views'};
+    if (/^(?:show|find) (?:my )?(?:suggested friends|friend suggestions|people you may know)|^nionyeshe watu wanaopendekezwa/.test(n)) return {type:'chip',chip:'suggest'};
+    if (/^(?:browse|show) (?:all )?(?:users|people)|^onyesha watu wote/.test(n)) return {type:'chip',chip:'browse'};
+    if (/^(?:show|find) (?:people )?(?:near me|nearby)|^nionyeshe watu walio karibu|^tafuta watu walio karibu/.test(n)) return {type:'tab',tab:'nearby'};
+    if (/^(?:show|list) (?:my )?discoverable groups|^(?:find|show) groups? (?:i can join|to join)|^nionyeshe vikundi ninavyoweza kujiunga navyo/.test(n)) return {type:'tab',tab:'groups'};
+    if (/^(?:who (?:are|is) )?(?:my )?friends|^(?:show|list|read)(?: me)? (?:my )?friends|^nionyeshe marafiki wangu|^orodhesha marafiki wangu/.test(n)) return {type:'read',what:'friends'};
+    if (/^(?:who (?:sent|has sent) me|show|list)(?: my)? (?:incoming )?friend requests|^nani amenitumia ombi|^nionyeshe maombi ya urafiki/.test(n)) return {type:'read',what:'requests'};
+    if (/^(?:show|list) (?:my )?(?:sent|outgoing) requests|^who have i requested|^nionyeshe maombi niliyotuma/.test(n)) return {type:'read',what:'sent'};
+    if (/^(?:how many|count) (?:my )?friends|^nina marafiki wangapi/.test(n)) return {type:'count',what:'friends'};
+    if (/^(?:how many|count) (?:my )?(?:friend )?requests|^nina maombi mangapi/.test(n)) return {type:'count',what:'requests'};
+    if ((m = /^(?:show|open|view|find|get) (?:the )?(?:profile of )?(.+?)(?:'s)? profile$|^fungua wasifu wa (.+)$/i.exec(s))) return {type:'social-read',what:'profile',name:strip(m[1]||m[2])};
+    if ((m = /^(?:how many )?(?:mutual friends|mutual connections)(?: do i have)? (?:with|between me and) (.+)$/i.exec(s)) || (m = /^nina marafiki wangapi wa pamoja na (.+)$/i.exec(s))) return {type:'social-read',what:'mutual',name:strip(m[1])};
+    if ((m = /^(?:show|list) (?:the )?(?:mutual friends|mutual connections) (?:with|between me and) (.+)$/i.exec(s))) return {type:'social-read',what:'mutual',name:strip(m[1])};
+    if ((m = /^(?:is|am) (.+) (?:online|offline)|^when was (.+) last seen|^je (.+) yuko mtandaoni$/i.exec(s))) return {type:'social-read',what:'person-status',name:strip(m[1]||m[2]||m[3])};
+    if ((m = /^(?:how far away is|distance to) (.+)$/i.exec(s))) return {type:'social-read',what:'distance',name:strip(m[1])};
+    if ((m = /^(?:follow|start following|fuata) (.+)$/i.exec(s))) return {type:'social-action',what:'follow',name:strip(m[1])};
+    if ((m = /^(?:unfollow|stop following|acha kumfuata) (.+)$/i.exec(s))) return {type:'social-action',what:'unfollow',name:strip(m[1])};
+    if ((m = /^(?:block|mzuie|zuia) (.+)$/i.exec(s))) return {type:'social-action',what:'block',name:strip(m[1])};
+    if ((m = /^(?:unblock|mfungulie|ondoa zuio kwa) (.+)$/i.exec(s))) return {type:'social-action',what:'unblock',name:strip(m[1])};
+    if ((m = /^(?:report|ripoti) (.+)$/i.exec(s))) return {type:'social-action',what:'report',name:strip(m[1])};
     if (/^(?:accept|approve|kubali|kubalia)\s+(?:all|everyone|yote|zote)(?:\s+(?:friend\s+)?(?:requests?|maombi(?:\s+ya\s+urafiki)?))?$/i.test(s)) return { type: 'accept-all' };
     if ((m = /^(?:join|jiunge\s+na)\s+(?:the\s+)?(?:(?:group|kikundi)\s+(.+?)|(.+?)\s+(?:group|kikundi))$/i.exec(s))) return { type: 'join-group', name: strip(m[1] || m[2]) };
     if (/^(?:show|open|fungua|onyesha)\s+(?:the\s+)?(?:suggested|suggestions|pendekezo)(?:\s+(?:people|friends|chip))?$/i.test(s)) return { type: 'chip', chip: 'suggest' };
@@ -58,7 +94,7 @@
 
   /* ───────── helpers over the Friends screen state ───────── */
   async function load(tab, query) { var a = api(); if (a) await a.go(tab, query); }
-  function pool(tab) { var a = api(), st = a && a.state(); if (!st) return []; return tab === 'requests' ? st.incoming : tab === 'sent' ? st.outgoing : tab === 'discover' ? st.discover : st.friends; }
+  function pool(tab) { var a = api(), st = a && a.state(); if (!st) return []; return tab === 'requests' ? st.incoming : tab === 'sent' ? st.outgoing : tab === 'discover' ? st.discover : tab === 'nearby' ? (st.nearby || []) : st.friends; }
   async function pick(matches, title) {
     if (matches.length === 1) return matches[0];
     var idx = await UI.choose({ title: title, options: matches.slice(0, 5).map(function (c) { return { label: c.name, sub: c.user && c.user.username ? '@' + c.user.username : '' }; }), voiceAnswer: ask(T('Say the number or the full name.', 'Sema namba au jina kamili.')) });
@@ -80,6 +116,66 @@
   async function run(p, lang) {
     var S = svc(); if (!api() || !S) return false;
     var meta = { module: 'friends', lang: lang };
+
+    if (p.type === 'social-read') {
+      var dataOf = function(x){return x && (x.data || x) || {};}, response, payload, profile, uid, person;
+
+      if(p.what==='online-friends'||p.what==='offline-friends'||p.what==='verified'){
+        await load(p.what==='verified'?'discover':'friends');
+        var source=p.what==='verified'?asContacts(pool('discover')):asContacts(pool('friends'));
+        var filtered=source.filter(function(x){return p.what==='verified'?!!x.user.isVerified:p.what==='online-friends'?String(x.user.status||'').toLowerCase()==='online':String(x.user.status||'').toLowerCase()==='offline';});
+        var desc=p.what==='verified'?'verified users':p.what==='online-friends'?'friends online':'friends offline';
+        await say(filtered.length?'There are '+filtered.length+' '+desc+': '+filtered.slice(0,10).map(function(x){return x.name;}).join(', ')+'.':'I could not find any '+desc+'.',filtered.length?'Nimepata '+filtered.length+' '+desc+'.':'Sijapata '+desc+'.');return true;
+      }
+      if(p.what==='group-count'||p.what==='group-info'){
+        await load('groups');var groups=(api().state().groups||[]);
+        if(p.what==='group-count'){await say('There are '+groups.length+' discoverable groups shown.','Kuna vikundi '+groups.length+' vinavyoonekana.');return true;}
+        var gm=groups.filter(function(g){return clean(g.name).toLowerCase().indexOf(String(p.name||'').toLowerCase())>=0;});
+        if(gm.length!==1){await say(gm.length?'I found more than one matching group. Open Discover Groups and choose the correct one.':'I could not find that group in Discover Groups.','Sikupata kikundi hicho au kuna zaidi ya kimoja. Fungua Discover Groups.');return true;}
+        var g=gm[0];await say(g.name+'. '+(g.description||'No description available.')+' '+Number(g.participantCount||g.memberCount||0)+' members. '+(g.requiresApproval?'Joining requires admin approval.':'Joining does not show an approval requirement.'),g.name+'. '+Number(g.participantCount||g.memberCount||0)+' wanachama.');return true;
+      }
+      if (p.what === 'friends' || p.what === 'requests' || p.what === 'sent') {
+        var tabName=p.what==='friends'?'friends':p.what==='requests'?'requests':'sent'; await load(tabName);
+        var contacts=asContacts(pool(tabName)), heading=tabName==='friends'?'friends':tabName==='requests'?'incoming friend requests':'sent friend requests';
+        if(!contacts.length){await say('You have no '+heading+'.','Huna '+heading+'.');return true;}
+        await say('You have '+contacts.length+' '+heading+': '+contacts.slice(0,10).map(function(x){return x.name;}).join(', ')+(contacts.length>10?', and '+(contacts.length-10)+' more.':'.'),'Una '+heading+' '+contacts.length+': '+contacts.slice(0,10).map(function(x){return x.name;}).join(', ')+'.');return true;
+      }
+      if (p.what==='my-profile'||p.what==='privacy'||p.what==='followers'||p.what==='following'||p.what==='followers-count'||p.what==='following-count') {
+        response=await S.request('/profile');profile=dataOf(response).profile||dataOf(response);uid=profile.id||profile.userId;
+        if(p.what==='my-profile'){await say((profile.displayName||profile.username||'Your profile')+(profile.bio?'. Bio: '+profile.bio:'')+(profile.isVerified?'. Verified account.':'.'),(profile.displayName||profile.username||'Wasifu wako')+(profile.bio?'. Wasifu: '+profile.bio:''));return true;}
+        if(p.what==='privacy'){var privacy=profile.privacySettings||profile.privacy||{};if(!Object.keys(privacy).length){await say('I could not read your current privacy settings. Open Settings, then Privacy, to review them.','Sikuweza kusoma mipangilio yako ya faragha. Fungua Settings kisha Privacy.');return true;}await say('Your profile privacy settings: '+Object.keys(privacy).map(function(k){return k+': '+String(privacy[k]);}).join(', ')+'.','Mipangilio yako ya faragha: '+Object.keys(privacy).map(function(k){return k+': '+String(privacy[k]);}).join(', '));return true;}
+        if(!uid){await say('I could not identify your profile to load this list.','Sikuweza kutambua wasifu wako kupakia orodha hii.');return true;}
+        var following=p.what.indexOf('following')===0, path='/profile/'+encodeURIComponent(uid)+(following?'/following':'/followers');
+        response=await S.request(path+'?limit=100');payload=dataOf(response);var people=following?(payload.following||[]):(payload.followers||[]),total=Number(payload.total!=null?payload.total:people.length);
+        if(p.what.endsWith('-count')){await say('You have '+total+(following?' people you follow.':' followers.'),'Una '+total+(following?' unaowafuata.':' wanaokufuata.'));return true;}
+        await say(total?(following?'You follow ':'Your followers are ')+people.slice(0,10).map(function(x){return x.displayName||x.username||'User';}).join(', ')+(total>10?', and '+(total-10)+' more.':'.'):'There are no '+(following?'people you follow.':'followers yet.'),total?'Orodha ina watu '+total+'.':'Hakuna watu kwenye orodha hii bado.');return true;
+      }
+      if(p.what==='blocked'){response=await S.request('/profile/blocked/list?limit=100');var blocked=dataOf(response).blockedUsers||[];await say(blocked.length?'You have blocked '+blocked.length+' people: '+blocked.slice(0,10).map(function(x){return x.displayName||x.username||'User';}).join(', ')+'.':'You have not blocked anyone.','Umezuia watu '+blocked.length+'.');return true;}
+      if(p.what==='profile-views'){await say('Profile visitor history is not reliable yet. The current server endpoint returns placeholder data, so I will not invent visitors or view counts.','Historia ya waliotembelea wasifu haipatikani kwa uhakika kwa sasa.');return true;}
+      if(p.what==='profile'){await load('discover',p.name);person=await find(p.name,'discover','I could not find "{n}".','Sikumpata "{n}".');if(!person)return true;response=await S.request('/profile/'+encodeURIComponent(person.id));profile=dataOf(response).profile||dataOf(response);await say((profile.displayName||profile.username||person.name)+(profile.bio?'. Bio: '+profile.bio:'')+(profile.isVerified?'. Verified account.':'.'),(profile.displayName||profile.username||person.name)+(profile.bio?'. Wasifu: '+profile.bio:''));return true;}
+      if(p.what==='mutual'||p.what==='person-status'||p.what==='distance'){
+        await load(p.what==='distance'?'nearby':'discover',p.what==='distance'?undefined:p.name);var targetTab=p.what==='distance'?'nearby':'discover';
+        if(p.what==='distance'&&!api().state().nearbyReady){await say('Enable Nearby and allow location access first. I have not accessed your location.','Washa Nearby na uruhusu eneo kwanza. Sijatumia eneo lako.');return true;}
+        person=await find(p.name,targetTab,'I could not find "{n}".','Sikumpata "{n}".');if(!person)return true;
+        if(p.what==='mutual'){response=await S.request('/profile/'+encodeURIComponent(person.id)+'/mutual?limit=100');payload=dataOf(response);var mutual=payload.connections||[];await say('You have '+Number(payload.total||mutual.length)+' mutual friends with '+person.name+(mutual.length?': '+mutual.slice(0,8).map(function(x){return x.displayName||x.username||'User';}).join(', '):'.'),'Una marafiki wa pamoja '+Number(payload.total||mutual.length)+' na '+person.name+'.');return true;}
+        if(p.what==='distance'){var km=api().state().nearbyDistances&&api().state().nearbyDistances.get(Number(person.id));await say(km!=null?person.name+' is about '+km+' kilometres away.':'I could not find a distance for '+person.name+'. Enable Nearby and allow location access first.','Sikuweza kupata umbali wa '+person.name+'. Washa Nearby na ruhusu eneo kwanza.');return true;}
+        var status=person.user.status||'unknown',last=person.user.lastSeen;await say(person.name+' is '+status+(last?'. Last seen '+new Date(last).toLocaleString()+'.':'. Last-seen time is not available.'),person.name+' yuko '+(status==='online'?'mtandaoni':status==='offline'?'nje ya mtandao':'hali isiyojulikana')+'.');return true;
+      }
+      return false;
+    }
+    if(p.type==='social-action'){
+      if(!p.name)return false;await load('discover',p.name);var target=await find(p.name,'discover','I could not find "{n}". Nothing was changed.','Sikumpata "{n}". Hakuna kilichobadilishwa.');if(!target)return true;
+      var action=p.what,verb=action==='follow'?'Follow':action==='unfollow'?'Unfollow':action==='block'?'Block':action==='unblock'?'Unblock':'Report';
+      if(!(await confirmYes(verb+' '+target.name+'?', 'Yes, '+action))){await say('Cancelled. Nothing was changed.','Imeghairiwa. Hakuna kilichobadilishwa.');return true;}
+      try{
+        if(action==='follow')await S.request('/profile/'+encodeURIComponent(target.id)+'/follow',{method:'POST'});
+        else if(action==='unfollow')await S.request('/profile/'+encodeURIComponent(target.id)+'/follow',{method:'DELETE'});
+        else if(action==='block')await S.request('/profile/'+encodeURIComponent(target.id)+'/block',{method:'POST',body:{}});
+        else if(action==='unblock')await S.request('/profile/'+encodeURIComponent(target.id)+'/block',{method:'DELETE'});
+        else{var rr=await R.capture({mode:'dictation',title:T('Report reason','Sababu ya kuripoti'),prompt:T('Why are you reporting this account?','Kwa nini unaripoti akaunti hii?')});if(!rr||rr.cancelled||!clean(rr.transcript)){await say('Report cancelled. No report was sent.','Ripoti imeghairiwa.');return true;}await S.request('/profile/'+encodeURIComponent(target.id)+'/report',{method:'POST',body:{reason:clean(rr.transcript).slice(0,80),description:clean(rr.transcript).slice(0,500)}});}
+        await say(action==='report'?'Your report was submitted.':target.name+' was '+(action==='follow'?'followed':action==='unfollow'?'unfollowed':action==='block'?'blocked':'unblocked')+'.',action==='report'?'Ripoti yako imetumwa.':target.name+' ameshughulikiwa.');
+      }catch(e){await fail(e);}return true;
+    }
     if (p.type === 'tab') { await load(p.tab); V.audit('friends.tab', Object.assign({ outcome: 'executed' }, meta)); var l = TAB_LABEL[p.tab];
       if (p.tab === 'nearby') return say('Opening Nearby. Tap Enable Nearby to allow location.', 'Inafungua Karibu. Bonyeza Washa Karibu kuruhusu eneo.'), true;
       return say('Showing ' + l[0] + '.', 'Inaonyesha ' + l[1] + '.'), true; }
