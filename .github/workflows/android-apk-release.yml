@@ -40,6 +40,9 @@ jobs:
       - name: Run Group voice regression tests
         run: node --test tests/groups-voice.test.js
 
+      - name: Run Messenger voice regression tests
+        run: node --test tests/messenger-voice.test.js
+
       - name: Build live frontend
         run: npm run build
 

@@ -460,9 +460,108 @@
 
   // Right after the app opens, the chat list may still be loading. Matching a spoken name against an empty list made "open chat with Denis" miss, so wait a few seconds for it.
   function waitConvs(ms) { return new Promise(function (res) { var end = Date.now() + ms; (function poll() { var n = 0; try { n = cfg.MM.getConversations().length; } catch (_) {} if (n || Date.now() > end) return res(); setTimeout(poll, 150); })(); }); }
+
+  // Broad, built-in Messenger question grammar. All answers are derived from
+  // conversations/messages already held by MessageModule on this device.
+  function parseQuestion(input) {
+    var s = clean(input).replace(/[.!?,]+$/, '').replace(/^(?:(?:hey|hi|ok|okay|so|now)\\s+)?(?:please\\s+|tafadhali\\s+)?/i, ''), m;
+    if (/^(?:how many|count) (?:my )?(?:chats|conversations)|^(?:how many) (?:mazungumzo|chat) do i have$|^nina mazungumzo mangapi$/.test(s.toLowerCase())) return {type:'overview-count'};
+    if (/^(?:show|list) (?:all )?(?:my )?(?:chats|conversations)|^(?:show|list) (?:my )?(?:recent|latest) chats|^nionyeshe mazungumzo yangu(?: yote| ya hivi karibuni)?$/.test(s.toLowerCase())) return {type:'overview-list',recent:/recent|latest|hivi karibuni/i.test(s)};
+    if (/^(?:which|show|list) chats? (?:have )?unread messages|^(?:show|list) unread chats|^mazungumzo gani yana ujumbe ambao haujasomwa$/.test(s.toLowerCase())) return {type:'unread-chats'};
+    if (/^(?:who|which person) messaged me most recently|^who sent (?:me )?the last message|^nani amenitumia ujumbe hivi karibuni$|^nani ametuma ujumbe wa mwisho$/.test(s.toLowerCase())) return {type:'latest-sender'};
+    if (/^(?:how many) messages? (?:have i )?received today|^(?:how many) messages today|^nimepokea ujumbe mingapi leo$/.test(s.toLowerCase())) return {type:'today-count'};
+    if (/^(?:show|list) (?:my )?(?:favourite|favorite) chats|^which chats are in my favourites$|^nionyeshe mazungumzo ninayopenda$/.test(s.toLowerCase())) return {type:'favourites'};
+    if (/^(?:show|list) (?:my )?archived chats|^which chats have i archived$|^nionyeshe mazungumzo yaliyohifadhiwa$/.test(s.toLowerCase())) return {type:'archived'};
+    if (/^(?:read|show) (?:the )?(?:last|latest) (?:five|5|three|3|ten|10) messages$|^(?:read|show) my latest messages$|^nisomee ujumbe wa mwisho$/.test(s.toLowerCase())) return {type:'read-last',count:/five|5/i.test(s)?5:/ten|10/i.test(s)?10:3};
+    if ((m=/^(?:what did|what has) (.+?) (?:say|said|send|sent)(?: to me)?$/i.exec(s)) || (m=/^read (?:the )?latest message from (.+)$/.exec(s)) || (m=/^(.+?) amesema nini$/i.exec(s))) return {type:'read-from',name:clean(m[1])};
+    if (/^(?:was|is) my last message sent$|^is my message still sending$|^is this message still pending$|^show (?:my )?(?:pending|failed) messages$|^why did my message fail$|^ujumbe wangu umetumwa$|^kwa nini ujumbe wangu haujatumwa$|^nionyeshe ujumbe ambao haujatumwa$/.test(s.toLowerCase())) return {type:'delivery-status'};
+    if ((m=/^(?:did|has) (.+?) (?:receive|received|get|got) my (?:last )?message\??$/i.exec(s)) || (m=/^je,? (.+?) amepokea ujumbe wangu\??$/i.exec(s))) return {type:'recipient-status',name:clean(m[1])};
+    if ((m=/^(?:search|find) (?:for )?(?:the word )?(.+?)(?: in my messages| across my chats)?$/i.exec(s)) && !/^(?:in this|within this) chat$/i.test(m[1])) return {type:'global-search',query:clean(m[1].replace(/^["“']|["”']$/g,''))};
+    if (/^(?:show|list) (?:my )?starred messages|^which messages have i starred$|^nionyeshe ujumbe wenye nyota$/.test(s.toLowerCase())) return {type:'starred'};
+    if (/^(?:are|is) my messages? encrypted$|^(?:are|is) my conversations private$|^can someone else read my messages$|^what does end.to.end encryption mean$|^ujumbe wangu umesimbwa$|^mazungumzo yangu ni ya faragha$/.test(s.toLowerCase())) return {type:'privacy'};
+    if (/^(?:why can.t i decrypt this message|why is this message showing as encrypted|kwa nini ujumbe huu hausomeki)$/.test(s.toLowerCase())) return {type:'decrypt-help'};
+    if (/^(?:can i read messages offline|can i send messages without internet|are my messages saved locally|which messages are waiting to send|will my messages send when internet returns|why are my messages stuck|can i open an old conversation offline|naweza kusoma ujumbe bila intaneti|ujumbe wangu utatumwa intaneti ikirudi|kwa nini ujumbe umekwama)$/.test(s.toLowerCase())) return {type:'offline-help'};
+    if (/^(?:are my messages synchronised|are my messages synced|why are messages missing on my other device|why can.t i see messages on my apk|why are my messages different on the browser|sync my conversations|why is my message history not loading|what happens when i log in on another phone|sawazisha mazungumzo yangu|kwa nini ujumbe hauonekani kwenye kifaa kingine|kwa nini ujumbe wa zamani hauonekani)$/.test(s.toLowerCase())) return {type:'sync-help'};
+    if (/^(?:how do i send|can i send|how can i share) (?:a )?(?:photo|picture|video|pdf|document|file|audio)(?: in a chat| to someone)?\??$|^(?:open|show) (?:the )?attachment menu$|^(?:nitatumaje picha|nitatumaje video|naweza kutuma pdf|fungua sehemu ya kutuma faili)$/.test(s.toLowerCase())) return {type:'attachment-help'};
+    if (/^(?:how do i|can i) (?:record and send|send|record) (?:a )?voice message\??$|^(?:start|stop) recording|record (?:a )?voice message$|^(?:play|listen to) (?:the )?voice recording$|^(?:rekodi ujumbe wa sauti|simamisha kurekodi|sikiliza ujumbe wa sauti|tuma ujumbe wangu wa sauti)$/.test(s.toLowerCase())) return {type:'voice-help'};
+    if (/^(?:show|open) (?:information|info) about this chat$|^who am i chatting with$|^fungua wasifu wa huyu mtu$|^nionyeshe taarifa za mazungumzo$/.test(s.toLowerCase())) return {type:'chat-info'};
+    if (/^(?:how many|show) (?:messages? with )?reactions? (?:are there|on this message)?$|^show reactions on this message$/.test(s.toLowerCase())) return {type:'reactions-info'};
+    if (/^(?:why can.t i send a message|why can.t i open this chat|why is my chat empty|why are my messages not loading|why can.t i receive notifications|why is voice typing not working|why can.t i send an attachment|why is my chat not synchronising|help me fix messaging|kwa nini siwezi kutuma ujumbe|kwa nini mazungumzo hayafunguki|kwa nini ujumbe haupakii|nisaidie kurekebisha ujumbe)$/.test(s.toLowerCase())) return {type:'troubleshoot'};
+    if (/^(?:what can you do in messenger|what can you do in messages|can you send messages for me|can you find old messages|can you summarise my conversations|can you help me reply|can you search my messages|can you explain message encryption|what can you do without internet|unaweza kunisaidia nini kwenye messenger|unaweza kutafuta ujumbe wa zamani|unaweza kunisaidia kujibu marafiki)$/.test(s.toLowerCase())) return {type:'capabilities'};
+    return null;
+  }
+
+  function questionMessages() {
+    var out = [], me = root._kynCurrentUserId;
+    (cfg.MM.getConversations() || []).forEach(function (c) {
+      if (!c || c.chatId == null || cfg.isLocked(c.chatId)) return;
+      var list = cfg.MM.getMessages ? (cfg.MM.getMessages(c.chatId) || []) : [];
+      list.forEach(function (m) { if (m && m.id != null && !m._optimistic) out.push({message:m, chat:c, mine:String(m.senderId) === String(me)}); });
+    });
+    return out;
+  }
+  function questionDate(m) { var d = new Date(m && (m.createdAt || m.sentAt) || 0); return Number.isFinite(d.getTime()) ? d : null; }
+  async function answerQuestion(p) {
+    var mm = cfg.MM, convs = (mm.getConversations() || []).filter(function(c){return c && c.otherUser && !cfg.isLocked(c.chatId);});
+    var all = questionMessages(), today = new Date(); today.setHours(0,0,0,0);
+    function label(c) { return name(c) || T('Unknown contact','Mtu asiyejulikana'); }
+    function speakList(items, prefix) { return say(prefix + (items.length ? items.map(label).join(', ') + '.' : T('None found.','Hakuna zilizopatikana.')), prefix + (items.length ? items.map(label).join(', ') + '.' : 'Hakuna zilizopatikana.')); }
+    if (p.type === 'overview-count') return say('You have ' + convs.length + ' unlocked conversations in the list on this device.', 'Una mazungumzo ' + convs.length + ' yaliyofunguliwa kwenye orodha ya kifaa hiki.');
+    if (p.type === 'overview-list') { var sorted=convs.slice().sort(function(a,b){return new Date(b.lastMessage&&b.lastMessage.createdAt||0)-new Date(a.lastMessage&&a.lastMessage.createdAt||0);}); return speakList(sorted.slice(0,p.recent?8:20),p.recent?'Your recent chats are: ':'Your conversations are: '); }
+    if (p.type === 'unread-chats') { var u=convs.filter(function(c){return Number(c.unreadCount||0)>0;}); return speakList(u,'Chats with unread messages: '); }
+    if (p.type === 'latest-sender') { var incoming=all.filter(function(x){return !x.mine;}).sort(function(a,b){return new Date(b.message.createdAt||0)-new Date(a.message.createdAt||0);})[0]; return say(incoming?'The latest incoming message I can see is from '+label(incoming.chat)+'.':'I do not have a recent incoming message loaded on this device.','Ujumbe wa mwisho niliouona umetoka kwa '+(incoming?label(incoming.chat):'mtu ambaye ujumbe wake haujapakiwa')+'.'); }
+    if (p.type === 'today-count') { var n=all.filter(function(x){var d=questionDate(x.message);return d && d>=today && !x.mine;}).length; return say('I can see '+n+' incoming messages from today in the messages currently loaded on this device.','Naona ujumbe '+n+' uliopokelewa leo kwenye ujumbe uliopakiwa kwenye kifaa hiki.'); }
+    if (p.type === 'favourites') { var fav=[]; try { var raw=root.localStorage.getItem('kyn_fav_chats_'+String(root._kynCurrentUserId||'anon')); var ids=new Set(JSON.parse(raw||'[]').map(String)); fav=convs.filter(function(c){return ids.has(String(c.chatId));}); } catch(_){} return speakList(fav,'Your favourite chats are: '); }
+    if (p.type === 'archived') { var b=root.document&&root.document.getElementById('archivedLinkBtn'); if(b){b.click();return say('Opening archived chats.','Nafungua mazungumzo yaliyohifadhiwa.');} return say('Archived chats are not available on this screen.','Mazungumzo yaliyohifadhiwa hayapatikani kwenye skrini hii.'); }
+    if (p.type === 'read-from') return read(p.name,contacts());
+    if (p.type === 'read-last') {
+      var active=mm.getActiveChatId(), chat=convs.filter(function(c){return String(c.chatId)===String(active);})[0];
+      if(!chat)return say('Open a conversation first so I know which messages you mean.','Fungua mazungumzo kwanza ili nijue ujumbe unaomaanisha.');
+      var recent=chronological((mm.getMessages(chat.chatId)||[]).filter(usable)).slice(-p.count);
+      if(!recent.length)return say('There are no readable messages loaded in this conversation.','Hakuna ujumbe unaosomeka uliopakiwa kwenye mazungumzo haya.');
+      if(!(await allowReadAloud(true)))return say('I will not read these messages aloud.','Sitasoma ujumbe huu kwa sauti.');
+      for(var i=0;i<recent.length;i++){var body=msgText(recent[i]);if(body)await V.speak((String(recent[i].senderId)===String(root._kynCurrentUserId)?T('You: ','Wewe: '):label(chat)+': ')+body,{force:true});}
+      return true;
+    }
+    if (p.type === 'delivery-status' || p.type === 'recipient-status') {
+      var target=p.name?convs.filter(function(c){return I.matchContacts(p.name,[{id:c.chatId,name:label(c),conv:c}]).matches.length;}):convs.filter(function(c){return String(c.chatId)===String(mm.getActiveChatId());});
+      if(!target.length)return say('I could not identify that conversation.','Sikuweza kutambua mazungumzo hayo.');
+      var tx=[];target.forEach(function(c){(mm.getMessages(c.chatId)||[]).forEach(function(m){if(String(m.senderId)===String(root._kynCurrentUserId))tx.push({m:m,c:c});});});
+      tx.sort(function(a,b){return new Date(b.m.createdAt||0)-new Date(a.m.createdAt||0);});
+      var item=tx[0];if(!item)return say('I could not find an outgoing message to check.','Sikupata ujumbe uliotumwa ili kuangalia hali yake.');
+      var st=String(item.m.status||'unknown').toLowerCase(), status=({sending:'still sending',sent:'sent, but no delivery confirmation is available',delivered:'delivered',read:'read',failed:'failed'}[st]||'status unavailable');
+      return say('The latest outgoing message in '+label(item.c)+' is '+status+'.','Ujumbe wa mwisho uliotuma kwa '+label(item.c)+' una hali: '+({sending:'bado unatuma',sent:'umetumwa lakini hakuna uthibitisho wa kufika',delivered:'umefika',read:'umesomwa',failed:'umeshindwa'}[st]||'hali haipatikani')+'.');
+    }
+    if (p.type === 'global-search') {
+      if(!mm.searchMessages)return say('Message search is not available here.','Utafutaji wa ujumbe haupatikani hapa.');
+      var results=mm.searchMessages(null,p.query).filter(function(m){return !cfg.isLocked(m.chatId);});
+      var chats={};results.forEach(function(m){var c=convs.filter(function(x){return String(x.chatId)===String(m.chatId);})[0];if(c)chats[label(c)]=(chats[label(c)]||0)+1;});
+      var names=Object.keys(chats);return say(results.length+' locally available message matches for '+p.query+(names.length?'. Conversations: '+names.join(', '):'.')+' Search only checks messages already loaded and decrypted on this device.','Nimepata ujumbe '+results.length+' unaolingana na '+p.query+(names.length?'. Mazungumzo: '+names.join(', '):'.')+' Utafutaji huangalia ujumbe uliopakiwa na kufunguliwa kwenye kifaa hiki pekee.');
+    }
+    if (p.type === 'starred') { var stars=all.filter(function(x){return x.message.starred;});var chats={};stars.forEach(function(x){chats[label(x.chat)]=1;});return say('I found '+stars.length+' starred messages in loaded conversations'+(Object.keys(chats).length?': '+Object.keys(chats).join(', '):'.'),'Nimepata ujumbe '+stars.length+' wenye nyota kwenye mazungumzo yaliyopakiwa'+(Object.keys(chats).length?': '+Object.keys(chats).join(', '):'.')); }
+    if (p.type === 'privacy') { var ready=!!(root.KynectaE2E&&typeof root.KynectaE2E.encryptForChat==='function');return say('NECPRA uses its end-to-end encrypted message pipeline when the required encryption keys are ready. I cannot guarantee another device can decrypt a message unless its keys are available. Locked chats remain protected by their lock controls.','NECPRA hutumia mfumo wa usimbaji wa mwanzo hadi mwisho wakati funguo zinazohitajika zinapatikana. Siwezi kuhakikisha kifaa kingine kinaweza kufungua ujumbe bila funguo zake. Mazungumzo yaliyofungwa hulindwa na vidhibiti vyake.'); }
+    if (p.type === 'decrypt-help') return say('A message may remain encrypted while the app is waiting for its session or message key, or if that device does not have the required key. Reconnect, let secure messaging initialise, and check the original device before reinstalling or clearing app data.','Ujumbe unaweza kubaki umesimbwa wakati programu inasubiri funguo za kikao au ujumbe, au kifaa hakina ufunguo unaohitajika. Unganisha intaneti, subiri usimbaji uanze, na angalia kifaa cha awali kabla ya kusakinisha upya au kufuta data.');
+    if (p.type === 'offline-help') return say((root.navigator&&root.navigator.onLine===false?'Your device is currently offline. ':'')+'Previously cached messages can be read when available. Sending and synchronising require a connection; check the message status before retrying so you do not send duplicates.','Ujumbe uliowekwa kwenye cache unaweza kusomwa bila intaneti unapopatikana. Kutuma na kusawazisha kunahitaji muunganisho; angalia hali ya ujumbe kabla ya kujaribu tena ili usitume mara mbili.');
+    if (p.type === 'sync-help') return say('Messenger refreshes conversations when the app returns to the foreground and when the connection comes back. This does not prove every message is already synchronised. Keep the app online and allow secure-message keys to initialise.','Messenger husasisha mazungumzo programu inaporudi mbele na intaneti inaporejea. Hii haithibitishi kuwa kila ujumbe umesawazishwa. Acha programu iwe mtandaoni na ruhusu funguo za usimbaji kuanza.');
+    if (p.type === 'attachment-help') { var ab=root.document&&root.document.getElementById('attachBtn');if(ab){ab.click();return say('The attachment picker is open. Choose a photo, video, audio file or document; review it before sending.','Sehemu ya viambatisho imefunguliwa. Chagua picha, video, sauti au hati; kagua kabla ya kutuma.');}return say('Open a conversation first to attach a file.','Fungua mazungumzo kwanza ili kuambatisha faili.'); }
+    if (p.type === 'voice-help') return say('You can send an audio recording if it is available through the attachment picker on this device. I will not claim to record or send a voice message unless the recorder and send controls confirm it.','Unaweza kutuma rekodi ya sauti ikiwa inapatikana kupitia sehemu ya viambatisho kwenye kifaa hiki. Sitadai kurekodi au kutuma ujumbe wa sauti bila uthibitisho wa vidhibiti.');
+    if (p.type === 'chat-info') { var h=root.document&&root.document.getElementById('chatHeaderName');if(h){h.click();return say('Opening chat information.','Nafungua taarifa za mazungumzo.');}return say('Open a conversation first.','Fungua mazungumzo kwanza.'); }
+    if (p.type === 'reactions-info') { var msgs=all.filter(function(x){return x.message.reactions&&Object.keys(x.message.reactions).length;});return say('I can see reactions on '+msgs.length+' loaded messages. Open a message menu to add or change a reaction.','Naona reactions kwenye ujumbe '+msgs.length+' uliopakiwa. Fungua menyu ya ujumbe kuongeza au kubadilisha reaction.'); }
+    if (p.type === 'troubleshoot') return say('First check your internet connection, confirm the correct chat is open and not locked, then check whether the message is sending, sent, delivered or failed. If it is encrypted, allow the secure session to initialise. Avoid repeatedly sending the same text.','Kwanza angalia intaneti, hakikisha mazungumzo sahihi yamefunguliwa na hayajafungwa, kisha angalia kama ujumbe unatuma, umetumwa, umefika au umeshindwa. Ikiwa umesimbwa, subiri kikao salama kianze. Epuka kutuma maandishi yale yale mara nyingi.');
+    if (p.type === 'capabilities') return say('I can find and open chats, compose and send with confirmation, read messages on request, search locally decrypted messages, check delivery status, star, react, reply, forward, edit or delete permitted messages, manage chats, explain encryption and help with offline and sync issues.','Naweza kutafuta na kufungua mazungumzo, kuandika na kutuma kwa uthibitisho, kusoma ujumbe ukiomba, kutafuta ujumbe uliofunguliwa kwenye kifaa, kuangalia hali ya kutuma, kuweka nyota, reaction, kujibu, kupeleka, kuhariri au kufuta ujumbe unaoruhusiwa, kusimamia mazungumzo na kueleza usimbaji, offline na usawazishaji.');
+    return false;
+  }
+
   async function handle(payload) {
     var probe = payload && payload.mode === 'probe', text = payload.transcript;
     var list = contacts();
+    var mq = parseQuestion(text);
+    if (mq) {
+      if (probe) return true;
+      if (busy) { await say('I am still working on your last request.', 'Bado nashughulikia ombi lako la awali.'); return true; }
+      busy = true; try { await answerQuestion(mq); } catch (e) { await say('I could not answer that from the available messages: ' + ((e && e.message) || 'unknown error'), 'Sikuweza kujibu kutokana na ujumbe uliopo: ' + ((e && e.message) || 'hitilafu')); } finally { busy = false; }
+      return true;
+    }
     var as = parseAssist(text);   // on-device summary / reply drafts / scam hint
     if (as) {
       if (probe) return !!AI();
@@ -535,5 +634,5 @@
     });
     return true;
   }
-  root.NecpraVoiceMessenger = { init: init, _handle: handle, _chatAction: chatAction, parseMsgAction: parseMsgAction, parseAssist: parseAssist, _assist: assist, parseUi: parseUi };
+  root.NecpraVoiceMessenger = { init: init, _handle: handle, _chatAction: chatAction, parseMsgAction: parseMsgAction, parseAssist: parseAssist, _assist: assist, parseUi: parseUi, parseQuestion: parseQuestion };
 })(typeof window !== 'undefined' ? window : globalThis);

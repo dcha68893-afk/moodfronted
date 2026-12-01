@@ -93,7 +93,7 @@
     if (/^(?:show|open)\s+(?:group )?(?:settings|privacy settings)$/.test(n) || /^(?:mipangilio ya kikundi)$/.test(n)) return { type: 'panel', panel: 'settings' };
     if (/^(?:are disappearing messages enabled|how long do messages remain in this group|what is the disappearing message setting)$/.test(n) || /^(?:ujumbe unakaa kwa muda gani)$/.test(n)) return { type: 'disappear-status' };
     if (/^(?:how do i send|can i send|how can i share)\s+(?:a )?(?:photo|picture|video|audio|document|file|pdf)(?: to the group| in the group)?\??$/.test(n) || /^(?:nawezaje kutuma picha kwenye kikundi|nawezaje kushiriki hati|naweza kutuma sauti kwenye kikundi)$/.test(n)) return { type: 'attachment-help' };
-    if (/^(?:how do i react|can i react|show messages with reactions|nawezaje kuweka reaction kwenye ujumbe)$/.test(n)) return { type: 'reaction-help' };
+    if (/^(?:how do i react(?: to (?:a )?message)?|can i react(?: to (?:a )?message)?|show messages with reactions|nawezaje kuweka reaction kwenye ujumbe)$/.test(n)) return { type: 'reaction-help' };
     if (/^(?:mute|silence|nyamazisha)\s+(?:this )?(?:group|notifications)$/.test(n)) return { type: 'mute-help', muted: true };
     if (/^(?:unmute|enable)\s+(?:this )?(?:group|notifications)$/.test(n) || /^(?:washa tena arifa za kikundi)$/.test(n)) return { type: 'mute-help', muted: false };
     if (/^(?:why can't i send a group message|why can't i join this group|why is the group not loading|why can't i see new messages|can i use groups offline|help me troubleshoot this group)$/.test(n) || /^(?:kwa nini kikundi hakifunguki|kwa nini sioni ujumbe mpya|naweza kutumia vikundi bila intaneti)$/.test(n)) return { type: 'troubleshoot' };
