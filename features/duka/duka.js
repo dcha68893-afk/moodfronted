@@ -1370,6 +1370,35 @@ function vSay(text, who) {
     else if (window.NecpraVoice && typeof NecpraVoice.speak === 'function') NecpraVoice.speak(spoken, { force: true });
   } catch (_) {}
 }
+/* Ask the shared, built-in NECPRA Intelligence engine for natural questions the local Duka grammar cannot fully answer.
+   The request carries only the selected shop ID; the backend independently verifies that it belongs to this logged-in user.
+   No external AI provider is called. Offline or unavailable backend simply falls back to the local Duka assistant. */
+async function vAskIntelligence(raw) {
+  if (!S.shopId || !token() || (navigator && navigator.onLine === false)) return null;
+  var base = apiBase(); if (!base) return null;
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6500) : null;
+  try {
+    var response = await fetch(base + '/api/intelligence/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+      body: JSON.stringify({ text: String(raw || '').slice(0, 300), page: 'tools', lang: S.va.rl || S.va.lang, shopId: S.shopId }),
+      signal: ctl ? ctl.signal : undefined
+    });
+    if (!response.ok) return null;
+    var result = await response.json().catch(function () { return null; });
+    if (!result || !result.ok) return null;
+    if ((result.type === 'answer' || result.type === 'clarify') && typeof result.say === 'string' && result.say.trim()) {
+      return { spoken: true, say: result.say };
+    }
+    if ((result.type === 'action' || result.type === 'prepare') && typeof result.phrase === 'string' && result.phrase.trim()) {
+      return { phrase: result.phrase, say: result.type === 'prepare' ? result.say : '' };
+    }
+    return null;
+  } catch (_) { return null; }
+  finally { if (timer) clearTimeout(timer); }
+}
+var V_QUESTION = /^(?:what|which|who|where|when|why|how|is|are|do|does|can|could|tell me|show me|ni|nani|nini|wapi|lini|kwa nini|je|naweza|unaweza|niambie|onyesha)\\b|\\?$/i;
 function vProducts() {
   return api('GET', '/shops/' + S.shopId + '/products?limit=500').then(function (d) {
     var sq = S.q, sc = S.cat, sl = S.low; S.q = ''; S.cat = ''; S.low = false;
@@ -1377,13 +1406,23 @@ function vProducts() {
   });
 }
 function vPct(n) { return String(Math.round(n * 100) / 100); }
-async function vHandle(raw) {
+async function vHandle(raw, fromIntelligence) {
   raw = String(raw || '').trim(); if (!raw) return;
   var cmd = vParse(raw, S.va.lang); S.va.rl = cmd.lang;
   vSay(raw, 'me');
   if (cmd.intent === 'confirmWord') { vSay(T('For your safety I cannot confirm by voice. Please tap the green Confirm button on the card.', 'Kwa usalama wako siwezi kuthibitisha kwa sauti. Tafadhali bonyeza kitufe cha Thibitisha kwenye kadi.')); return vRender(); }
   if (cmd.intent === 'cancelWord') { S.va.pending = null; vSay(T('Cancelled. Nothing was changed.', 'Imeghairiwa. Hakuna kilichobadilishwa.')); return vRender(); }
   if (S.va.pending && !S.va.pending.done) { S.va.pending = null; vSay(T('Earlier request cancelled — nothing was changed.', 'Ombi la awali limeghairiwa — hakuna kilichobadilishwa.')); }
+  // Natural questions are offered to the shared NECPRA engine before the narrow local phrase handlers.
+  // It returns caller-scoped database answers, a clarification, or a canonical phrase for existing confirmed UI flows.
+  if (!fromIntelligence && V_QUESTION.test(raw) && !/^(?:how do i|how can i|nawezaje|ninawezaje)\\b/i.test(raw)) {
+    var understood = await vAskIntelligence(raw);
+    if (understood && understood.spoken) { vSay(understood.say); vRender(); return; }
+    if (understood && understood.phrase) {
+      if (understood.say) vSay(understood.say);
+      await vHandle(understood.phrase, true); return;
+    }
+  }
   vRender(true);
   try {
     if (window.NecpraVoiceSales && window.__necpraDukaVoice && ['stock', 'lowstock', 'debts', 'report', 'expense', 'addProduct', 'openTab', 'refund', 'groupbuy', 'waste', 'suppliers'].indexOf(cmd.intent) < 0) {   // natural-language sales on the trader's own catalogue
