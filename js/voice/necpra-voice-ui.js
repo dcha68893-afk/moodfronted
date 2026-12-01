@@ -4,22 +4,40 @@
   var V = root.NecpraVoice, doc = root.document;
   if (!V || !doc) return;
 
-  var CSS = '.nv-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px;box-sizing:border-box;}' +
-    '.nv-sheet{width:100%;max-width:560px;background:#fff;color:#111;border-radius:20px;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.35);max-height:92vh;overflow:auto}' +
-    '.nv-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.nv-title{font-size:1.1rem;font-weight:700;margin:0}' +
-    '.nv-state{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:.9rem;background:#e5e7eb;color:#111}' +
-    '.nv-state[data-s=listening]{background:#b91c1c;color:#fff}.nv-state[data-s=processing],.nv-state[data-s=requesting]{background:#1d4ed8;color:#fff}.nv-state[data-s=error]{background:#7c2d12;color:#fff}' +
-    '.nv-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:64px;margin:12px 0}.nv-wave i{display:block;width:5px;height:6px;border-radius:3px;background:#b91c1c;transition:height .08s}' +
-    '.nv-prompt{font-size:1rem;margin:4px 0;color:#374151}.nv-text{min-height:96px;max-height:34vh;overflow:auto;font-size:1.3rem;line-height:1.45;padding:12px;border:2px solid #111;border-radius:12px;background:#f9fafb;word-break:break-word;white-space:pre-wrap}' +
-    '.nv-text .nv-i{color:#6b7280}.nv-text .nv-u{background:#fde68a;border-radius:4px}.nv-msg{margin-top:8px;font-weight:600;color:#7c2d12}' +
-    '.nv-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.nv-btn{flex:1 1 120px;min-height:56px;font-size:1.05rem;font-weight:700;border-radius:14px;border:2px solid #111;background:#fff;color:#111;cursor:pointer}' +
-    '.nv-btn.pri{background:#111;color:#fff}.nv-btn:focus-visible,.nv-x:focus-visible,.nv-set select:focus-visible{outline:4px solid #2563eb;outline-offset:2px}' +
-    '.nv-x{min-width:48px;min-height:48px;border:0;background:transparent;font-size:1.4rem;cursor:pointer}.nv-set{display:grid;gap:10px;margin-top:10px}.nv-set label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}' +
-    '.nv-set select,.nv-set input[type=range]{min-height:44px;max-width:55%}.nv-set input[type=checkbox]{width:26px;height:26px}' +
-    '.nv-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#b91c1c;color:#fff;font-size:1.6rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}' +
-    '.nv-bar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482500;background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:600}' +
-    '.nv-bar .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;flex:none}.nv-bar span.t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-bar button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700}' +
-    '@media (prefers-reduced-motion:reduce){.nv-wave i{transition:none}}';
+  var CSS = [
+    '.nv-ov{--nv-bg:var(--kyn-bg-card,#fff);--nv-fg:var(--kyn-text-primary,#111827);--nv-mut:var(--kyn-text-secondary,#6b7280);--nv-line:var(--kyn-border,#e5e7eb);--nv-surf:var(--kyn-bg-input,#f3f4f6);--nv-acc:#16a34a;position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-sizing:border-box;animation:nvfade .18s ease}',
+    '.nv-sheet{width:100%;max-width:560px;background:var(--nv-bg);color:var(--nv-fg);border-radius:24px 24px 0 0;padding:8px 18px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.25);max-height:88vh;overflow:auto;box-sizing:border-box;animation:nvup .22s ease}',
+    '@keyframes nvfade{from{opacity:0}}@keyframes nvup{from{transform:translateY(40px);opacity:.6}}',
+    '.nv-grab{width:40px;height:4px;border-radius:2px;background:var(--nv-line);margin:4px auto 10px}',
+    '.nv-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.nv-title{font-size:1.05rem;font-weight:700;margin:0}',
+    '.nv-main{display:flex;flex-direction:column;align-items:center;text-align:center}',
+    '.nv-orb{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--nv-surf);margin:6px 0 8px;transition:background .2s}',
+    '.nv-sheet[data-s=listening] .nv-orb{background:#dc2626;color:#fff;animation:nvpulse 1.4s infinite}.nv-sheet[data-s=processing] .nv-orb{background:#2563eb;color:#fff}.nv-sheet[data-s=error] .nv-orb{background:#b45309;color:#fff}',
+    '@keyframes nvpulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}100%{box-shadow:0 0 0 22px rgba(220,38,38,0)}}',
+    '.nv-state{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.85rem;background:var(--nv-surf);color:var(--nv-fg)}',
+    '.nv-state[data-s=listening]{background:rgba(220,38,38,.12);color:#dc2626}.nv-state[data-s=processing],.nv-state[data-s=requesting]{background:rgba(37,99,235,.12);color:#2563eb}.nv-state[data-s=error]{background:rgba(180,83,9,.14);color:#b45309}',
+    '.nv-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:40px;margin:8px 0}.nv-wave i{display:block;width:4px;height:6px;border-radius:2px;background:#dc2626;opacity:.85;transition:height .08s}',
+    '.nv-prompt{font-size:.95rem;margin:6px 0 0;color:var(--nv-mut)}',
+    '.nv-text{width:100%;box-sizing:border-box;min-height:64px;max-height:26vh;overflow:auto;font-size:1.15rem;line-height:1.45;padding:12px 14px;border:0;border-radius:14px;background:var(--nv-surf);color:var(--nv-fg);text-align:left;word-break:break-word;white-space:pre-wrap}',
+    '.nv-text:empty:before{content:attr(data-ph);color:var(--nv-mut)}.nv-text .nv-i{color:var(--nv-mut)}.nv-text .nv-u{background:#fde68a;color:#111;border-radius:4px}',
+    '.nv-msg{margin-top:8px;font-weight:600;color:#b45309;font-size:.95rem}',
+    '.nv-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;width:100%}',
+    '.nv-chip{border:1px solid var(--nv-line);background:var(--nv-bg);color:var(--nv-fg);border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}.nv-chip:active{background:var(--nv-surf)}',
+    '.nv-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}',
+    '.nv-btn{flex:1 1 110px;min-height:52px;font:inherit;font-size:1rem;font-weight:700;border-radius:14px;border:1px solid var(--nv-line);background:var(--nv-bg);color:var(--nv-fg);cursor:pointer}.nv-btn.pri{background:var(--nv-fg);color:var(--nv-bg);border-color:var(--nv-fg)}.nv-btn[hidden]{display:none}',
+    '.nv-btn:focus-visible,.nv-x:focus-visible,.nv-chip:focus-visible,.nv-set select:focus-visible,.nv-set input:focus-visible{outline:3px solid #2563eb;outline-offset:2px}',
+    '.nv-x{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--nv-fg);font-size:1.3rem;cursor:pointer;border-radius:50%}',
+    '.nv-set{display:grid;gap:2px;margin-top:6px}.nv-set[hidden],.nv-main[hidden]{display:none}',
+    '.nv-gt{margin:14px 0 4px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--nv-mut)}',
+    '.nv-set label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--nv-line);font-weight:600;font-size:.95rem}.nv-set label>span{flex:1;min-width:0}.nv-sub{display:block;margin-top:2px;font-size:.76rem;font-weight:400;color:var(--nv-mut);line-height:1.35}',
+    '.nv-set select{min-height:40px;max-width:46%;border-radius:10px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg);font:inherit;font-size:.9rem;padding:0 8px}',
+    '.nv-set input[type=checkbox]{-webkit-appearance:none;appearance:none;width:46px;height:26px;border-radius:13px;background:var(--nv-line);position:relative;flex:0 0 auto;cursor:pointer;margin:0;transition:background .2s}.nv-set input[type=checkbox]:checked{background:var(--nv-acc)}',
+    '.nv-set input[type=checkbox]:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.nv-set input[type=checkbox]:checked:before{transform:translateX(20px)}',
+    '.nv-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#b91c1c;color:#fff;font-size:1.6rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}',
+    '.nv-bar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482500;background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:600}',
+    '.nv-bar .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;flex:none}.nv-bar span.t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-bar button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700}',
+    '@media (prefers-reduced-motion:reduce){.nv-wave i,.nv-ov,.nv-sheet,.nv-orb{transition:none;animation:none!important}}'
+  ].join('');
   var style = doc.createElement('style'); style.textContent = CSS; (doc.head || doc.documentElement).appendChild(style);
 
   function sw() { return /^sw/i.test(V.resolveLang()); }
@@ -39,7 +57,7 @@
   }
   function announce(t) { liveRegion().textContent = ''; setTimeout(function () { liveRegion().textContent = t; }, 30); showToast(t); }
 
-  var STATE_LABEL = function (s) { return ({ idle: T('Ready', 'Tayari'), requesting: T('Starting microphone…', 'Inawasha kipaza sauti…'), listening: T('Listening', 'Inasikiliza'), processing: T('Processing…', 'Inachakata…'), error: T('Problem', 'Tatizo') })[s] || s; };
+  var STATE_LABEL = function (s) { return ({ idle: T('Ready', 'Tayari'), requesting: T('Getting ready…', 'Inajiandaa…'), listening: T('Listening', 'Inasikiliza'), processing: T('Processing…', 'Inachakata…'), error: T('Problem', 'Tatizo') })[s] || s; };
 
   /* ───────── generic confirm dialog (used for consent now, action confirmation in later phases) ───────── */
   function dialog(o) {
@@ -56,55 +74,112 @@
     });
   }
 
-  /* ───────── capture sheet ───────── */
+  /* ───────── what to suggest on each screen (also used for the "could not match" message, so the hint is always relevant) ───────── */
+  var HINTS = {
+    money: [['Show my balance', 'Nionyeshe salio'], ['Add money', 'Ongeza pesa'], ['Send money', 'Tuma pesa'], ['New savings goal', 'Lengo jipya la akiba']],
+    messages: [['Any new messages?', 'Kuna meseji mpya?'], ['Open friends', 'Fungua marafiki'], ['Open wallet', 'Fungua pochi']],
+    friends: [['How many friends do I have?', 'Nina marafiki wangapi?'], ['Any friend requests?', 'Kuna maombi ya urafiki?'], ['Open wallet', 'Fungua pochi']],
+    tools: [['How much did we sell today?', 'Tumeuza kiasi gani leo?'], ['Low stock', 'Bidhaa zinazoisha'], ['Open wallet', 'Fungua pochi']],
+    group: [['Open groups', 'Fungua vikundi'], ['Open chat', 'Fungua chat'], ['Open wallet', 'Fungua pochi']],
+    status: [['Open status', 'Fungua hali'], ['Open chat', 'Fungua chat'], ['Open wallet', 'Fungua pochi']],
+    settings: [['Dark mode', 'Hali ya giza'], ['Open privacy settings', 'Fungua mipangilio ya faragha'], ['Open wallet', 'Fungua pochi']],
+    games: [['Play chess', 'Cheza chesi'], ['Play trivia', 'Cheza trivia'], ['Open chat', 'Fungua chat']],
+    _: [['Open wallet', 'Fungua pochi'], ['Open chat', 'Fungua chat'], ['What can you do?', 'Unaweza kufanya nini?']]
+  };
+  function pageKey() {
+    var p = root.__currentPage; if (p) return String(p).toLowerCase();
+    var path = (root.location && root.location.pathname) || '', m = /(money|friend|duka|tool|group|status|setting|game|message|chat)/i.exec(path); if (!m) return '';
+    return ({ money: 'money', friend: 'friends', duka: 'tools', tool: 'tools', group: 'group', status: 'status', setting: 'settings', game: 'games', message: 'messages', chat: 'messages' })[m[1].toLowerCase()] || '';
+  }
+  function contextHints() { var h = HINTS[pageKey()] || HINTS._; return h.map(function (x) { return T(x[0], x[1]); }); }
+  function debugOn() { try { return root.localStorage.getItem('necpra_voice_debug') === '1' || /[?&]voicedebug=1/.test((root.location && root.location.search) || ''); } catch (_) { return false; } }
+
+  /* ───────── capture sheet: bottom sheet = mic + live words + a few suggestions. Everything else lives behind the gear. ───────── */
   var sheetOpen = false;
   function capture(o) {
     o = o || {};
     if (sheetOpen || V.isListening()) return Promise.resolve({ ok: false, error: 'busy', message: V.message('busy'), transcript: '' });
     sheetOpen = true;
     return new Promise(function (resolve) {
+      var mode = o.mode || 'dictation';
       var prev = doc.activeElement, ov = el('div', { class: 'nv-ov', role: 'presentation' });
-      var sh = el('div', { class: 'nv-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nv-t' });
-      var head = el('div', { class: 'nv-h' }), left = el('div'); left.appendChild(el('h2', { class: 'nv-title', id: 'nv-t' }, o.title || T('Voice', 'Sauti')));
-      var st = el('span', { class: 'nv-state', 'data-s': 'requesting' }, STATE_LABEL('requesting')); left.appendChild(st);
-      var gear = el('button', { class: 'nv-x', type: 'button', 'aria-label': T('Voice settings', 'Mipangilio ya sauti'), 'aria-expanded': 'false' }, '⚙'); head.appendChild(left); head.appendChild(gear); sh.appendChild(head);
-      if (o.prompt) sh.appendChild(el('p', { class: 'nv-prompt' }, o.prompt));
-      var wave = el('div', { class: 'nv-wave', 'aria-hidden': 'true' }), bars = []; for (var i = 0; i < 27; i++) { var b = el('i'); bars.push(b); wave.appendChild(b); } sh.appendChild(wave);
-      var txt = el('div', { class: 'nv-text', 'aria-label': T('What I heard', 'Nilichosikia'), tabindex: '0' }); sh.appendChild(txt);
-      var message = el('div', { class: 'nv-msg', role: 'alert' }); sh.appendChild(message);
+      var sh = el('div', { class: 'nv-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nv-t', 'data-s': 'requesting' });
+      sh.appendChild(el('div', { class: 'nv-grab', 'aria-hidden': 'true' }));
+      var head = el('div', { class: 'nv-h' });
+      head.appendChild(el('h2', { class: 'nv-title', id: 'nv-t' }, o.title || T('Voice', 'Sauti')));
+      var gear = el('button', { class: 'nv-x', type: 'button', 'aria-label': T('Voice settings', 'Mipangilio ya sauti'), 'aria-expanded': 'false' }, '⚙'); head.appendChild(gear); sh.appendChild(head);
+
+      var mainBox = el('div', { class: 'nv-main' }); sh.appendChild(mainBox);
+      mainBox.appendChild(el('div', { class: 'nv-orb', 'aria-hidden': 'true' }, '🎤'));
+      var st = el('span', { class: 'nv-state', 'data-s': 'requesting', role: 'status' }, STATE_LABEL('requesting')); mainBox.appendChild(st);
+      if (o.prompt) mainBox.appendChild(el('p', { class: 'nv-prompt' }, o.prompt));
+      var wave = el('div', { class: 'nv-wave', 'aria-hidden': 'true' }), bars = []; for (var i = 0; i < 27; i++) { var b = el('i'); bars.push(b); wave.appendChild(b); } mainBox.appendChild(wave);
+      var txt = el('div', { class: 'nv-text', 'data-ph': T('Say what you want to do…', 'Sema unachotaka kufanya…'), 'aria-label': T('What I heard', 'Nilichosikia'), tabindex: '0' }); mainBox.appendChild(txt);
+      var chipPick = '', chips = null;
+      if (mode === 'command' && o.hints !== false) {
+        chips = el('div', { class: 'nv-chips', role: 'group', 'aria-label': T('Suggestions', 'Mapendekezo') });
+        (o.hints || contextHints()).slice(0, 4).forEach(function (h) {
+          var c = el('button', { class: 'nv-chip', type: 'button' }, h);
+          c.onclick = function () { chipPick = h; if (V.isListening()) V.cancel(); else { aborted = true; V.cancelSpeech(); close(typedResult(h)); } };
+          chips.appendChild(c);
+        });
+        mainBox.appendChild(chips);
+      }
+      var message = el('div', { class: 'nv-msg', role: 'alert' }); mainBox.appendChild(message);
       var setBox = el('div', { class: 'nv-set', hidden: 'hidden' }); sh.appendChild(setBox);
       var row = el('div', { class: 'nv-row' });
-      var bCancel = el('button', { class: 'nv-btn', type: 'button' }, T('Cancel', 'Ghairi')), bRepeat = el('button', { class: 'nv-btn', type: 'button' }, T('Repeat', 'Rudia')), bFinish = el('button', { class: 'nv-btn pri', type: 'button' }, T('Finish', 'Maliza'));
+      var bCancel = el('button', { class: 'nv-btn', type: 'button' }, T('Cancel', 'Ghairi')), bRepeat = el('button', { class: 'nv-btn', type: 'button', hidden: 'hidden' }, T('Try again', 'Jaribu tena')), bFinish = el('button', { class: 'nv-btn pri', type: 'button' }, T('Done', 'Maliza'));
       row.appendChild(bCancel); row.appendChild(bRepeat); row.appendChild(bFinish); sh.appendChild(row); ov.appendChild(sh); doc.body.appendChild(ov);
 
+      function typedResult(t) { return { ok: true, reason: 'typed', transcript: t, partial: false, message: null, error: null, segments: [{ text: t }], uncertain: [], lang: V.resolveLang() }; }
+
+      /* settings: 3 clear groups (Voice / Reading aloud / Privacy). Developer tools only when the debug flag is on. */
       function buildSettings() {
         var s = V.getSettings(); setBox.textContent = '';
-        function sel(label, val, opts, fn) { var l = el('label'); l.appendChild(el('span', {}, label)); var x = el('select'); opts.forEach(function (p) { var op = el('option', { value: p[0] }, p[1]); if (String(p[0]) === String(val)) op.selected = true; x.appendChild(op); }); x.onchange = function () { fn(x.value); }; l.appendChild(x); setBox.appendChild(l); }
+        function grp(t) { setBox.appendChild(el('div', { class: 'nv-gt' }, t)); }
+        function lab(text, sub) { var l = el('label'), sp = el('span', {}, text); if (sub) sp.appendChild(el('small', { class: 'nv-sub' }, sub)); l.appendChild(sp); setBox.appendChild(l); return l; }
+        function sel(label, val, opts, fn) { var l = lab(label), x = el('select'); opts.forEach(function (p) { var op = el('option', { value: p[0] }, p[1]); if (String(p[0]) === String(val)) op.selected = true; x.appendChild(op); }); x.onchange = function () { fn(x.value); }; l.appendChild(x); }
+        function tog(label, sub, on, fn) { var l = lab(label, sub), c = el('input', { type: 'checkbox' }); c.checked = !!on; c.onchange = function () { fn(c.checked, c); }; l.appendChild(c); return c; }
+        grp(T('Voice', 'Sauti'));
         sel(T('Language', 'Lugha'), s.lang, [['auto', T('Automatic (device)', 'Otomatiki (kifaa)')], ['en', 'English'], ['sw', 'Kiswahili']], function (v) { V.setSettings({ lang: v }); });
         sel(T('Wait for pauses', 'Subiri kimya'), s.pauseMs, [[2000, T('Short', 'Fupi')], [3500, T('Normal', 'Kawaida')], [6000, T('Long', 'Ndefu')], [10000, T('Very long', 'Ndefu sana')]], function (v) { V.setSettings({ pauseMs: +v }); });
         sel(T('Speaking speed', 'Kasi ya kusema'), s.rate, [[0.75, T('Slow', 'Polepole')], [1, T('Normal', 'Kawaida')], [1.25, T('Fast', 'Haraka')]], function (v) { V.setSettings({ rate: +v }); });
-        var l = el('label'); l.appendChild(el('span', {}, T('Speak replies', 'Sema majibu'))); var c = el('input', { type: 'checkbox' }); c.checked = !!s.speak; c.onchange = function () { V.setSettings({ speak: c.checked }); }; l.appendChild(c); setBox.appendChild(l);
-        var l3 = el('label'); l3.appendChild(el('span', {}, T('Read new messages aloud', 'Soma ujumbe mpya kwa sauti'))); var c3 = el('input', { type: 'checkbox' }); c3.checked = !!s.readIncoming; c3.onchange = function () { V.setSettings({ readIncoming: c3.checked }); if (c3.checked && !V.getSettings().speakSensitive) { V.setSettings({ speakSensitive: true }); buildSettings(); } }; l3.appendChild(c3); setBox.appendChild(l3);
-        if (root.NecpraHandsFree) { var l4 = el('label'); l4.appendChild(el('span', {}, T('Hands-Free Mode', 'Hands-Free'))); var c4 = el('input', { type: 'checkbox' }); c4.checked = root.NecpraHandsFree.isOn(); c4.onchange = function () { if (c4.checked) { V.cancel(); root.NecpraHandsFree.enable().then(function (on) { c4.checked = on; }); } else root.NecpraHandsFree.disable(); }; l4.appendChild(c4); setBox.appendChild(l4); }
-        var l7 = el('label'); l7.appendChild(el('span', {}, T('Read messages aloud only when headphones are connected', 'Soma ujumbe kwa sauti tu vipokea sauti vikiwa vimeunganishwa'))); var c7 = el('input', { type: 'checkbox' }); c7.checked = s.readHeadphonesOnly !== false; c7.onchange = function () { V.setSettings({ readHeadphonesOnly: c7.checked }); }; l7.appendChild(c7); setBox.appendChild(l7);
-        var l2 = el('label'); l2.appendChild(el('span', {}, T('Allow reading private info aloud', 'Ruhusu kusoma taarifa za siri'))); var c2 = el('input', { type: 'checkbox' }); c2.checked = !!s.speakSensitive; c2.onchange = function () { V.setSettings({ speakSensitive: c2.checked }); }; l2.appendChild(c2); setBox.appendChild(l2);
-        var l5 = el('label'); l5.appendChild(el('span', {}, T('Understand any wording (what you say is sent to an AI service to work out the command)', 'Elewa maneno yoyote (ulichosema hutumwa kwa huduma ya AI kuelewa amri)'))); var c5 = el('input', { type: 'checkbox' }); c5.checked = s.smart !== false; c5.onchange = function () { V.setSettings({ smart: c5.checked }); }; l5.appendChild(c5); setBox.appendChild(l5);
-        var l6 = el('label'); l6.appendChild(el('span', {}, T('Help improve: remember phrases the assistant did not understand (stays on this phone)', 'Saidia kuboresha: kumbuka maneno ambayo msaidizi hakuelewa (yanabaki kwenye simu hii)'))); var c6 = el('input', { type: 'checkbox' }); c6.checked = !!s.logUnheard; c6.onchange = function () { V.setSettings({ logUnheard: c6.checked }); }; l6.appendChild(c6); setBox.appendChild(l6);
-        var cp = el('button', { type: 'button' }, T('Copy not-understood phrases', 'Nakili maneno yasiyoeleweka')); cp.onclick = function () { try { var N = root.NecpraVoiceNLU, list = N ? N.getUnheard().map(function (x) { return x.t; }).join('\n') : ''; if (root.navigator.clipboard) root.navigator.clipboard.writeText(list || '(none yet)'); cp.textContent = T('Copied', 'Imenakiliwa'); } catch (_) {} }; setBox.appendChild(cp);
+        tog(T('Speak replies', 'Sema majibu'), '', s.speak, function (v) { V.setSettings({ speak: v }); });
+        if (root.NecpraHandsFree) tog(T('Hands-Free Mode', 'Hands-Free'), T('Keep talking without tapping the mic', 'Endelea kuongea bila kubonyeza'), root.NecpraHandsFree.isOn(), function (v, c) { if (v) { V.cancel(); root.NecpraHandsFree.enable().then(function (on) { c.checked = on; }); } else root.NecpraHandsFree.disable(); });
+        grp(T('Reading aloud', 'Kusoma kwa sauti'));
+        tog(T('Read new messages aloud', 'Soma ujumbe mpya kwa sauti'), '', s.readIncoming, function (v) { V.setSettings({ readIncoming: v }); if (v && !V.getSettings().speakSensitive) { V.setSettings({ speakSensitive: true }); buildSettings(); } });
+        tog(T('Only with headphones', 'Tu vipokea sauti vikiwa vimeunganishwa'), T('Messages are read aloud only when headphones are connected', 'Ujumbe husomwa tu vipokea sauti vikiwa vimeunganishwa'), s.readHeadphonesOnly !== false, function (v) { V.setSettings({ readHeadphonesOnly: v }); });
+        tog(T('Read private info aloud', 'Soma taarifa za siri kwa sauti'), T('Balances and message text', 'Salio na maandishi ya ujumbe'), s.speakSensitive, function (v) { V.setSettings({ speakSensitive: v }); });
+        grp(T('Privacy & understanding', 'Faragha na uelewa'));
+        tog(T('Understand any wording', 'Elewa maneno yoyote'), T('What you say is sent to an AI service to work out the command', 'Ulichosema hutumwa kwa huduma ya AI kuelewa amri'), s.smart !== false, function (v) { V.setSettings({ smart: v }); });
+        tog(T('Help improve', 'Saidia kuboresha'), T('Remember phrases the assistant did not understand (stays on this phone)', 'Kumbuka maneno ambayo msaidizi hakuelewa (yanabaki kwenye simu hii)'), s.logUnheard, function (v) { V.setSettings({ logUnheard: v }); });
+        if (debugOn()) {
+          grp(T('Developer', 'Msanidi'));
+          var cp = el('button', { class: 'nv-btn', type: 'button', style: 'width:100%;margin-top:6px' }, T('Copy not-understood phrases', 'Nakili maneno yasiyoeleweka'));
+          cp.onclick = function () { try { var N = root.NecpraVoiceNLU, list = N ? N.getUnheard().map(function (x) { return x.t; }).join('\n') : ''; if (root.navigator.clipboard) root.navigator.clipboard.writeText(list || '(none yet)'); cp.textContent = T('Copied', 'Imenakiliwa'); } catch (_) {} };
+          setBox.appendChild(cp);
+        }
       }
-      gear.onclick = function () { var open = setBox.hasAttribute('hidden'); if (open) { buildSettings(); setBox.removeAttribute('hidden'); } else setBox.setAttribute('hidden', 'hidden'); gear.setAttribute('aria-expanded', String(open)); };
+      gear.onclick = function () {
+        var open = setBox.hasAttribute('hidden');
+        if (open) { buildSettings(); setBox.removeAttribute('hidden'); mainBox.setAttribute('hidden', 'hidden'); gear.textContent = '✕'; gear.setAttribute('aria-label', T('Close settings', 'Funga mipangilio')); }
+        else { setBox.setAttribute('hidden', 'hidden'); mainBox.removeAttribute('hidden'); gear.textContent = '⚙'; gear.setAttribute('aria-label', T('Voice settings', 'Mipangilio ya sauti')); }
+        gear.setAttribute('aria-expanded', String(open));
+      };
 
-      var lastActivity = 0, raf = 0, reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var lastActivity = 0, raf = 0, reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches, slowT = 0;
       function paint() {
         var active = now() - lastActivity < 700 && V.state() === 'listening', listening = V.state() === 'listening';
-        for (var i = 0; i < bars.length; i++) { var h = active ? 8 + Math.abs(Math.sin(now() / 120 + i * 0.7)) * 46 * (0.4 + Math.random() * 0.6) : (listening ? 8 + (Math.sin(now() / 500 + i) + 1) * 3 : 6); bars[i].style.height = (reduced ? (active ? 30 : 8) : h) + 'px'; }
+        for (var i = 0; i < bars.length; i++) { var h = active ? 6 + Math.abs(Math.sin(now() / 120 + i * 0.7)) * 30 * (0.4 + Math.random() * 0.6) : (listening ? 6 + (Math.sin(now() / 500 + i) + 1) * 2 : 4); bars[i].style.height = (reduced ? (active ? 20 : 6) : h) + 'px'; }
         raf = root.requestAnimationFrame(paint);
       }
       function now() { return Date.now(); }
       raf = root.requestAnimationFrame(paint);
+      // never sit on "Getting ready…" forever: after 4 s say what is probably wrong
+      slowT = root.setTimeout(function () { if (V.state() === 'requesting' && !message.textContent) message.textContent = T('Waiting for the microphone. If nothing happens, allow microphone access for this app in your phone settings.', 'Inasubiri kipaza sauti. Kama hakuna kinachotokea, ruhusu kipaza sauti kwa programu hii kwenye mipangilio ya simu.'); }, 4000);
 
       var offs = [];
-      offs.push(V.on('state', function (e) { st.setAttribute('data-s', e.state); st.textContent = STATE_LABEL(e.state); if (e.state === 'listening') { announce(T('Listening. Speak now.', 'Inasikiliza. Ongea sasa.')); } }));
+      offs.push(V.on('state', function (e) { st.setAttribute('data-s', e.state); sh.setAttribute('data-s', e.state); st.textContent = STATE_LABEL(e.state); if (e.state !== 'requesting' && !/Restored|Maneno yako ya awali/.test(message.textContent)) message.textContent = ''; if (e.state === 'listening') { announce(T('Listening. Speak now.', 'Inasikiliza. Ongea sasa.')); } }));
       offs.push(V.on('text', function (e) {
         lastActivity = now(); txt.textContent = '';
         e.segments.forEach(function (sg, i) { var s = el('span', sg.uncertain ? { class: 'nv-u', title: T('Unclear', 'Haijaeleweka') } : {}, (i ? ' ' : '') + sg.text); txt.appendChild(s); });
@@ -114,10 +189,11 @@
 
       var closed = false;
       function close(result) {
-        if (closed) return; closed = true; root.cancelAnimationFrame(raf); offs.forEach(function (f) { f(); }); doc.removeEventListener('keydown', key, true); ov.remove(); sheetOpen = false;
+        if (closed) return; closed = true; root.clearTimeout(slowT); root.cancelAnimationFrame(raf); offs.forEach(function (f) { f(); }); doc.removeEventListener('keydown', key, true); ov.remove(); sheetOpen = false;
         if (prev && prev.focus) try { prev.focus(); } catch (_) {} resolve(result);
       }
-      function key(e) { if (e.key === 'Escape') { e.preventDefault(); V.cancel(); } else if (e.key === 'Tab') { var f = [gear, bCancel, bRepeat, bFinish], i = f.indexOf(doc.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
+      function focusables() { return Array.prototype.slice.call(sh.querySelectorAll('button,select,input,textarea')).filter(function (x) { return !x.disabled && !x.hidden && !x.closest('[hidden]'); }); }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); V.cancel(); } else if (e.key === 'Tab') { var f = focusables(), i = f.indexOf(doc.activeElement); e.preventDefault(); if (f.length) f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
       doc.addEventListener('keydown', key, true);
       bFinish.onclick = function () { V.finish('manual'); }; bRepeat.onclick = function () { V.repeatLast().then(function (ok) { if (!ok) announce(T('Nothing to repeat.', 'Hakuna cha kurudia.')); }); };
       bFinish.focus();
@@ -129,25 +205,26 @@
       var pre = (o.spokenPrompt || o.prompt) ? V.speak(o.spokenPrompt || o.prompt) : Promise.resolve(false);
       pre.then(function () {
         if (aborted) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
-        return V.start({ mode: o.mode || 'dictation', lang: o.lang, pauseMs: o.pauseMs, autoFinish: o.autoFinish });
+        return V.start({ mode: mode, lang: o.lang, pauseMs: o.pauseMs, autoFinish: o.autoFinish });
       }).then(function (r) {
         if (aborted) return;
         V.cancelSpeech();
+        if (chipPick) return close(typedResult(chipPick));   // the person tapped a suggestion instead of speaking
         if (r.ok) return close(r);
         if (r.cancelled) return close(r);
         // failure: keep the sheet open so nothing is lost, explain, and offer retry or use of the partial text
         closed = false; message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
-        st.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf);
-        if ((o.mode || 'dictation') === 'command' || r.error === 'offline' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
-          var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:10px 12px;font:inherit;border-radius:10px;border:1px solid rgba(128,128,128,.5)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button' }, T('Go', 'Nenda'));
-          var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, { ok: true, reason: 'typed', transcript: v, partial: false, message: null, error: null, segments: [{ text: v }], uncertain: [] })); };
+        st.setAttribute('data-s', 'error'); sh.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf); bRepeat.hidden = false; bRepeat.removeAttribute('hidden');
+        if (mode === 'command' || r.error === 'offline' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
+          var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button', style: 'flex:0 0 auto;min-width:72px' }, T('Go', 'Nenda'));
+          var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, typedResult(v))); };
           tGo.onclick = goTyped; tIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goTyped(); } };
-          tRow.appendChild(tIn); tRow.appendChild(tGo); sh.insertBefore(tRow, row);
+          tRow.appendChild(tIn); tRow.appendChild(tGo); mainBox.appendChild(tRow);
         }
         bFinish.textContent = r.transcript ? T('Use what I heard', 'Tumia nilichosikia') : T('Close', 'Funga'); bRepeat.textContent = T('Try again', 'Jaribu tena');
         bFinish.onclick = function () { closed = false; close(r.transcript ? Object.assign({}, r, { ok: true, reason: 'partial-accepted', partial: true }) : r); };
         bCancel.onclick = function () { V.clearRecovery(); close(Object.assign({}, r, { cancelled: true })); };
-        bRepeat.onclick = function () { V.clearRecovery(); closed = true; ov.remove(); sheetOpen = false; doc.removeEventListener('keydown', key, true); offs.forEach(function (f) { f(); }); capture(Object.assign({}, o, { offerRecovery: false })).then(function (x) { resolve(r.transcript && x && x.ok ? Object.assign({}, x, { transcript: (r.transcript + ' ' + x.transcript).trim() }) : x); }); };
+        bRepeat.onclick = function () { V.clearRecovery(); closed = true; root.clearTimeout(slowT); ov.remove(); sheetOpen = false; doc.removeEventListener('keydown', key, true); offs.forEach(function (f) { f(); }); capture(Object.assign({}, o, { offerRecovery: false })).then(function (x) { resolve(r.transcript && x && x.ok ? Object.assign({}, x, { transcript: (r.transcript + ' ' + x.transcript).trim() }) : x); }); };
       });
     });
   }
@@ -225,13 +302,18 @@
         if (!r.ok || !r.transcript) return r;
         V.audit('voice.transcript', { module: 'global', outcome: 'captured', lang: r.lang, durationMs: r.durationMs, chars: r.transcript.length });
         // If screens are still booting, a command can fail only because its screen is not ready yet. Wait for the warm-up
-        // (max ~15s) and try once more before ever saying "could not match".
-        var waitWarm = function () { return new Promise(function (res) { var end = Date.now() + 15000; (function poll() { if (root.__modulesWarmed === true || Date.now() > end) return res(); setTimeout(poll, 300); })(); }); };
+        // (max ~5s) and try once more before ever saying "could not match".
+        var waitWarm = function () { return new Promise(function (res) { var end = Date.now() + 5000; (function poll() { if (root.__modulesWarmed === true || Date.now() > end) return res(); setTimeout(poll, 300); })(); }); };
         return V.dispatch(r).then(function (d0) {
           if (d0.handled || root.__modulesWarmed === true || root.__modulesWarmed === undefined && !root.__modulesWarmupStarted) return d0;
           return waitWarm().then(function () { return V.dispatch(Object.assign({}, r, { __understood: false })); });
         }).then(function (d) {
-          if (!d.handled) { var m = T('I heard you, but I could not match that to something I can do. You can say things like “open wallet”, “open chama”, “open duka” or “what can you do”.', 'Nimekusikia, lakini sijapata ninachoweza kufanya hapo. Unaweza kusema “fungua pochi”, “fungua chama”, “fungua duka” au “unaweza kufanya nini”.'); announce(m + ' ' + r.transcript); V.speak(m); }
+          if (!d.handled) {
+            var hs = contextHints(), heard = String(r.transcript || '').slice(0, 80);
+            var m = T('I heard “' + heard + '”, but I can’t do that yet. Try: ' + hs.join(', ') + '.', 'Nimesikia “' + heard + '”, lakini siwezi kufanya hilo bado. Jaribu: ' + hs.join(', ') + '.');
+            V.audit('voice.unmatched', { module: pageKey() || 'global', outcome: 'unmatched', lang: r.lang });
+            announce(m); V.speak(T('Sorry, I could not do that. Try: ' + hs.join(', ') + '.', 'Samahani, sijaweza kufanya hilo. Jaribu: ' + hs.join(', ') + '.'));
+          }
           offerHandsFree();
           if (d.handled) offerHandsFree();
           return Object.assign({}, r, { handled: d.handled });
@@ -247,5 +329,5 @@
   }
   function unmountFab() { if (fab) { fab.remove(); fab = null; } }
 
-  root.NecpraVoiceUI = { capture: capture, dialog: dialog, choose: choose, confirmMessage: confirmMessage, openGlobal: openGlobal, mountFab: mountFab, unmountFab: unmountFab, announce: announce, T: T, el: el };
+  root.NecpraVoiceUI = { contextHints: contextHints, capture: capture, dialog: dialog, choose: choose, confirmMessage: confirmMessage, openGlobal: openGlobal, mountFab: mountFab, unmountFab: unmountFab, announce: announce, T: T, el: el };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -35,17 +35,19 @@
   }
 
   /* result = the engine's capture result ({transcript, alternatives, lang, ...}). Resolves to { phrase, module } (module = which screen owns the action: friends|money|tools|shell), or null. */
-  function rewrite(result, page) {
+  function rewrite(result, page, opts) {
+    opts = opts || {};
     try {
       if (!ENGINE_FALLBACK) return Promise.resolve(null);
       if (!result || !result.transcript || !settingOn() || Date.now() < pausedUntil || (root.navigator && root.navigator.onLine === false)) return Promise.resolve(null);
       var text = String(result.transcript).trim(); if (!text || text.length > 300) return Promise.resolve(null);
-      return backendOn().then(function (on) {
+      var gate = opts.fast ? Promise.resolve(!(flags.checkedAt && Date.now() - flags.checkedAt < OFF_RECHECK_MS && !flags.on)) : backendOn();   /* fast mode: skip the config round trip, just ask */
+      return gate.then(function (on) {
         if (!on) return null;
         var tk = token(); if (!tk) return null;
         var alts = (result.alternatives || []).filter(function (a) { return typeof a === 'string' && a.trim() && a.trim() !== text; }).slice(0, 3);
         return withTimeout(base() + '/api/intelligence/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
-          body: JSON.stringify({ text: text, page: page || null, lang: result.lang || null }) }, CLIENT_TIMEOUT_MS)
+          body: JSON.stringify({ text: text, page: page || null, lang: result.lang || null }) }, opts.timeoutMs || CLIENT_TIMEOUT_MS)
           .then(function (r) {
             if (r.status === 429) { pausedUntil = Date.now() + 60000; return null; }
             if (r.status === 503) { flags = { checkedAt: Date.now(), on: false }; return null; }
