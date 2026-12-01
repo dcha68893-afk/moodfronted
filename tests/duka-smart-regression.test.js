@@ -76,10 +76,34 @@ test('natural data questions are routed to the module that owns the data', () =>
 });
 
 test('natural-question routing preserves the original question and restores the previous screen if unanswered', () => {
-  assert.match(shell, /Natural data questions/);
+  assert.match(shell, /INSTANT ANSWERS: read-only data questions/);
   assert.match(shell, /forward\(topic, result\)/);
   assert.match(shell, /questionPreviousPage/);
   assert.match(shell, /answered-natural-question/);
+});
+
+test('DUKA natural-question detector uses real word boundaries and catches ordinary English and Kiswahili questions', () => {
+  const prefix = 'var V_QUESTION = ';
+  const at = app.indexOf(prefix);
+  const stop = app.indexOf(';', at);
+  assert.ok(at >= 0 && stop > at, 'question detector exists');
+  const literal = app.slice(at + prefix.length, stop).trim();
+  assert.ok(literal.startsWith('/') && literal.endsWith('/i'), 'question detector is a regex literal');
+  const lastSlash = literal.lastIndexOf('/');
+  const re = new RegExp(literal.slice(1, lastSlash), literal.slice(lastSlash + 1));
+  assert.ok(re.test('What is my profit this month?'));
+  assert.ok(re.test('Bei ya sukari ni ngapi'));
+  assert.ok(re.test('Nionyeshe stock'));
+  assert.ok(re.test('show stock movement this week'));
+  assert.ok(re.test('show my suppliers'));
+  assert.ok(re.test('Biashara yangu inaendeleaje'));
+  assert.equal(re.test('add tomatoes'), false);
+});
+
+test('DUKA voice exposes safe basket, calculator, offline and product-management workflows', () => {
+  for (const phrase of ['current customer basket', 'Completed sales and daily records were not changed', 'openCheckout()', 'divide by zero', 'queue supported sales locally', 'openSyncStatus()', 'openProduct(matches[0].id)']) {
+    assert.ok(app.includes(phrase), 'missing voice workflow: ' + phrase);
+  }
 });
 
 test('DUKA natural questions use the shared first-party intelligence engine as a fallback', () => {
