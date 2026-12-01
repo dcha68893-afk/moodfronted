@@ -34,6 +34,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run DUKA voice regression tests
+        run: node --test tests/duka-smart-regression.test.js
+
       - name: Build live frontend
         run: npm run build
 
