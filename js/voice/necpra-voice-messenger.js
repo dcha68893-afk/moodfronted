@@ -202,6 +202,18 @@
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, '');
     if (!MSGWORD.test(s)) return null;
     var n = s.toLowerCase(), verb = null, m, rest = '', payload = '', to = '';
+    // Natural reply phrasing: "respond back to user X's message hello" or
+    // "reply to the message from X saying hello". Resolve BOTH the sender and
+    // the quoted message; do not accidentally treat the quote as reply text.
+    var messageFrom = /^(?:reply|respond)(?: back)?(?: to)?\s+(?:the\s+)?message\s+(?:from|by)\s+(.+?)\s+(?:saying|that says|which says|with text)\s+["“']?(.+?)["”']?$/i.exec(s);
+    var targetReply = /^(?:reply|respond)(?: back)?(?: to)?\s+(?:the\s+)?(.+?)\s+(?:'s\s+)?message(?:\s+(?:saying|that says|which says|with text|about|containing))?\s+["“']?(.+?)["”']?$/i.exec(s);
+    if (messageFrom || targetReply) {
+      var targetName = clean((messageFrom ? messageFrom[1] : targetReply[1]).replace(/^(?:user|contact)\s+/i, '').replace(/['’]s$/i, ''));
+      var quotedText = clean((messageFrom ? messageFrom[2] : targetReply[2]).replace(/^["“']|["”']$/g, ''));
+      var replyBody = '', bodyMatch = /\s+(?:and say|then say|reply with|na useme)\s+(.+)$/i.exec(quotedText);
+      if (bodyMatch) { replyBody = clean(bodyMatch[1]); quotedText = clean(quotedText.slice(0, bodyMatch.index)); }
+      if (targetName && quotedText) return { verb: 'reply', sel: { own: false, from: targetName, q: quotedText }, payload: replyBody, to: '' };
+    }
     if (/^(?:unstar|remove (?:the |a )?star|take (?:the )?star off|ondoa nyota)\b/.test(n)) { verb = 'unstar'; rest = s.replace(/^(?:unstar|remove (?:the |a )?star(?: from| on| off)?|take (?:the )?star off|ondoa nyota(?: kwenye| kwa)?)\s*/i, ''); }
     else if (/^(?:star|add (?:a )?star|put (?:a )?star|weka nyota)\b/.test(n)) { verb = 'star'; rest = s.replace(/^(?:star|add (?:a )?star(?: to| on)?|put (?:a )?star(?: on| to)?|weka nyota(?: kwenye| kwa)?)\s*/i, ''); }
     else if (/^(?:forward|sambaza|peleka mbele)\b/.test(n)) {
@@ -634,5 +646,5 @@
     });
     return true;
   }
-  root.NecpraVoiceMessenger = { init: init, _handle: handle, _chatAction: chatAction, parseMsgAction: parseMsgAction, parseAssist: parseAssist, _assist: assist, parseUi: parseUi, parseQuestion: parseQuestion };
+  root.NecpraVoiceMessenger = { init: init, _handle: handle, _chatAction: chatAction, parseMsgAction: parseMsgAction, parseSelector: parseSelector, parseAssist: parseAssist, _assist: assist, parseUi: parseUi, parseQuestion: parseQuestion };
 })(typeof window !== 'undefined' ? window : globalThis);
