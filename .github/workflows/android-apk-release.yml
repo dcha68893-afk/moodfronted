@@ -43,6 +43,9 @@ jobs:
       - name: Run Messenger voice regression tests
         run: node --test tests/messenger-voice.test.js
 
+      - name: Run Status voice regression tests
+        run: node --test tests/status-voice.test.js
+
       - name: Build live frontend
         run: npm run build
 
