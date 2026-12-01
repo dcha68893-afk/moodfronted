@@ -1398,7 +1398,7 @@ async function vAskIntelligence(raw) {
   } catch (_) { return null; }
   finally { if (timer) clearTimeout(timer); }
 }
-var V_QUESTION = /^(?:what|which|who|where|when|why|how|is|are|do|does|can|could|tell me|show me|ni|nani|nini|wapi|lini|kwa nini|je|naweza|unaweza|niambie|onyesha)\\b|\\?$/i;
+var V_QUESTION = /^(?:(?:what|which|who|where|when|why|how|is|are|do|does|can|could|tell me|show me|give me|compare|my|ni|nani|nini|wapi|lini|kwa nini|je|naweza|nina|unaweza|niambie|onyesha|nionyeshe|bei|biashara yangu|nimeuza|nimepata|kiasi gani|stock iko aje|stoku iko aje|mauzo yangu|faida yangu)\b)|\?$/i;
 function vProducts() {
   return api('GET', '/shops/' + S.shopId + '/products?limit=500').then(function (d) {
     var sq = S.q, sc = S.cat, sl = S.low; S.q = ''; S.cat = ''; S.low = false;
