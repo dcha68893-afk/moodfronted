@@ -44,19 +44,49 @@
     return null;
   }
 
+  var HELP_PATTERNS = [
+    ['backup', /back\s?up|restore|chelezo|rejesh|nakala/],
+    ['security', /security|usalama|password|passcode|passkey|two.?factor|2fa|biometric|fingerprint|active sessions?|other sessions?|terminate.*sessions?|logged.?in devices?|log out.*devices?|login notifications?|session timeout|phone stolen|account hacked/],
+    ['danger', /danger zone|delete.*account|deactivate|reset.*settings|clear local app data|futa akaunti|rejesha mipangilio|factory reset/],
+    ['payment', /receiving account|receive money|m.?pesa till|paybill|bank account|payment details|default receiving|akaunti ya kupokea|kupokea pesa/],
+    ['storage', /storage|cache|cached|downloaded media|temporary files|free up space|hifadhi|picha na video zilizohifadhiwa/],
+    ['appearance', /appearance|theme|dark mode|light mode|mwonekano|hali ya giza|hali ya mwanga/],
+    ['notifications', /notification|notifications|arifa|mute alert|notification sound/],
+    ['status', /status audience|view my status|hide.*status|status replies|status reactions|status privacy|status settings|hali yangu|status yangu/],
+    ['groups', /group invitation|group notifications|group privacy|add me to groups|group settings|vikundi|mipangilio ya vikundi/],
+    ['friends', /friend request|friend privacy|blocked friend|unblock.*friend|who can follow me|who can see my friends|friend settings|marafiki|ombi la urafiki/],
+    ['chat', /chat settings|message appearance|chat wallpaper|message preview|read receipts|media downloads|chat preferences|message settings|mazungumzo|ujumbe/],
+    ['mood', /mood/],
+    ['advanced', /advanced settings|advanced options|app configuration|device preferences|mipangilio ya juu/],
+    ['profile', /profile information|display name|biography|\\bbio\\b|profile picture|cover photo|profile settings|account details|account information|wasifu|picha ya wasifu/],
+    ['privacy', /privacy|private|faragha|online status|last seen|who can contact me|who can see my profile|profile visibility|blocked users|block someone|unblock someone|who can see my activity/],
+    ['troubleshooting', /not saving|cannot save|can't save|not receiving|still receiving|too many notifications|theme did not change|backup failing|settings different|restore default|report a settings problem|why can't i|why can.t i|doesn.t work|not working|haifanyi kazi/],
+    ['general', /settings|mipangilio|what can i change|what settings|return to the previous|go back/]
+  ];
+  var TOPIC_SECTION = { profile: 'profile', security: 'security', privacy: 'privacy', chat: 'chat', friends: 'friends', groups: 'groups', status: 'status', notifications: 'notifications', appearance: 'appearance', storage: 'storage', mood: 'mood', advanced: 'advanced', backup: 'backup', danger: 'danger' };
+
   function parse(input) {
     var s = clean(input).replace(/[.!?,]+$/, ''), n = norm(s), m;
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, ''); n = norm(s);
-    if ((m = /^(?:open|go to|show|take me to|fungua|nenda kwa|nipeleke|nionyeshe)\s+(?:the\s+|my\s+)?(.+?)(?:\s+settings?|\s+mipangilio)?$/i.exec(s))) { var w = I.norm(m[1]); for (var k in SECTIONS) if (SECTIONS[k].test(w) && w.split(' ').length <= 3) return { type: 'section', id: k }; }
+    if (/^(?:open|show|go to|take me to|fungua|nionyeshe)\s+(?:the )?settings?$/.test(n) || /^how do i open settings$/.test(n)) return { type: 'home' };
+    if (/^(?:what can i change in settings|show me all my settings|show all settings|what settings can i control using voice|which settings can i control|list settings|nionyeshe mipangilio yangu)$/.test(n)) return { type: 'list' };
+    if ((m = /^(?:open|go to|show|take me to|fungua|nenda kwa|nipeleke|nionyeshe)\s+(?:the\s+|my\s+)?(.+?)(?:\s+settings?|\s+mipangilio)?$/i.exec(s))) {
+      var w = I.norm(m[1]);
+      for (var k in SECTIONS) if (SECTIONS[k].test(w) && w.split(' ').length <= 4) return { type: 'section', id: k };
+    }
+    if (/^(?:make my app use|switch to|change to|use)\s+(?:the\s+)?(dark|light) mode$/.test(n) || /^badilisha necpra iwe katika hali ya (giza|mwanga)$/.test(n)) return { type: 'choose', name: 'theme', value: /dark|giza/.test(n) ? 'dark' : 'light' };
+    // Natural-language questions from the Settings question bank are answered locally and routed to the real section.
+    if (/^(?:how|what|where|why|who|which|when|can|will|is|are|help|je|nini|nawezaje|ninawezaje|fungua|onyesha|nionyeshe|badilisha|naomba)\b/i.test(s)) {
+      for (var h = 0; h < HELP_PATTERNS.length; h++) if (HELP_PATTERNS[h][1].test(n)) return { type: 'help', topic: HELP_PATTERNS[h][0] };
+    }
     if ((m = /^(?:turn|switch|set)\s+(on|off)\s+(?:the\s+|my\s+)?(?:dark mode|dark theme)$/i.exec(s))) return { type: 'choose', name: 'theme', value: /^on$/i.test(m[1]) ? 'dark' : 'light' };
     if ((m = /^(?:turn|switch|set)\s+(on|off)\s+(?:the\s+|my\s+)?(.+)$/i.exec(s))) return { type: 'toggle', on: /^on$/i.test(m[1]), name: clean(m[2]) };
     if ((m = /^(?:turn|switch|set)\s+(?:the\s+|my\s+)?(.+?)\s+(on|off)$/i.exec(s))) return { type: 'toggle', on: /^on$/i.test(m[2]), name: clean(m[1]) };
     if ((m = /^(enable|disable|washa|zima)\s+(?:the\s+|my\s+)?(.+)$/i.exec(s))) return { type: 'toggle', on: /^(enable|washa)$/i.test(m[1]), name: clean(m[2]) };
     if ((m = /^(?:set|change|make|badilisha|weka)\s+(?:the\s+|my\s+)?(.+?)\s+(?:to|kuwa|iwe)\s+(.+)$/i.exec(s))) return { type: 'choose', name: clean(m[1]), value: clean(m[2]) };
-    if (/^(?:dark mode|use dark mode|go dark)$/.test(n)) return { type: 'choose', name: 'theme', value: 'dark' };
+    if (/^(?:dark mode|use dark mode|go dark|make my app use dark mode)$/.test(n)) return { type: 'choose', name: 'theme', value: 'dark' };
     if (/^(?:light mode|use light mode|go light)$/.test(n)) return { type: 'choose', name: 'theme', value: 'light' };
     if ((m = /^(?:is|are|what(?:'s| is)|check|angalia|je)\s+(?:the\s+|my\s+)?(.+?)(?:\s+(?:on|off|enabled|disabled|turned on|turned off|set to))?(?:\s+(?:setting|settings))?$/i.exec(s)) && /^(?:is|are|what(?:'s| is)|check|angalia|je)\b/i.test(s)) return { type: 'read', name: clean(m[1]) };
-    if (/^(?:what|which)\s+(?:settings|options)\s+(?:are|can)\b/.test(n)) return { type: 'list' };
     return null;
   }
 
@@ -65,6 +95,33 @@
 
   async function run(p, lang) {
     var meta = { module: 'settings', lang: lang };
+    if (p.type === 'home') { await say('You are already in Settings. Choose a section from the Settings menu.', 'Tayari uko kwenye Mipangilio. Chagua sehemu kwenye menyu ya Mipangilio.'); return true; }
+    if (p.type === 'help') {
+      var section = TOPIC_SECTION[p.topic], heading = section ? LABEL[section] : '';
+      var guidance = {
+        general: ['Settings lets you review and change the options available in each section. Say open privacy, notifications, appearance, storage, security or another section.', 'Mipangilio hukuwezesha kuona na kubadilisha chaguo zinazopatikana katika kila sehemu. Sema fungua faragha, arifa, mwonekano, hifadhi, usalama au sehemu nyingine.'],
+        privacy: ['Privacy controls depend on the options shown in your Privacy section. Open it to review who can see your information and activity. Sensitive privacy changes ask for confirmation.', 'Udhibiti wa faragha hutegemea chaguo zinazoonekana kwenye sehemu ya Faragha. Ifungue kuona anayeweza kuona taarifa na shughuli zako. Mabadiliko nyeti huomba uthibitisho.'],
+        chat: ['Open Chats to review the message and conversation preferences currently available on your account. I will only change a control that is actually present on the screen.', 'Fungua Mazungumzo kuona mapendeleo ya ujumbe yanayopatikana kwenye akaunti yako. Nitabadilisha tu kidhibiti kilicho kwenye skrini.'],
+        friends: ['Open Friends to review the friend and follow privacy controls available in this version of NECPRA.', 'Fungua Marafiki kuona vidhibiti vya faragha ya marafiki na wanaokufuata vinavyopatikana.'],
+        groups: ['Open Groups to review group invitation and notification controls that are available in your Settings screen.', 'Fungua Vikundi kuona vidhibiti vya mialiko na arifa za vikundi vinavyopatikana.'],
+        status: ['Open Status to review the audience and interaction controls available for your status updates.', 'Fungua Status kuona vidhibiti vinavyopatikana vya hadhira na mwingiliano wa masasisho yako.'],
+        notifications: ['Open Notifications to review the notification controls available here. If alerts are missing, also check your phone or browser notification permission and battery restrictions.', 'Fungua Arifa kuona vidhibiti vinavyopatikana. Ikiwa arifa haziji, angalia pia ruhusa za arifa kwenye simu au kivinjari na vizuizi vya betri.'],
+        appearance: ['Open Appearance to review the available themes and display options. The app confirms a change only after the selected option is applied.', 'Fungua Mwonekano kuona mandhari na chaguo za mwonekano zinazopatikana. Programu huthibitisha mabadiliko baada ya chaguo kutumika.'],
+        storage: ['Open Storage to review cached files and downloaded media. Clearing a cache is different from deleting local app data; read the on-screen warning before clearing anything because local message or media copies may be affected.', 'Fungua Hifadhi kuona faili za muda na midia zilizopakuliwa. Kufuta cache ni tofauti na kufuta data ya programu; soma onyo kabla ya kufuta kwa sababu nakala za ujumbe au midia zinaweza kuathirika.'],
+        mood: ['Open Mood to review the Mood preferences actually provided in your Settings screen. I will not assume a control exists if it is not displayed.', 'Fungua Mood kuona mapendeleo yanayoonyeshwa kwenye Mipangilio. Sitadhania kuwa kidhibiti kipo ikiwa hakionekani.'],
+        advanced: ['Open Advanced to review the advanced options available on this device. Check each option description before changing it.', 'Fungua Ya Juu kuona chaguo za ziada zinazopatikana kwenye kifaa hiki. Soma maelezo kabla ya kubadilisha.'],
+        backup: ['Open Backup to review the available backup and restore controls. Check the displayed backup time and result; I will not claim a backup exists or succeeded unless the app confirms it. Restore operations must be completed and confirmed on screen.', 'Fungua Chelezo kuona vidhibiti vya kuhifadhi na kurejesha. Angalia muda na matokeo yanayoonyeshwa; sitasema chelezo ipo au imefanikiwa bila uthibitisho wa programu. Kurejesha lazima kukamilishwe na kuthibitishwa kwenye skrini.'],
+        security: ['Open Security to review account protection options. Passwords, authentication codes, biometric enrollment, two-factor changes and ending other sessions must use the protected on-screen flow; never share a password or one-time code with me.', 'Fungua Usalama kuona chaguo za kulinda akaunti. Nenosiri, misimbo ya uthibitishaji, alama za vidole, uthibitishaji wa hatua mbili na kufunga vipindi vingine lazima vifanywe kwenye skrini salama; usinishirikishe nenosiri au msimbo.'],
+        danger: ['Open Danger Zone to read the available account and reset options. Account deletion, deactivation and destructive resets require the app’s full authentication and separate on-screen confirmation; a voice question never performs them.', 'Fungua Eneo la Hatari kusoma chaguo za akaunti na kuweka upya. Kufuta akaunti, kuizima au kuweka upya kunakofuta data kunahitaji uthibitishaji na uthibitisho tofauti kwenye skrini; swali la sauti halifanyi hivyo.'],
+        payment: ['Payment destinations are managed through the relevant Wallet or Chama payment flow when that feature is available, not by inventing a second receiving-account setting here. Review the receiver name and account details in the payment screen before saving or paying.', 'Mahali pa kupokea malipo hudhibitiwa kupitia Wallet au mchakato wa malipo wa Chama ikiwa kipengele hicho kinapatikana, si kwa kuunda mpangilio mwingine hapa. Hakiki jina na maelezo ya mpokeaji kwenye skrini ya malipo.'],
+        profile: ['Open Profile to review the profile fields and editing controls currently available. Only use the fields shown in the app; changes should be checked before saving.', 'Fungua Wasifu kuona taarifa na vidhibiti vya kuhariri vinavyopatikana. Tumia sehemu zinazoonyeshwa na hakiki mabadiliko kabla ya kuhifadhi.'],
+        troubleshooting: ['If a setting does not save, check your connection, whether the control is disabled, and whether the app shows a validation message. Reopen the section and check the saved value. For device notifications or permissions, also check your phone or browser settings.', 'Ikiwa mpangilio hauhifadhiwi, angalia mtandao, kama kidhibiti kimezimwa na kama programu inaonyesha ujumbe wa hitilafu. Fungua sehemu tena na uhakiki thamani iliyohifadhiwa. Kwa arifa au ruhusa za kifaa, angalia pia mipangilio ya simu au kivinjari.']
+      };
+      if (section) await openSection(section);
+      var answer = guidance[p.topic] || guidance.general;
+      await say((heading ? heading + '. ' : '') + answer[0], (heading ? heading + '. ' : '') + answer[1]);
+      V.audit('settings.help', Object.assign({ topic: p.topic, outcome: 'answered' }, meta)); return true;
+    }
     if (p.type === 'section') { if (!(await openSection(p.id))) return false; V.audit('settings.section', Object.assign({ outcome: 'executed' }, meta)); await say('Opened ' + LABEL[p.id] + ' settings.', 'Imefungua mipangilio ya ' + LABEL[p.id] + '.'); return true; }
     if (p.type === 'list') { var its = items(); if (!its.length) { await say('Open a settings section first.', 'Fungua sehemu ya mipangilio kwanza.'); return true; } var txt = its.slice(0, 8).map(function (x) { return x.label + ' ' + state(x); }).join('. '); UI.announce(txt); await V.speak(txt, { force: true }); return true; }
     if (BLOCKED.test(p.name || '') ) { await say('For your safety, that setting must be changed on the screen, not by voice.', 'Kwa usalama wako, mpangilio huo ubadilishwe kwenye skrini, si kwa sauti.'); return true; }
