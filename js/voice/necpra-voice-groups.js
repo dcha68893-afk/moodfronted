@@ -71,6 +71,33 @@
     if (/^(?:(?:show|open|fungua|nionyeshe|edit|change|badilisha)\s+)?(?:the\s+)?group\s+(?:purpose|description|about)$/.test(n) || /^(?:madhumuni ya kikundi|fungua madhumuni ya kikundi|badilisha madhumuni ya kikundi)$/.test(n)) return { type: 'panel', panel: 'purpose' };
     if (/^(?:delete|remove|futa)\s+(?:this\s+|the\s+)?(?:whole\s+)?(?:group|kikundi)(?:\s+(?:hiki|hicho))?$/.test(n)) return { type: 'delete-refuse' };
     if (/^(?:refresh|reload|update|sasisha)(?:\s+(?:groups|the list))?$/.test(n)) return { type: 'refresh' };
+
+    // Expanded local Group question grammar. Read-only questions use the currently
+    // loaded, authorized group state; feature panels reuse the existing Group UI.
+    if (/^(?:show|list|open|nionyeshe|orodhesha)\s+(?:me\s+)?(?:all\s+)?(?:my\s+)?(?:groups|vikundi)(?:\s+(?:i am in|i manage|i administer|vyangu))?$/.test(n) || /^(?:which groups have i joined|which groups do i manage|vikundi vyangu)$/.test(n)) return { type: 'group-list' };
+    if (/^(?:show|list|nionyeshe)\s+(?:my\s+)?(?:managed|administered) groups$/.test(n) || /^(?:which groups do i manage|which groups am i an admin of|vikundi ninavyosimamia)$/.test(n)) return { type: 'managed-list' };
+    if (/^(?:which is my biggest group|what is my largest group|kikundi changu kikubwa)$/.test(n)) return { type: 'group-rank', rank: 'largest' };
+    if (/^(?:which is my smallest group|what is my smallest group|kikundi changu kidogo)$/.test(n)) return { type: 'group-rank', rank: 'smallest' };
+    if (/^(?:show|find|discover|browse|tafuta|nionyeshe)\s+(?:me\s+)?(?:public groups|groups nearby|nearby groups|groups near me|groups around me|friends groups|groups my friends joined|available groups|new groups|vikundi vya umma|vikundi vilivyo karibu nami|vikundi vya marafiki zangu)$/.test(n) || /^(?:are there any groups around me|which groups are available|discover new groups)$/.test(n)) return { type: 'discover' };
+    if (/^(?:who is|who's)\s+(?:the\s+)?(?:group\s+)?owner$/.test(n) || /^(?:who owns this group|nani ndiye mmiliki wa kikundi)$/.test(n)) return { type: 'owner' };
+    if (/^(?:who are|show|list)\s+(?:the\s+)?(?:group\s+)?admins?(?:istrators?)?$/.test(n) || /^(?:nani ni admin wa kikundi|nionyeshe wasimamizi)$/.test(n)) return { type: 'admins' };
+    if ((m = /^(?:is|does)\s+(.+?)\s+(?:a member|in this group|a member of this group)\??$/i.exec(s)) || (m = /^je,?\s*(.+?)\s+(?:yuko|upo)\s+(?:kwenye|katika)\s+(?:kikundi hiki|kikundi)\??$/i.exec(s))) return { type: 'member-find', name: strip(m[1]) };
+    if (/^(?:who sent the last message|who sent the last group message|nani ametuma ujumbe wa mwisho)$/.test(n)) return { type: 'last-sender' };
+    if (/^(?:what are the latest messages|show the latest messages|show new group messages|nionyeshe ujumbe mpya)$/.test(n)) return { type: 'read', count: 5 };
+    if (/^(?:show|open)\s+(?:pending )?(?:group )?(?:join requests|requests to join|people requesting to join)$/.test(n) || /^(?:do i have any pending join requests|who wants to join my group|nionyeshe maombi ya kujiunga)$/.test(n)) return { type: 'join-requests' };
+    if (/^(?:generate|create|make|copy)\s+(?:a\s+)?(?:group )?(?:invitation|invite) link$/.test(n) || /^(?:tengeneza link ya kuwaalika watu|nakili link ya kikundi)$/.test(n)) return { type: 'invite-link' };
+    if (/^(?:show|open|view)\s+(?:active )?polls?$/.test(n) || /^(?:what polls are active|show me available polls|nionyeshe kura zinazoendelea)$/.test(n)) return { type: 'platform-tab', tab: 'polls' };
+    if (/^(?:show|open|view)\s+(?:upcoming )?(?:group )?events?$/.test(n) || /^(?:what events are planned|when is our next meeting|nionyeshe matukio yajayo|mkutano wetu ni lini)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
+    if (/^(?:create|start)\s+(?:a )?poll$/.test(n) || /^(?:create|start)\s+(?:a )?vote$/.test(n) || /^(?:unda kura|anzisha upigaji kura)$/.test(n)) return { type: 'platform-tab', tab: 'polls' };
+    if (/^(?:create|schedule)\s+(?:a )?(?:group )?event$/.test(n) || /^(?:unda tukio la kikundi)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
+    if (/^(?:show|open)\s+(?:group )?(?:settings|privacy settings)$/.test(n) || /^(?:mipangilio ya kikundi)$/.test(n)) return { type: 'panel', panel: 'settings' };
+    if (/^(?:are disappearing messages enabled|how long do messages remain in this group|what is the disappearing message setting)$/.test(n) || /^(?:ujumbe unakaa kwa muda gani)$/.test(n)) return { type: 'disappear-status' };
+    if (/^(?:how do i send|can i send|how can i share)\s+(?:a )?(?:photo|picture|video|audio|document|file|pdf)(?: to the group| in the group)?\??$/.test(n) || /^(?:nawezaje kutuma picha kwenye kikundi|nawezaje kushiriki hati|naweza kutuma sauti kwenye kikundi)$/.test(n)) return { type: 'attachment-help' };
+    if (/^(?:how do i react|can i react|show messages with reactions|nawezaje kuweka reaction kwenye ujumbe)$/.test(n)) return { type: 'reaction-help' };
+    if (/^(?:mute|silence|nyamazisha)\s+(?:this )?(?:group|notifications)$/.test(n)) return { type: 'mute-help', muted: true };
+    if (/^(?:unmute|enable)\s+(?:this )?(?:group|notifications)$/.test(n) || /^(?:washa tena arifa za kikundi)$/.test(n)) return { type: 'mute-help', muted: false };
+    if (/^(?:why can't i send a group message|why can't i join this group|why is the group not loading|why can't i see new messages|can i use groups offline|help me troubleshoot this group)$/.test(n) || /^(?:kwa nini kikundi hakifunguki|kwa nini sioni ujumbe mpya|naweza kutumia vikundi bila intaneti)$/.test(n)) return { type: 'troubleshoot' };
+    if (/^(?:what can you do in groups|what can you do in the group module|unaweza kunisaidia nini kwenye vikundi)$/.test(n)) return { type: 'capabilities' };
     return null;
   }
 
@@ -88,6 +115,22 @@
   }
   async function waitFor(fn, ms) { var end = Date.now() + (ms || 4000); while (Date.now() < end) { var v = fn(); if (v) return v; await new Promise(function (r) { setTimeout(r, 150); }); } return null; }
   function current() { var h = H(); return h && h.state().current; }
+
+  async function platformState(groupId) {
+    var base = String((root.__getApiBase && root.__getApiBase()) || root.API_BASE_URL || '').replace(/\/$/, '');
+    var token = root.__kynToken || root.__accessToken || (root.AuthSessionManager && root.AuthSessionManager.getToken && root.AuthSessionManager.getToken()) || (root.localStorage && (root.localStorage.getItem('authToken') || root.localStorage.getItem('accessToken') || root.localStorage.getItem('token'))) || '';
+    var response = await root.fetch(base + '/group-platform/' + encodeURIComponent(groupId) + '/state', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(data.message || ('Request failed (' + response.status + ')'));
+    return data.data || {};
+  }
+  function openPlatformTab(tab) {
+    var b = doc.getElementById('groupPlatformBtn');
+    if (b) b.click();
+    var t = doc.querySelector('[data-gp-tab="' + tab + '"]');
+    if (t) { t.click(); return true; }
+    return false;
+  }
   async function openByName(name) {
     var h = H(); var g = await findGroup(name); if (!g) return null;
     h.open(g.id); var ok = await waitFor(function () { var c = current(); return c && String(c.id) === String(g.id); }, 4000);
@@ -244,6 +287,27 @@
   async function run(p, lang) {
     var h = H(); if (!h) return false;
     if (p.type === 'refresh') { await h.loadGroups(); await say('Groups updated.', 'Vikundi vimesasishwa.'); return true; }
+
+    if (p.type === 'group-list' || p.type === 'managed-list') {
+      var allGroups = groups();
+      if (p.type === 'managed-list') allGroups = allGroups.filter(function (x) { try { return h.isManager(x.g); } catch (_) { return false; } });
+      if (!allGroups.length) { await say(p.type === 'managed-list' ? 'You do not currently manage any groups.' : 'I could not find any groups in your loaded group list.', p.type === 'managed-list' ? 'Kwa sasa husimamii kikundi chochote.' : 'Sikupata vikundi kwenye orodha iliyopakiwa.'); return true; }
+      await say((p.type === 'managed-list' ? 'You manage ' : 'You are in ') + allGroups.length + (allGroups.length === 1 ? ' group: ' : ' groups: ') + allGroups.map(function (x) { return x.name; }).join(', ') + '.', (p.type === 'managed-list' ? 'Unasimamia vikundi ' : 'Uko kwenye vikundi ') + allGroups.length + ': ' + allGroups.map(function (x) { return x.name; }).join(', ') + '.');
+      return true;
+    }
+    if (p.type === 'group-rank') {
+      var ranked = groups().map(function (x) { return { name:x.name, count:Number(x.g.participantCount != null ? x.g.participantCount : (x.g.participants || []).length) }; }).filter(function (x) { return Number.isFinite(x.count); });
+      if (!ranked.length) { await say('I do not have member counts for your groups yet.', 'Sina idadi ya wanachama wa vikundi vyako kwa sasa.'); return true; }
+      ranked.sort(function (a,b) { return p.rank === 'largest' ? b.count-a.count : a.count-b.count; });
+      await say(ranked[0].name + ' is your ' + p.rank + ' group with ' + ranked[0].count + ' members.', ranked[0].name + ' ndicho kikundi chako ' + (p.rank === 'largest' ? 'kikubwa' : 'kidogo') + ' chenye wanachama ' + ranked[0].count + '.'); return true;
+    }
+    if (p.type === 'discover') {
+      if (typeof root.openGroupDiscover === 'function') { root.openGroupDiscover(); await say('Opening group discovery. You can search Nearby, Friends’ groups and Public groups.', 'Nafungua kutafuta vikundi. Unaweza kutafuta vilivyo karibu, vya marafiki na vya umma.'); return true; }
+      await say('Group discovery is not available on this screen.', 'Kutafuta vikundi hakupatikani kwenye skrini hii.'); return true;
+    }
+    if (p.type === 'capabilities') {
+      await say('I can list and open your groups, show member and admin information, read and search messages, help create groups, add members, manage admins, open invitations and join requests, and open polls, events, privacy and media controls. Changes and messages require confirmation.', 'Naweza kuonyesha na kufungua vikundi, wanachama na wasimamizi, kusoma na kutafuta ujumbe, kusaidia kuunda vikundi, kuongeza wanachama, kusimamia wasimamizi, kufungua mialiko, maombi, kura, matukio, faragha na faili. Mabadiliko na ujumbe huhitaji uthibitisho.'); return true;
+    }
     if (p.type === 'group-count') {
       var gl = groups(), gc = gl.length; if (!gc) { await say('You are not in any groups yet.', 'Bado hujajiunga na kikundi chochote.'); return true; }
       var gn = gl.slice(0, 5).map(function (x) { return x.name; }).join(', ');
@@ -266,6 +330,61 @@
     if (p.type === 'leave') return leaveFlow(p);
     var c = current();
     if (!c) { await say('Open a group first. Say "open group" and its name.', 'Fungua kikundi kwanza. Sema "fungua kikundi" na jina lake.'); return true; }
+
+    if (p.type === 'owner') {
+      var oid = h.ownerId(c), own = memberList(h,c).find(function (x) { return String(x.id) === String(oid); });
+      await say(own ? 'The owner of ' + gname(c) + ' is ' + own.name + '.' : 'I cannot identify the owner from the loaded member information.', own ? 'Mmiliki wa ' + gname(c) + ' ni ' + own.name + '.' : 'Siwezi kutambua mmiliki kutokana na taarifa zilizopakiwa.'); return true;
+    }
+    if (p.type === 'admins') {
+      var admins = memberList(h,c).filter(function (x) { return x.isAdmin; });
+      await say(admins.length ? 'Group admins: ' + admins.map(function (x) { return x.name; }).join(', ') + '.' : 'No group admins are visible in the loaded member list.', admins.length ? 'Wasimamizi wa kikundi: ' + admins.map(function (x) { return x.name; }).join(', ') + '.' : 'Hakuna msimamizi anayeonekana kwenye orodha iliyopakiwa.'); return true;
+    }
+    if (p.type === 'member-find') {
+      var foundMember = await pickMember(h,c,p.name);
+      if (foundMember === false) return true;
+      await say(foundMember ? foundMember.name + ' is a member of ' + gname(c) + '.' : 'I could not find ' + p.name + ' in the currently loaded members.', foundMember ? foundMember.name + ' ni mwanachama wa ' + gname(c) + '.' : 'Sikumpata ' + p.name + ' kwenye wanachama waliopakiwa.'); return true;
+    }
+    if (p.type === 'last-sender') {
+      await h.reload(); var recent = (h.state().messages || []).filter(function (x) { return !x._optimistic && textOf(x); }).slice(-1)[0];
+      if (!recent) { await say('There is no readable latest message yet.', 'Hakuna ujumbe wa mwisho unaosomeka kwa sasa.'); return true; }
+      await say('The last readable message was sent by ' + (sender(recent) || 'an unknown member') + '.', 'Ujumbe wa mwisho unaosomeka ulitumwa na ' + (sender(recent) || 'mwanachama asiyejulikana') + '.'); return true;
+    }
+    if (p.type === 'join-requests') {
+      var adv = doc.getElementById('groupAdvancedBtn'); if (adv) adv.click();
+      var reqBtn = await waitFor(function () { return doc.querySelector('#groupAdvancedPanel [data-ga="requests"]'); }, 1800);
+      if (reqBtn) { reqBtn.click(); await say('Opening pending join requests. The group admin controls which requests to approve or reject.', 'Nafungua maombi ya kujiunga. Wasimamizi wa kikundi huamua kuyakubali au kuyakataa.'); return true; }
+      await say('Join requests are not available in the current group screen.', 'Maombi ya kujiunga hayapatikani kwenye skrini hii.'); return true;
+    }
+    if (p.type === 'invite-link') {
+      if (!h.isManager(c)) { await say('Only a group admin can create an invitation link.', 'Msimamizi wa kikundi pekee ndiye anayeweza kutengeneza kiungo cha mwaliko.'); return true; }
+      if (!(await confirmYes(T('Create an invitation link for ' + gname(c) + '?', 'Tengeneza kiungo cha mwaliko kwa ' + gname(c) + '?'), T('Yes, create link', 'Ndiyo, tengeneza kiungo')))) { await say('Cancelled. No invitation link was created.', 'Imeghairiwa. Hakuna kiungo kilichotengenezwa.'); return true; }
+      var ab = doc.getElementById('groupAdvancedBtn'); if (ab) ab.click();
+      var ib = await waitFor(function () { return doc.querySelector('#groupAdvancedPanel [data-ga="invite"]'); }, 1800);
+      if (ib) { ib.click(); await say('I opened the invitation-link action. Check the group panel for the generated link.', 'Nimefungua kitendo cha kiungo cha mwaliko. Angalia kiungo kwenye paneli ya kikundi.'); return true; }
+      await say('The invitation controls are not available.', 'Vidhibiti vya mwaliko havipatikani.'); return true;
+    }
+    if (p.type === 'platform-tab') {
+      if (openPlatformTab(p.tab)) { await say(p.tab === 'polls' ? 'Opening group polls. You can view results, vote, or create a poll there.' : 'Opening group events. You can view upcoming events, RSVP, or create an event there.', p.tab === 'polls' ? 'Nafungua kura za kikundi. Unaweza kuona matokeo, kupiga kura au kuunda kura.' : 'Nafungua matukio ya kikundi. Unaweza kuona matukio yajayo, kujibu kuhudhuria au kuunda tukio.'); return true; }
+      await say('The Group OS panel is not available on this screen.', 'Paneli ya Group OS haipatikani kwenye skrini hii.'); return true;
+    }
+    if (p.type === 'disappear-status') {
+      try { var ps = await platformState(c.id); var secs = Number(ps.disappearingSeconds || (ps.settings && ps.settings.disappearingSeconds) || 0); var label = secs === 86400 ? '24 hours' : secs === 604800 ? '7 days' : secs === 2592000 ? '30 days' : secs === 7776000 ? '90 days' : secs ? secs + ' seconds' : 'off'; await say('Disappearing messages are ' + label + ' for this group.', 'Ujumbe unaojifuta umewekwa ' + (secs ? 'baada ya ' + label : 'umezimwa') + ' kwenye kikundi hiki.'); }
+      catch (e) { await say('I could not read the group privacy setting: ' + failMsg(e), 'Sikuweza kusoma mpangilio wa faragha: ' + failMsg(e)); } return true;
+    }
+    if (p.type === 'attachment-help') {
+      var up = doc.getElementById('groupUploadToggle'); if (up) up.click();
+      await say('The attachment menu is open. Choose Camera for a photo or File for a photo, video, audio recording or document. The group sends it through its encrypted message flow.', 'Menyu ya viambatisho imefunguliwa. Chagua Kamera kwa picha au Faili kwa picha, video, sauti au hati. Kikundi hutuma kupitia mfumo wake wa ujumbe uliosimbwa.'); return true;
+    }
+    if (p.type === 'reaction-help') {
+      await say('Message reactions depend on the group settings and the controls shown on each message. Open the message menu or reaction control on the screen; I will not claim a reaction was added unless the app confirms it.', 'Reaction hutegemea mipangilio ya kikundi na vidhibiti vya ujumbe. Fungua menyu ya ujumbe au reaction kwenye skrini; sitadai kuwa imeongezwa bila uthibitisho wa programu.'); return true;
+    }
+    if (p.type === 'mute-help') {
+      await say('Group notification muting is a device-level setting. Open the group notification settings on this device to ' + (p.muted ? 'mute' : 'unmute') + ' this group.', 'Kuzima arifa ni mpangilio wa kifaa hiki. Fungua mipangilio ya arifa za kikundi kwenye kifaa ili ' + (p.muted ? 'kunyamazisha' : 'kuwasha') + ' arifa.'); return true;
+    }
+    if (p.type === 'troubleshoot') {
+      var offline = root.navigator && root.navigator.onLine === false;
+      await say(offline ? 'Your device appears to be offline. Previously cached group content may remain visible, but sending and syncing need a connection. Reconnect and refresh the group.' : 'Check your connection, confirm you are still a member, then refresh the group. Encrypted messages may need the group keys to finish syncing. I will not change membership or encryption settings automatically.', offline ? 'Kifaa chako kinaonekana hakina intaneti. Ujumbe uliowekwa kwenye cache unaweza kuonekana, lakini kutuma na kusawazisha kunahitaji intaneti. Unganisha kisha sasisha kikundi.' : 'Angalia intaneti, hakikisha bado wewe ni mwanachama, kisha sasisha kikundi. Ujumbe uliosimbwa unaweza kuhitaji funguo za kikundi ili kusawazishwa. Sitabadilisha uanachama au usimbaji kiotomatiki.'); return true;
+    }
     if (p.type === 'delete-refuse') { V.audit('groups.delete', { module: 'groups', outcome: 'refused' }); await say('For safety, deleting a group is not done by voice. Open the group menu on the screen and choose Delete group. I can leave the group for you if you like.', 'Kwa usalama, kufuta kikundi hakufanywi kwa sauti. Fungua menyu ya kikundi kwenye skrini kisha chagua Futa kikundi. Naweza kukuondoa kwenye kikundi kama unataka.'); return true; }
     if (p.type === 'panel') {
       if (p.panel === 'settings' || p.panel === 'purpose') { if (!hga(p.panel)) { await say('Only a group admin can open that, or the group menu is not available.', 'Msimamizi wa kikundi pekee anaweza kufungua hilo, au menyu ya kikundi haipatikani.'); return true; } await say(p.panel === 'settings' ? 'Opening group settings.' : 'Opening the group purpose.', p.panel === 'settings' ? 'Nafungua mipangilio ya kikundi.' : 'Nafungua madhumuni ya kikundi.'); return true; }

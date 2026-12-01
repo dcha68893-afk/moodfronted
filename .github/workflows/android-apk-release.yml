@@ -37,6 +37,9 @@ jobs:
       - name: Run DUKA and Friends voice regression tests
         run: node --test tests/duka-smart-regression.test.js tests/friends-voice.test.js
 
+      - name: Run Group voice regression tests
+        run: node --test tests/groups-voice.test.js
+
       - name: Build live frontend
         run: npm run build
 
