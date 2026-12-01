@@ -46,6 +46,9 @@ jobs:
       - name: Run Status voice regression tests
         run: node --test tests/status-voice.test.js
 
+      - name: Run Money voice regression tests
+        run: node --test tests/money-voice.test.js
+
       - name: Build live frontend
         run: npm run build
 
