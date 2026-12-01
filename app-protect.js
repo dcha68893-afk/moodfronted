@@ -12,6 +12,11 @@
   var dev = /^(localhost|127\.|10\.|192\.168\.)/.test(host);
   var debug = false;
   try { debug = dev || /[?&]debug=1/.test(location.search) || localStorage.getItem('kyn_debug') === '1'; if (/[?&]debug=1/.test(location.search)) localStorage.setItem('kyn_debug', '1'); } catch (_) {}
+  /* TEMPORARY DIAGNOSTICS SWITCH. While true, ALL protection below is off (console output, error reporting, privacy shield,
+     F12/print/save-key blocking) on every page, including the installed app where there is no ?debug=1 URL.
+     When the problem is fixed, change this to false and redeploy to put the protection back. Nothing else needs touching. */
+  var TEMP_DIAGNOSTICS = true;
+  if (TEMP_DIAGNOSTICS) debug = true;
   if (debug) return;
 
   // 1. quiet console
