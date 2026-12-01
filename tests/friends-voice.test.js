@@ -1,0 +1,74 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+function loadParser() {
+  const keys = ['NecpraVoice','NecpraVoiceUI','NecpraVoiceRemote','NecpraVoiceIntents','NecpraVoiceFriends'];
+  const saved = {};
+  for (const key of keys) saved[key] = globalThis[key];
+  globalThis.NecpraVoice = { speak: async () => {}, audit: () => {} };
+  globalThis.NecpraVoiceUI = { T: (en) => en, announce: () => {}, choose: async () => -1 };
+  globalThis.NecpraVoiceRemote = { onIntent: () => {}, capture: async () => ({ok:false}) };
+  globalThis.NecpraVoiceIntents = {
+    norm: (s) => String(s || '').toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\s+/g, ' ').trim(),
+    nameVariants: (s) => [String(s || '')],
+    matchContacts: () => ({matches:[]})
+  };
+  const path = require.resolve('../js/voice/necpra-voice-friends.js');
+  delete require.cache[path];
+  const mod = require(path);
+  return { mod, restore() {
+    delete require.cache[path];
+    for (const key of keys) {
+      if (saved[key] === undefined) delete globalThis[key];
+      else globalThis[key] = saved[key];
+    }
+  }};
+}
+
+test('Friend voice parser covers the social question catalogue', () => {
+  const {mod, restore} = loadParser();
+  try {
+    const cases = [
+      ['show my friends', {type:'read',what:'friends'}],
+      ['show incoming friend requests', {type:'read',what:'requests'}],
+      ['show my sent requests', {type:'read',what:'sent'}],
+      ['how many friends', {type:'count',what:'friends'}],
+      ['show friends online', {type:'social-read',what:'online-friends'}],
+      ['show friends offline', {type:'social-read',what:'offline-friends'}],
+      ['show verified users', {type:'social-read',what:'verified'}],
+      ['find people nearby', {type:'tab',tab:'nearby'}],
+      ['show suggested friends', {type:'chip',chip:'suggest'}],
+      ['browse all people', {type:'chip',chip:'browse'}],
+      ['show discoverable groups', {type:'tab',tab:'groups'}],
+      ['how many groups', {type:'social-read',what:'group-count'}],
+      ['how many members in Family', {type:'social-read',what:'group-info',name:'Family'}],
+      ['show my profile', {type:'social-read',what:'my-profile'}],
+      ['show Jane profile', {type:'social-read',what:'profile',name:'Jane'}],
+      ['how many mutual friends do I have with Jane', {type:'social-read',what:'mutual',name:'Jane'}],
+      ['is Jane online', {type:'social-read',what:'person-status',name:'Jane'}],
+      ['how far away is Jane', {type:'social-read',what:'distance',name:'Jane'}],
+      ['who follows me', {type:'social-read',what:'followers'}],
+      ['who am I following', {type:'social-read',what:'following'}],
+      ['how many followers', {type:'social-read',what:'followers-count'}],
+      ['show my blocked users', {type:'social-read',what:'blocked'}],
+      ['who can see my profile', {type:'social-read',what:'privacy'}],
+      ['who viewed my profile', {type:'social-read',what:'profile-views'}],
+      ['follow Jane', {type:'social-action',what:'follow',name:'Jane'}],
+      ['unfollow Jane', {type:'social-action',what:'unfollow',name:'Jane'}],
+      ['block Jane', {type:'social-action',what:'block',name:'Jane'}],
+      ['unblock Jane', {type:'social-action',what:'unblock',name:'Jane'}],
+      ['report Jane', {type:'social-action',what:'report',name:'Jane'}],
+      ['accept request from Mary', {type:'accept',name:'Mary'}],
+      ['cancel request to Mary', {type:'cancel',name:'Mary'}],
+      ['send friend request to Mary', {type:'add',name:'Mary'}]
+    ];
+    for (const [phrase, expected] of cases) assert.deepEqual(mod.parse(phrase), expected, phrase);
+  } finally { restore(); }
+});
+
+test('Friend voice parser does not claim support for revealing who blocked the user', () => {
+  const {mod, restore} = loadParser();
+  try { assert.equal(mod.parse('who blocked me'), null); }
+  finally { restore(); }
+});
