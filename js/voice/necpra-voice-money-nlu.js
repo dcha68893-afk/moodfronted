@@ -25,6 +25,21 @@
         return { type: 'prepare_transfer', amount: amt, to: phone || (role ? '' : who.replace(/^@/, '').replace(/\s+/g, '').length ? (/^@/.test(who) ? who : who) : ''), toLabel: who, needsRecipient: !phone && role };
       }
     }
+    // Built-in Money feature questions. Specific explanations are checked before summary/navigation intents.
+    if (/(offline|no internet|without internet|mtandao|bila internet)/.test(s) && /(money|wallet|payment|send|transfer|pesa|pochi|malipo|tuma)/.test(s)) return { type: 'help', topic: 'offline' };
+    if (/(request proof|proof that|owe someone|is a request|scam|fraud|pin|otp|one time|password|safe|security|usalama|nenosiri)/.test(s) &&
+        /(wallet|money|mpesa|request|pesa|pochi|chama|circle|payment|malipo|pin|otp|password|scam|fraud|usalama)/.test(s)) return { type: 'help', topic: 'security' };
+    if (/(fee|fees|charge|charges|cost|limit|maximum|minimum|how much can|daily limit|ada|kikomo)/.test(s) && /(send|transfer|withdraw|wallet|money|tuma|toa|pesa|malipo)/.test(s)) return { type: 'help', topic: 'fees' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(withdraw|cash out|to mpesa|toa pesa)/.test(s)) return { type: 'help', topic: 'withdraw' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(add money|deposit|top ?up|mpesa|ongeza pesa|weka pesa)/.test(s)) return { type: 'help', topic: 'add-money' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana|in?afanya kazi vipi)/.test(s) && /(send money|transfer|tuma pesa|pay someone|recipient|mpokeaji)/.test(s)) return { type: 'help', topic: 'send-money' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana|in?afanya kazi vipi)/.test(s) && /(receive money|get paid|someone pay me|pay me|username|pokea pesa)/.test(s)) return { type: 'help', topic: 'receive' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(transaction|receipt|reference|pending|failed|reversed|activity|miamala|risiti)/.test(s)) return { type: 'help', topic: 'activity' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(request|pay for someone|someone pay|omba pesa|maombi ya malipo)/.test(s)) return { type: 'help', topic: 'requests' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana|in?afanya kazi vipi)/.test(s) && /(chama|money circle|circle|contribution|mchango|michango|rotation|payout|pot|receiving account)/.test(s)) return { type: 'help', topic: 'chama' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(saving|savings goal|goal|akiba|lengo)/.test(s)) return { type: 'help', topic: 'goals' };
+    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) && /(airtime|data|bundle|bundles|buy data|buy airtime|kununua data|muda wa maongezi|bando)/.test(s)) return { type: 'help', topic: 'airtime' };
+    if (/(freeze|frozen|locked|imefungwa|wallet security)/.test(s)) return { type: 'help', topic: 'frozen' };
     // Current Money-screen actions. These only open existing forms; they never submit a payment.
     var ACTIONS = [
       ['addMoney', /^(?:(?:please )?(?:open|start|show|go to|fungua|nionyeshe) )?(?:add money|top up(?: my)? wallet|top up|deposit money|ongeza pesa|weka pesa)(?: screen| page)?$/],
@@ -45,32 +60,6 @@
     if (/(how much|kiasi).*(received|got|came in|nimepokea|nimepata)/.test(s)) return { type: 'received' };
     if (/(latest|recent|last|new|yangu|za hivi karibuni|za mwisho)?.*(transactions?|miamala|muamala)/.test(s) && /(transactions?|miamala|muamala)/.test(s)) return { type: 'transactions' };
     if (/(balance|salio|how much (do i have|money do i have|is in my (wallet|account))|nina pesa ngapi)/.test(s) || /^(?:show|open|go to|fungua|nionyeshe)\s+(?:my\s+)?(?:wallet|pochi)$/.test(s)) return /^(?:open|go to|fungua)\s+(?:my\s+)?(?:wallet|pochi)$/.test(s) ? { type: 'tab', tab: 'wallet' } : { type: 'balance' };
-    // Built-in Money feature questions. These are explanations, not payment commands.
-    if (/(pin|otp|one time|password|scam|fraud|safe|security|usalama|nenosiri)/.test(s) &&
-        /(wallet|money|mpesa|money request|request|pesa|pochi|chama|circle|payment|malipo|pin|otp|password|scam|fraud|usalama)/.test(s)) return { type: 'help', topic: 'security' };
-    if (/(fee|fees|charge|charges|cost|limit|maximum|minimum|how much can|daily limit|ada|kikomo)/.test(s) &&
-        /(send|transfer|withdraw|wallet|money|tuma|toa|pesa|malipo)/.test(s)) return { type: 'help', topic: 'fees' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(add money|deposit|top ?up|mpesa|m pesa|ongeza pesa|weka pesa)/.test(s)) return { type: 'help', topic: 'add-money' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(send money|transfer|tuma pesa|pay someone|recipient|mpokeaji)/.test(s)) return { type: 'help', topic: 'send-money' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(withdraw|cash out|to m.?pesa|toa pesa)/.test(s)) return { type: 'help', topic: 'withdraw' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(receive money|get paid|username|pokea pesa)/.test(s)) return { type: 'help', topic: 'receive' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(transaction|receipt|reference|pending|failed|reversed|activity|miamala|risiti)/.test(s)) return { type: 'help', topic: 'activity' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(request|pay for someone|someone pay|omba pesa|maombi ya malipo)/.test(s)) return { type: 'help', topic: 'requests' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(chama|money circle|circle|contribution|mchango|michango|rotation|payout|pot|receiving account)/.test(s)) return { type: 'help', topic: 'chama' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(saving|savings goal|goal|akiba|lengo)/.test(s)) return { type: 'help', topic: 'goals' };
-    if (/(how|why|what|can|do|does|where|when|nawezaje|ninawezaje|kwa nini|nini|je|inawezekana)/.test(s) &&
-        /(airtime|data bundle|bundles|buy data|buy airtime|muda wa maongezi|bando)/.test(s)) return { type: 'help', topic: 'airtime' };
-    if (/(offline|no internet|without internet|mtandao|bila internet)/.test(s) &&
-        /(money|wallet|payment|send|transfer|pesa|pochi|malipo|tuma)/.test(s)) return { type: 'help', topic: 'offline' };
-    if (/(freeze|frozen|locked|imefungwa|wallet security)/.test(s)) return { type: 'help', topic: 'frozen' };
     var TAB = [['circles', /\b(chama|circles?|kikundi|michango)\b/], ['goals', /\b(savings?( goals?)?|goals?|akiba|malengo)\b/], ['requests', /\b(payment requests?|requests?|maombi)\b/], ['airtime', /\b(airtime|data|bundles?|muda wa maongezi)\b/], ['activity', /\b(activity|shughuli)\b/], ['wallet', /\b(wallet|pochi)\b/]];
     if ((m = /^(?:open|go to|show|show me|fungua|nionyeshe|nenda kwa)\s+(?:my\s+)?(.+)$/.exec(s)) && m[1].split(' ').length <= 4) for (var i = 0; i < TAB.length; i++) if (TAB[i][1].test(m[1])) return { type: 'tab', tab: TAB[i][0] };
     return null;
