@@ -81,3 +81,14 @@ test('natural-question routing preserves the original question and restores the 
   assert.match(shell, /questionPreviousPage/);
   assert.match(shell, /answered-natural-question/);
 });
+
+test('DUKA natural questions use the shared first-party intelligence engine as a fallback', () => {
+  assert.match(app, /async function vAskIntelligence\(raw\)/);
+  assert.match(app, /\/api\/intelligence\/ask/);
+  assert.match(app, /shopId: S\.shopId/);
+  assert.match(app, /Authorization: 'Bearer ' \+ token\(\)/);
+  assert.match(app, /if \(understood && understood\.spoken\)/);
+  assert.match(app, /await vHandle\(understood\.phrase, true\)/);
+  assert.match(app, /navigator\.onLine === false/);
+  assert.match(app, /if \(!fromIntelligence && V_QUESTION\.test\(raw\)/);
+});
