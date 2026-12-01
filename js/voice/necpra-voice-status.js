@@ -139,14 +139,109 @@
     return false;
   }
 
+
+  // Local Status/Vibes help: answer feature questions from the controls that actually exist
+  // in ProfessionalStatus.js. This intentionally does not promise unavailable controls.
+  function parseQuestion(input) {
+    var s = clean(input).toLowerCase().replace(/[’']/g, "'").replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s || s.length > 240) return null;
+    var q = /^(how|what|why|where|who|when|which|can|could|do|does|is|are|will|should|nawezaje|ninawezaje|nini|ni|kwa nini|nani|wapi|je|inawezekana|naweza)\b/.test(s) || /^vibes? ni nini\b/.test(s);
+    if (!q) return null;
+    var has = function (re) { return re.test(s); };
+    if (has(/\b(upload|uploading|not uploading|failed|stuck|stopping|buffer|disappear|disappeared|unrelated|wrong content|unavailable|not available|trouble|problem|error|haipakii|imepotea|haionekani)\b/) || /\bcan'?t\b.*\bsee\b|\bcannot\b.*\bsee\b/.test(s)) return {type:'troubleshoot'};
+    if (has(/\b(friend|friends|marafiki)\b/) && has(/\b(discover|difference|tofauti|friends tab)\b/)) return {type:'friends-discover'};
+    if (has(/\b(for you|friends|public|following)\b/) && has(/\b(feed|vibes?|tab|onyesha|show|view|switch|difference|tofauti)\b/)) return {type:'vibe-tabs'};
+    if (has(/\b(vibes?|vibu)\b/) && has(/\b(what is|what are|meaning|ni nini|about|explain)\b/)) return {type:'vibe-about'};
+    if (has(/\b(interest|interests|topics|mapendeleo)\b/)) return {type:'vibe-interests'};
+    if (has(/\b(download|save|hifadhi)\b/) && has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-save'};
+    if (has(/\b(share|send)\b/) && has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-share'};
+    if (has(/\b(comment|comments|maoni)\b/) && has(/\b(vibe|video|creator|comment|maoni)\b/)) return {type:'vibe-comments'};
+    if (has(/\b(follow|unfollow|creator|mtayarishaji)\b/)) return {type:'vibe-follow'};
+    if (has(/\b(like|heart|love|penda)\b/) && has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-like'};
+    if (has(/\b(vibes?|videos?|clips?)\b/) && has(/\b(topic|about|find|search|tafuta)\b/)) return {type:'vibe-search'};
+    if (has(/\b(photo|picture|image|video|media|picha)\b/) && has(/\b(post|upload|share|add|create|weka|chapisha|can i|how)\b/)) return {type:'media-post'};
+    if (has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-about'};
+    if (has(/\b(viewed|views|watch|watched|seen|waliotazama|ametazama|wameona|wametazama)\b/) && has(/\b(my|mine|yangu|status|hali)\b/)) return {type:'views'};
+    if (has(/\b(reply|replies|reaction|reactions|sharing|share)\b/) && has(/\b(disable|turn off|allow|stop|off|zim|zima)\b/)) return {type:'controls'};
+    if (has(/\b(react|reaction|emoji|reply|replies|respond|jibu|maoni)\b/)) return {type:'engagement'};
+    if (has(/\b(delete|remove|futa)\b/) && has(/\b(status|moment|hali)\b/)) return {type:'delete-help'};
+    if (has(/\b(already watched|watched before|seen before|viewed before|nilizotazama|nilizoona)\b/)) return {type:'watched'};
+    if (has(/\b(change|edit|after posting|already posted|baada ya kuchapisha)\b/) && has(/\b(audience|privacy|who can see)\b/)) return {type:'audience-after'};
+    if (has(/\b(close friends|marafiki wa karibu)\b/)) return {type:'close-friends'};
+    if (has(/\b(audience|privacy|private|close friends|hide|selected people|only me|who can see|nani anaweza kuona|faragha|all my contacts|all contacts|contacts)\b/)) return {type:'privacy'};
+    if (has(/\b(how long|duration|expire|expiry|expires|remain|last|muda|masaa|sekunde)\b/) && has(/\b(status|moment|text|image|photo|video|hali)\b/)) return {type:'duration'};
+    if (has(/\b(poll|polls|kura|uchaguzi)\b/)) return {type:'poll'};
+    if (has(/\b(sticker|stickers|mention|mentions|tag|link|stika|kiungo)\b/)) return {type:'extras'};
+    if (has(/\b(background|colour|color|font|text style|style|rangi|fonti)\b/)) return {type:'style'};
+    if (has(/\b(caption|maelezo)\b/)) return {type:'caption'};
+    if (has(/\b(text status|post a status|create a status|write a status|chapisha hali|kuchapisha hali|andika hali|kuandika hali)\b/)) return {type:'text-post'};
+    if (has(/\b(who posted|who has posted|new status|new statuses|nani amechapisha|nani ameweka)\b/)) return {type:'who-posted'};
+    if (has(/\b(how many|count|wangapi|ngapi)\b/) && has(/\b(status|statuses|moments|hali)\b/)) return {type:'count'};
+    if (has(/\b(search|find|topic|tafuta)\b/) && has(/\b(status|statuses|moment|moments|hali)\b/)) return {type:'search'};
+    if (has(/\b(filter|only|photos|pictures|videos|text|polls|chujio)\b/) && (has(/\b(status|statuses|moment|moments|hali)\b/) || has(/\b(only photos|only pictures|only videos|only text|only polls)\b/))) return {type:'filter'};
+    if (has(/\b(next|previous|move|navigate|inayofuata|iliyopita)\b/) && has(/\b(status|moment|story|hali)\b/)) return {type:'navigation'};
+    if (has(/\b(my status|own status|status yangu|hali yangu)\b/) && has(/\b(view|open|show|see|angalia|fungua)\b/)) return {type:'my-status'};
+    if (has(/\b(friend|friends|rafiki|marafiki)\b/) && has(/\b(status|moment|story|hali)\b/) && has(/\b(view|open|show|see|watch|angalia|fungua)\b/)) return {type:'friend-status'};
+    if (has(/\b(status|moment|story|hali)\b/) && has(/\b(post|create|write|publish|chapisha|weka)\b/)) return {type:'text-post'};
+    return null;
+  }
+
+  async function answerQuestion(p) {
+    var answers = {
+      'text-post':['To post a text status, open Create, choose Text, type your update, select your audience and display duration, then publish. The app asks you to confirm before publishing by voice.','Kuchapisha hali ya maandishi, fungua Create, chagua Text, andika ujumbe, chagua hadhira na muda wa kuonyesha, kisha chapisha. Uthibitisho utaombwa kabla ya kuchapisha kwa sauti.'],
+      'media-post':['Open Create, choose Media, select a photo or video, add any caption, set the audience and publish. Media selection is handled by the existing composer.','Fungua Create, chagua Media, chagua picha au video, ongeza maelezo ukitaka, weka hadhira kisha chapisha.'],
+      'caption':['Yes. The Media composer has a caption field. For a link status, there is also a separate description field.','Ndiyo. Sehemu ya Media ina sehemu ya maelezo ya picha au video. Hali ya kiungo pia ina sehemu yake ya maelezo.'],
+      'style':['Text statuses support a background palette and a font button that cycles through the available fonts. The editor also offers sticker choices.','Hali za maandishi zina rangi za mandhari na kitufe cha kubadilisha fonti. Pia kuna vibandiko vinavyopatikana kwenye editor.'],
+      'extras':['The text editor provides sticker choices, and the composer has a Link type. I do not see a general mention/tag control in the current Status composer, so I will not claim that mentions are supported.','Editor ya maandishi ina vibandiko na composer ina aina ya Link. Sioni kitufe cha jumla cha kutaja au kuweka tag kwenye composer ya sasa, kwa hiyo sitadai kuwa mentions zinapatikana.'],
+      'poll':['Yes. Choose Create, then Poll. Add at least two different options; the composer supports between 2 and 8 options before publishing.','Ndiyo. Chagua Create kisha Poll. Weka angalau machaguo mawili tofauti; poll inaruhusu machaguo 2 hadi 8 kabla ya kuchapisha.'],
+      'duration':['The composer offers 7, 10, 15 or 20 seconds for the text/image/poll/link viewing window. Video and audio statuses use a fixed 20-second viewing window. Statuses themselves expire after 24 hours; Vibes have their own expiry choices.','Composer inatoa sekunde 7, 10, 15 au 20 kwa maandishi, picha, poll au kiungo. Video na sauti huonyeshwa kwa sekunde 20. Status yenyewe huisha baada ya saa 24; Vibes zina chaguo tofauti za muda.'],
+      'who-posted':['I can list the people whose statuses are currently loaded in your Status people list. I cannot claim this is every person on the platform.','Naweza kutaja watu ambao status zao zimepakuliwa kwenye orodha yako ya Status. Siwezi kudai kuwa ni kila mtu kwenye mfumo.'],
+      'count':['The count is based on the people currently shown in your Status list, not a platform-wide total.','Idadi inategemea watu wanaoonekana sasa kwenye orodha yako ya Status, si jumla ya watumiaji wote.'],
+      'friends-discover':['Friends shows statuses from your connections. Discover loads public/discoverable statuses and can apply your saved interests. They are separate tabs.','Friends huonyesha hali za watu unaowajua. Discover hupakia hali za kugundulika na inaweza kutumia mapendeleo uliyohifadhi. Ni vichupo tofauti.'],
+      'search':['Use the search field above the feed to search loaded statuses, topics or people. Results depend on what has been loaded into the current feed.','Tumia sehemu ya kutafuta juu ya feed kutafuta hali, mada au watu waliopakiwa. Matokeo hutegemea yaliyopakiwa kwenye feed ya sasa.'],
+      'filter':['The feed filter can show All moments, Photos, Videos, Text or Polls. Choose the filter beside the search field.','Kichujio cha feed kina All moments, Photos, Videos, Text au Polls. Chagua kichujio kilicho karibu na sehemu ya kutafuta.'],
+      'navigation':['While viewing a status, use the next and previous arrows, or the matching voice commands. In Vibes, next and previous move through the video feed.','Unapotazama status, tumia mishale ya mbele na nyuma au amri za sauti. Kwenye Vibes, amri hizo husogeza video.'],
+      'friend-status':['Open the Status list and select your friend’s name or status card. You can also say “show [name] status” to open a loaded friend’s status.','Fungua orodha ya Status kisha chagua jina au kadi ya status ya rafiki. Unaweza pia kusema “onyesha status ya [jina]” ikiwa status yake imepakiwa.'],
+      'my-status':['Say “show my status” to open your own active status. If you have not posted one, create a status first.','Sema “onyesha hali yangu” kufungua status yako inayoonekana. Kama hujachapisha, tengeneza status kwanza.'],
+      'privacy':['When creating a status, the Audience selector offers My friends, Close friends, Friends except selected, Only selected people, Public and Only me. The audience picker is used for the custom friend lists.','Unapotengeneza status, sehemu ya Audience ina My friends, Close friends, Friends except selected, Only selected people, Public na Only me. Orodha ya kuchagua marafiki hutumika kwa hadhira maalum.'],
+      'close-friends':['Close friends is an audience option in the status composer. Choose it under Audience when creating a status.','Close friends ni chaguo la hadhira kwenye status composer. Ichague kwenye Audience unapounda status.'],
+      'controls':['The composer includes Allow replies, Allow reactions and Allow sharing switches. Set them before publishing.','Composer ina swichi za Allow replies, Allow reactions na Allow sharing. Ziweke kabla ya kuchapisha.'],
+      'audience-after':['The current composer lets you choose the audience before publishing. I cannot confirm an audience-edit control for an already published status, so check the status menu rather than assuming it can be changed.','Composer ya sasa inaruhusu kuchagua hadhira kabla ya kuchapisha. Siwezi kuthibitisha kuwa hadhira inaweza kubadilishwa baada ya kuchapisha; angalia menyu ya status husika.'],
+      'views':['You can ask “who viewed my status?” while viewing your own status. Viewer details are only available for your own status, not someone else’s.','Unaweza kuuliza “nani ametazama status yangu?” ukiwa kwenye status yako mwenyewe. Taarifa za watazamaji ni za status yako tu, si ya mtu mwingine.'],
+      'engagement':['Open a status first. The viewer offers reactions and a reply field when the owner allows replies. Reactions and replies are not available when the owner has disabled them.','Fungua status kwanza. Viewer ina reactions na sehemu ya kujibu ikiwa mwenye status ameruhusu majibu. Huwezi kujibu au kureact ikiwa amezima.'],
+      'delete-help':['You can delete your own status from its More menu. The voice delete command asks for confirmation. You cannot delete another person’s status.','Unaweza kufuta status yako kupitia menyu ya More. Amri ya sauti ya kufuta huomba uthibitisho. Huwezi kufuta status ya mtu mwingine.'],
+      'watched':['The current Status screen does not expose a dedicated history list of every status you have already watched. The feed marks viewed and unviewed items when that information is available.','Status screen ya sasa haina orodha maalum ya historia ya kila status uliyotazama. Feed hutofautisha zilizotazamwa na ambazo bado hazijatazamwa pale taarifa hizo zinapopatikana.'],
+      'vibe-about':['Vibes is the short-form video experience inside Status. It has For You, Friends, Public and Following feeds.','Vibes ni sehemu ya video fupi ndani ya Status. Ina feed za For You, Friends, Public na Following.'],
+      'vibe-tabs':['Open Vibes and choose For You, Friends, Public or Following at the top. For You is the recommendation feed; Friends shows friends’ content; Public shows public content; Following shows creators you follow.','Fungua Vibes kisha chagua For You, Friends, Public au Following juu. For You ni mapendekezo; Friends huonyesha maudhui ya marafiki; Public huonyesha ya umma; Following huonyesha watayarishaji unaowafuata.'],
+      'vibe-like':['Open a Vibe and tap the heart button. You can also say “like this video” while Vibes is open.','Fungua Vibe kisha bonyeza kitufe cha moyo. Unaweza pia kusema “penda video hii” Vibes ikiwa wazi.'],
+      'vibe-comments':['Open a Vibe and tap the comments icon. Comments are shown inside Vibes and do not create a private Messenger chat.','Fungua Vibe kisha bonyeza alama ya maoni. Maoni hubaki ndani ya Vibes na hayafungui mazungumzo ya faragha ya Messenger.'],
+      'vibe-follow':['Open a Vibe and use the creator Follow control. Voice follow and unfollow commands act on the creator currently displayed.','Fungua Vibe na utumie kitufe cha Follow cha mtayarishaji. Amri za sauti hufanya kazi kwa mtayarishaji anayeonyeshwa sasa.'],
+      'vibe-save':['Use the bookmark/save control on the Vibe. The current Vibes controls provide Save; I do not see a separate direct-download control there.','Tumia kitufe cha bookmark/save kwenye Vibe. Vibes ina Save; sioni kitufe tofauti cha kupakua moja kwa moja hapo.'],
+      'vibe-share':['Use the Share control beside the Vibe. What happens next depends on the share options available on your device.','Tumia kitufe cha Share kilicho karibu na Vibe. Hatua inayofuata hutegemea chaguo za kushiriki kwenye kifaa chako.'],
+      'vibe-interests':['Open Discover and choose Interests to select topics. Those saved interests help shape the Discover feed.','Fungua Discover kisha chagua Interests ili kuchagua mada. Mapendeleo hayo husaidia kupanga Discover feed.'],
+      'vibe-search':['Use the search icon in Vibes to look for content. Recommendations also depend on your selected interests and the feed you are viewing.','Tumia alama ya kutafuta ndani ya Vibes. Mapendekezo pia hutegemea mada ulizochagua na feed unayotazama.'],
+      'troubleshoot':['First check your connection and whether the upload is still processing. Status media uploads use the existing upload service; if it continues failing, retry later and check whether the item appears in your feed before posting again. For missing statuses, check Friends or Discover and the selected filter.','Kwanza hakikisha intaneti ipo na upload haijaendelea kuchakata. Ikiendelea kushindwa, jaribu tena baadaye na hakikisha status haijaonekana kwenye feed kabla ya kuchapisha tena. Kwa status zisizoonekana, angalia Friends au Discover na kichujio ulichochagua.']
+    };
+    var key=p.type, answer=answers[key];
+    if (!answer) return false;
+    if (key==='count'||key==='who-posted') {
+      var ps=people();
+      if (key==='count') answer=[ps.length+' '+(ps.length===1?'person has':'people have')+' a status in the currently loaded list.','Watu '+ps.length+' wana status kwenye orodha iliyopakiwa sasa.'];
+      else if (ps.length) { var names=ps.slice(0,8).map(function(x){return x.name;}).join(', '); answer=[names+(ps.length>8?', and '+(ps.length-8)+' more.':'.'),names+(ps.length>8?', na wengine '+(ps.length-8)+'.':'.')]; }
+      else answer=['No statuses are showing in your loaded list right now.','Hakuna status zinazoonekana kwenye orodha iliyopakiwa sasa.'];
+    }
+    await say(answer[0],answer[1]); return true;
+  }
+
   function onIntent(payload) {
     if (!payload || payload.mode === 'probe') return false;
+    var question = parseQuestion(payload.transcript); if (question) return answerQuestion(question).catch(function(e){ return say('I could not answer that right now.', 'Sikuweza kujibu swali hilo sasa.').then(function(){return true;}); });
     var p = parse(payload.transcript); if (!p) return false;
     if (busy) return say('One moment, still working on the last request.', 'Subiri kidogo, bado nashughulikia ombi lililopita.').then(function () { return true; });
     busy = true;
     return run(p, payload.lang).then(function (ok) { busy = false; return ok; }, function (e) { busy = false; return say('That did not work: ' + ((e && e.message) || 'unknown error') + '.', 'Haikufanikiwa: ' + ((e && e.message) || 'hitilafu') + '.').then(function () { return true; }); });
   }
   function init() { R.onIntent(onIntent); return true; }
-  root.NecpraVoiceStatus = { init: init, parse: parse, _onIntent: onIntent };
+  root.NecpraVoiceStatus = { init: init, parse: parse, parseQuestion: parseQuestion, answerQuestion: answerQuestion, _onIntent: onIntent };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NecpraVoiceStatus;
 })(typeof window !== 'undefined' ? window : globalThis);
