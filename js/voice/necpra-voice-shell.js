@@ -127,10 +127,15 @@
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
     if (I.normalizeUtterance) { text = I.normalizeUtterance(text) || text; result = Object.assign({}, result, { transcript: text }); } // "please open the shama screen" / bare "chama" -> "open chama"
-    // Questions about the app itself ("how do I add a friend", "what can you do") are answered from the written guide, never sent to a screen as a command.
-    if (K && K.isHowTo(text) && K.respond(text)) return true;
+    // Let Money's detailed built-in FAQ run before the broad guide. Both are local and work without a backend.
+    // Otherwise questions such as "how does an M-PESA deposit work?" are swallowed by the generic Money overview.
+    var moneyIntent = root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text);
+    if (moneyIntent && moneyIntent.type === 'help' && cfg.allowedPages.indexOf('money') >= 0) {
+      if (cfg.getPage() !== 'money') cfg.navigate('money');
+      if (await forward('money', result)) { V.audit('voice.nav', { module: 'money', outcome: 'answered-local-help', lang: result.lang }); return true; }
+    }
     if (!result.__understood && (await directAnswer(text, result))) return true;   // TIER 1: instant answer from the server, no screen switch
-    if (root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text) && cfg.allowedPages.indexOf('money') >= 0) { // wallet / chama / orders / prepared payment
+    if (moneyIntent && cfg.allowedPages.indexOf('money') >= 0) { // wallet / chama / orders / prepared payment
       if (cfg.getPage() !== 'money') cfg.navigate('money');
       if (await forward('money', result)) return true;
     }
@@ -265,6 +270,9 @@
       if (await forward(topic, result)) { V.audit('voice.nav', { module: topic, outcome: 'answered-natural-question', lang: result.lang }); return true; }
       if (questionPreviousPage && cfg.getPage() !== questionPreviousPage) cfg.navigate(questionPreviousPage);
     }
+    // The owning screen gets first chance to answer its detailed built-in FAQ. Only then use the broad offline guide.
+    // This prevents general topic summaries from swallowing feature-specific questions in any module.
+    if (K && K.isHowTo(text) && K.respond(text)) return true;
     // Nothing on screen understood it. (1) Free in-app understanding: many ways of saying each action, English / Kiswahili / Sheng, no network.
     // It yields a canonical phrase that the screens' own handlers parse, so their confirmations and privacy rules still apply.
     var NLU = root.NecpraVoiceNLU;

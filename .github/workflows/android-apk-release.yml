@@ -52,6 +52,9 @@ jobs:
       - name: Run Settings voice regression tests
         run: node --test tests/settings-voice.test.js
 
+      - name: Run offline voice knowledge regression tests
+        run: node --test tests/voice-offline-knowledge.test.js
+
       - name: Build live frontend
         run: npm run build
 
