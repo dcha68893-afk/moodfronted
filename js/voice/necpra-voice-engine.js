@@ -21,6 +21,7 @@
     'network': ['The connection dropped. What I heard so far is kept. Check your network and try again.', 'Mtandao umekatika. Nilichosikia kimehifadhiwa. Angalia mtandao kisha jaribu tena.'],
     'offline': ['You are offline and this device needs internet for speech recognition. What I heard so far is kept.', 'Huna mtandao na kifaa hiki kinahitaji intaneti kutambua sauti. Nilichosikia kimehifadhiwa.'],
     'unsupported': ['Voice input is not supported here. You can type instead.', 'Sauti haitumiki hapa. Unaweza kuandika badala yake.'],
+    'startup-timeout': ['Speech recognition did not become ready. Check microphone permission and your phone speech-recognition service, then try again. Offline voice input may require an installed on-device language pack.', 'Utambuzi wa sauti haukuanza. Angalia ruhusa ya kipaza sauti na huduma ya utambuzi wa sauti ya simu, kisha ujaribu tena. Sauti bila intaneti inaweza kuhitaji kifurushi cha lugha kilichosakinishwa.'],
     'unstable': ['The microphone keeps stopping. What I heard so far is kept.', 'Kipaza sauti kinaendelea kuzimika. Nilichosikia kimehifadhiwa.'],
     'busy': ['Voice is already listening.', 'Sauti tayari inasikiliza.'],
     'generic': ['Voice recognition failed. What I heard so far is kept.', 'Utambuzi wa sauti umeshindwa. Nilichosikia kimehifadhiwa.']
@@ -190,6 +191,8 @@
     };
     sess.promise = new Promise(function (res) { sess.resolve = res; });
     setState('requesting');
+    // Provider discovery / Android permission prompts can stall in WebView. Never leave the assistant stuck on “Getting ready…”.
+    sess.timers.startup = root.setTimeout(function () { if (!sess.closed && sess.state === 'requesting') close(fail('startup-timeout', sess, true)); }, 10000);
     pickProvider().then(function (p) {
       if (sess.closed) return;
       if (!p) return close(fail('unsupported', sess, false));
@@ -208,7 +211,7 @@
     if (sess.closed || sess.finishing) return;
     var began = now(), run;
     var cb = {
-      audio: function () { if (sess.state !== 'listening') { setState('listening'); } },
+      audio: function () { if (sess.timers.startup) { root.clearTimeout(sess.timers.startup); sess.timers.startup = null; } if (sess.state !== 'listening') { setState('listening'); } },
       activity: function () { sess.lastActivity = now(); sess.heard = true; resetSilence(sess); },
       interim: function (t) {
         if (sess.closed) return; sess.interim = stripReplay(sess.segments, clean(t), now());

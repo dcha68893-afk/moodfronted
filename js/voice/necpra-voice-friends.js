@@ -53,6 +53,7 @@
     if (/^(?:show|open|view) (?:my )?profile$|^what information is on my profile|^fungua wasifu wangu|^nionyeshe wasifu wangu/.test(n)) return {type:'social-read',what:'my-profile'};
     if (/^(?:who can see my profile|is my profile public|what are my profile privacy settings|^nani anaweza kuona wasifu wangu)/.test(n)) return {type:'social-read',what:'privacy'};
     if (/^(?:who viewed my profile|who visited my profile|how many profile views|profile views|nani alitembelea wasifu wangu)/.test(n)) return {type:'social-read',what:'profile-views'};
+    if (/^(?:how many|what is the number of|number of|count) (?:my )?(?:friend )?(?:suggestions?|suggested friends|people you may know)|^(?:how many|idadi ya|ngapi) (?:friend )?(?:suggestions?|suggested friends|watu wanaopendekezwa)|^nina mapendekezo mangapi/.test(n)) return {type:'social-read',what:'suggested-count'};
     if (/^(?:show|find) (?:my )?(?:suggested friends|friend suggestions|people you may know)|^nionyeshe watu wanaopendekezwa/.test(n)) return {type:'chip',chip:'suggest'};
     if (/^(?:browse|show) (?:all )?(?:users|people)|^onyesha watu wote/.test(n)) return {type:'chip',chip:'browse'};
     if (/^(?:show|find) (?:people )?(?:near me|nearby)|^nionyeshe watu walio karibu|^tafuta watu walio karibu/.test(n)) return {type:'tab',tab:'nearby'};
@@ -120,6 +121,15 @@
     if (p.type === 'social-read') {
       var dataOf = function(x){return x && (x.data || x) || {};}, response, payload, profile, uid, person;
 
+      if(p.what==='suggested-count'){
+        await load('discover');
+        var suggestButton=root.document.getElementById('suggest');
+        if(suggestButton) suggestButton.click();
+        await new Promise(function(resolve){root.setTimeout(resolve,180);});
+        var ds=api().state()||{}, suggested=ds.suggested||ds.suggestions||ds.discover||[];
+        if(!Array.isArray(suggested)){await say('I could not read the suggested-people list. Open Discover and select Suggestions to check it.','Sikuweza kusoma orodha ya mapendekezo. Fungua Discover kisha Suggestions.');return true;}
+        await say('You have '+suggested.length+' suggested '+(suggested.length===1?'person':'people')+'.','Una watu '+suggested.length+' waliopendekezwa.');return true;
+      }
       if(p.what==='online-friends'||p.what==='offline-friends'||p.what==='verified'){
         await load(p.what==='verified'?'discover':'friends');
         var source=p.what==='verified'?asContacts(pool('discover')):asContacts(pool('friends'));

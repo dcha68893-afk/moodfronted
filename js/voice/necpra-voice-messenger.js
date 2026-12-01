@@ -621,11 +621,21 @@
         var a0 = cfg.MM.getActiveChatId(), cm = C();
         if (!it.recipient.name && !it.recipient.pronoun && !it.content && a0 != null && !/^pending:/.test(String(a0)) && cm && cm.isReady()) { await dictateFlow(activeName()); return true; } // "write a message" inside an open chat: speak it into the message box
         var all = await allContacts(), rr = await resolveRecipient(it.recipient, all);
-        if (rr && !rr.contact.conv) { // a friend with no chat yet: open the chat and use the normal message box (same pathway as typing)
+        if (rr && !rr.contact.conv) { // create/open the first conversation, then use the SAME read-back + confirmation + send pipeline as existing chats
           try { await openContact(rr.contact); } catch (e) { await say('I could not open the chat with ' + rr.contact.name + '.', 'Sikuweza kufungua mazungumzo na ' + rr.contact.name + '.'); return true; }
-          var cc = C(); if (cc) await cc.focusSoon();
-          if (it.content && cc && cc.insertText(it.content)) await say('Your message is in the box for ' + rr.contact.name + '. Say send to send it, or edit it first.', 'Ujumbe wako upo kwenye kisanduku cha ' + rr.contact.name + '. Sema tuma kutuma, au uhariri kwanza.');
-          else await dictateFlow(rr.contact.name);
+          var cc = C(), activeId = null;
+          for (var wait = 0; wait < 24; wait++) {
+            cc = C(); activeId = cfg.MM.getActiveChatId();
+            if (cc && cc.isReady && cc.isReady() && activeId != null && !/^pending:/.test(String(activeId))) break;
+            await new Promise(function(resolve){ setTimeout(resolve, 250); });
+          }
+          if (cc && cc.isReady && cc.isReady() && activeId != null && !/^pending:/.test(String(activeId))) {
+            var newContact = { id: activeId, name: rr.contact.name, conv: true };
+            await compose(newContact, it.content, (it.rewritten ? T('I changed wording like “she/ask her” to “you/please”. Edit if it is wrong. ', 'Nimebadilisha maneno kama “yeye” kuwa “wewe”. Hariri kama si sahihi. ') : '') + (rr.fuzzy ? T('I matched “' + rr.fuzzy + '” to ' + rr.contact.name + '. Check this is the right person.', 'Nimelinganisha “' + rr.fuzzy + '” na ' + rr.contact.name + '. Hakikisha ni mtu sahihi.') : ''));
+          } else {
+            if (it.content && cc && cc.insertText) cc.insertText(it.content);
+            await say('The chat with ' + rr.contact.name + ' is open, but it is not ready to send yet. Your message has NOT been sent; check the text box and try again.', 'Mazungumzo na ' + rr.contact.name + ' yamefunguka lakini bado hayako tayari kutuma. Ujumbe HAUKUTUMWA; angalia kisanduku.');
+          }
         } else if (rr) await compose(rr.contact, it.content, (it.rewritten ? T('I changed wording like “she/ask her” to “you/please”. Edit if it is wrong. ', 'Nimebadilisha maneno kama “yeye” kuwa “wewe”. Hariri kama si sahihi. ') : '') + (rr.fuzzy ? T('I matched “' + rr.fuzzy + '” to ' + rr.contact.name + '. Check this is the right person.', 'Nimelinganisha “' + rr.fuzzy + '” na ' + rr.contact.name + '. Hakikisha ni mtu sahihi.') : ''));
       }
     } finally { busy = false; }

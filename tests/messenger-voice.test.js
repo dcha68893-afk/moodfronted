@@ -52,6 +52,15 @@ test('Messenger voice question parser covers overview, status, reading, search a
   for(const [phrase,expected] of cases)assert.deepEqual(mod.parseQuestion(phrase),expected,phrase);
  }finally{restore();}
 });
+test('new-recipient voice messages use the shared confirmation and send pipeline after the first chat is ready',()=>{
+ const {mod,restore}=load();
+ try{
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../js/voice/necpra-voice-messenger.js'),'utf8');
+  assert.match(src,/create\/open the first conversation, then use the SAME read-back \+ confirmation \+ send pipeline/);
+  assert.match(src,/await compose\(newContact, it\.content/);
+  assert.match(src,/message has NOT been sent/);
+ }finally{restore();}
+});
 test('Messenger question parser does not intercept unrelated or destructive commands',()=>{
  const {mod,restore}=load();
  try{

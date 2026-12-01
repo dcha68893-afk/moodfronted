@@ -122,3 +122,9 @@ test('DUKA natural questions use the shared first-party intelligence engine as a
   assert.match(app, /navigator\.onLine === false/);
   assert.match(app, /if \(!fromIntelligence && V_QUESTION\.test\(raw\)/);
 });
+
+
+test('DUKA shell routes sale statements through the local sales grammar as a fallback', () => {
+  const shell = fs.readFileSync(path.join(root, 'js/voice/necpra-voice-shell.js'), 'utf8');
+  assert.ok(shell.includes('localSaleStatement = I.isSaleStatement(text) || (root.NecpraVoiceSalesNLU'));
+});

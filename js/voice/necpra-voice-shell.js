@@ -72,7 +72,7 @@
     { id: 'friend-requests', page: 'friends', path: '/api/friends/requests/incoming', test: function (n) { return /\b(requests?|maombi)\b/.test(n) && /\b(friends?|urafiki|marafiki)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(payment|pay|money|pesa|malipo|chama|circle)\b/.test(n); },
       say: function (j) { var l = j.requests || j.data || j.items || [], c = l.length, who = l.slice(0, 5).map(nm).filter(Boolean).join(', ');
         return c ? ['You have ' + pl(c, 'pending friend request', 'pending friend requests') + (who ? ': ' + who : '') + '.', 'Una maombi ' + c + ' ya urafiki yanayosubiri' + (who ? ': ' + who : '') + '.'] : ['You have no pending friend requests.', 'Huna maombi ya urafiki yanayosubiri.']; } },
-    { id: 'friend-count', page: 'friends', path: '/api/friends?limit=1', test: function (n) { return /\b(friends?|marafiki|rafiki)\b/.test(n) && /\b(how many|number of|count|idadi|ngapi|nina)\b/.test(n) && !NOT_ACTION.test(n); },
+    { id: 'friend-count', page: 'friends', path: '/api/friends?limit=1', test: function (n) { return /\b(friends?|marafiki|rafiki)\b/.test(n) && /\b(how many|number of|count|idadi|ngapi|nina)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(suggest|suggested|suggestions|people you may know|discover|pendekezo|mapendekezo)\b/.test(n); },
       say: function (j) { var c = j.pagination && j.pagination.total != null ? Number(j.pagination.total) : (j.friends || []).length;
         return [c ? 'You have ' + pl(c, 'friend', 'friends') + '.' : 'You have no friends yet.', c ? 'Una marafiki ' + c + '.' : 'Bado huna marafiki.']; } },
     { id: 'unread', page: 'messages', path: '/api/messages/unread-counts', test: function (n) { return /\b(unread|new messages?|ujumbe mpya|meseji mpya)\b/.test(n) && !NOT_ACTION.test(n); },
@@ -248,7 +248,8 @@
       if (cfg.getPage() !== 'messages') cfg.navigate('messages');
       return forward('messages', result);
     }
-    if (I.isSaleStatement(text) && cfg.allowedPages.indexOf('tools') >= 0) { // "I sold…" from any screen goes to DUKA SMART
+    var localSaleStatement = I.isSaleStatement(text) || (root.NecpraVoiceSalesNLU && root.NecpraVoiceSalesNLU.looksLikeSaleStatement && root.NecpraVoiceSalesNLU.looksLikeSaleStatement(text));
+    if (localSaleStatement && cfg.allowedPages.indexOf('tools') >= 0) { // "I sold…" from any screen goes to DUKA SMART, including locally recognised sale wording
       if (cfg.getPage() !== 'tools') cfg.navigate('tools'); return forward('tools', result);
     }
     var page = cfg.getPage(), done = page ? await forward(page, result) : false; // anything else goes to the screen the user is looking at
