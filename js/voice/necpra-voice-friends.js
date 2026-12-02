@@ -39,8 +39,8 @@
 
     /* Expanded built-in Friend/social grammar. These routes use NECPRA's own APIs only. */
 
-    if (/^(?:show|list) (?:my )?(?:friends )?(?:online|active)|^(?:show|list) (?:my )?friends who are online|^which friends are online|^ni marafiki gani wako mtandaoni/.test(n)) return {type:'social-read',what:'online-friends'};
-    if (/^(?:show|list) (?:my )?(?:friends )?(?:offline|inactive)|^(?:show|list) (?:my )?friends who are offline|^which friends are offline|^ni marafiki gani hawako mtandaoni/.test(n)) return {type:'social-read',what:'offline-friends'};
+    if (/^(?:(?:show|list) (?:my )?(?:friends )?(?:online|active)|(?:show|list) (?:my )?friends who are online|which friends are online|how many (?:of my )?friends?(?: are)? online|number of (?:my )?friends? online|count (?:of )?(?:my )?friends? online|are (?:any )?(?:of my )?friends? online|ni marafiki gani wako mtandaoni|marafiki wangapi wako mtandaoni)/.test(n)) return {type:'social-read',what:'online-friends'};
+    if (/^(?:(?:show|list) (?:my )?(?:friends )?(?:offline|inactive)|(?:show|list) (?:my )?friends who are offline|which friends are offline|how many (?:of my )?friends?(?: are)? offline|number of (?:my )?friends? offline|count (?:of )?(?:my )?friends? offline|are (?:any )?(?:of my )?friends? offline|ni marafiki gani hawako mtandaoni|marafiki wangapi hawako mtandaoni)/.test(n)) return {type:'social-read',what:'offline-friends'};
     if (/^(?:show|find|list) (?:all )?(?:verified people|verified users)|^nionyeshe watu waliothibitishwa/.test(n)) return {type:'social-read',what:'verified'};
     if (/^(?:how many|count) (?:discoverable )?groups|^vikundi vingapi/.test(n)) return {type:'social-read',what:'group-count'};
     if ((m = /^(?:how many )?(?:members|people) (?:are )?in (?:the )?(.+)$/i.exec(s)) || (m = /^kikundi cha (.+) kina wanachama wangapi$/i.exec(s))) return {type:'social-read',what:'group-info',name:strip(m[1])};
@@ -53,7 +53,7 @@
     if (/^(?:show|open|view) (?:my )?profile$|^what information is on my profile|^fungua wasifu wangu|^nionyeshe wasifu wangu/.test(n)) return {type:'social-read',what:'my-profile'};
     if (/^(?:who can see my profile|is my profile public|what are my profile privacy settings|^nani anaweza kuona wasifu wangu)/.test(n)) return {type:'social-read',what:'privacy'};
     if (/^(?:who viewed my profile|who visited my profile|how many profile views|profile views|nani alitembelea wasifu wangu)/.test(n)) return {type:'social-read',what:'profile-views'};
-    if (/^(?:how many|what is the number of|number of|count) (?:my )?(?:friend )?(?:suggestions?|suggested friends|people you may know)|^(?:how many|idadi ya|ngapi) (?:friend )?(?:suggestions?|suggested friends|watu wanaopendekezwa)|^nina mapendekezo mangapi/.test(n)) return {type:'social-read',what:'suggested-count'};
+    if (/^(?:(?:how many|what is the number of|number of|count(?: of)?) (?:my )?(?:friend )?(?:suggestions?|suggested friends|people you may know|suggested people)(?: do i have| are there| have i got| do we have)?|are there (?:any )?(?:friend )?suggestions?(?: available)?|do i have (?:any )?(?:friend )?suggestions?)|^(?:how many|idadi ya|ngapi) (?:friend )?(?:suggestions?|suggested friends|watu wanaopendekezwa)|^nina mapendekezo mangapi/.test(n)) return {type:'social-read',what:'suggested-count'};
     if (/^(?:show|find) (?:my )?(?:suggested friends|friend suggestions|people you may know)|^nionyeshe watu wanaopendekezwa/.test(n)) return {type:'chip',chip:'suggest'};
     if (/^(?:browse|show) (?:all )?(?:users|people)|^onyesha watu wote/.test(n)) return {type:'chip',chip:'browse'};
     if (/^(?:show|find) (?:people )?(?:near me|nearby)|^nionyeshe watu walio karibu|^tafuta watu walio karibu/.test(n)) return {type:'tab',tab:'nearby'};
@@ -61,7 +61,7 @@
     if (/^(?:who (?:are|is) )?(?:my )?friends|^(?:show|list|read)(?: me)? (?:my )?friends|^nionyeshe marafiki wangu|^orodhesha marafiki wangu/.test(n)) return {type:'read',what:'friends'};
     if (/^(?:who (?:sent|has sent) me|show|list)(?: my)? (?:incoming )?friend requests|^nani amenitumia ombi|^nionyeshe maombi ya urafiki/.test(n)) return {type:'read',what:'requests'};
     if (/^(?:show|list) (?:my )?(?:sent|outgoing) requests|^who have i requested|^nionyeshe maombi niliyotuma/.test(n)) return {type:'read',what:'sent'};
-    if (/^(?:how many|count) (?:my )?friends|^nina marafiki wangapi/.test(n)) return {type:'count',what:'friends'};
+    if (/^(?:how many|count) (?:my )?friends?(?: do i have| have i got)?$|^number of (?:my )?friends?$|^nina marafiki wangapi/.test(n) && !/\b(suggest|suggested|suggestions|online|offline|followers|following|requests?|mutual|blocked|verified|nearby|discover|group|wafuasi|fuatilia|maombi|mapendekezo|mtandaoni)\b/.test(n)) return {type:'count',what:'friends'};
     if (/^(?:how many|count) (?:my )?(?:friend )?requests|^nina maombi mangapi/.test(n)) return {type:'count',what:'requests'};
     if ((m = /^(?:show|open|view|find|get) (?:the )?(?:profile of )?(.+?)(?:'s)? profile$|^fungua wasifu wa (.+)$/i.exec(s))) return {type:'social-read',what:'profile',name:strip(m[1]||m[2])};
     if ((m = /^(?:how many )?(?:mutual friends|mutual connections)(?: do i have)? (?:with|between me and) (.+)$/i.exec(s)) || (m = /^nina marafiki wangapi wa pamoja na (.+)$/i.exec(s))) return {type:'social-read',what:'mutual',name:strip(m[1])};
