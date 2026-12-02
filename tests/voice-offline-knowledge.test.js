@@ -91,3 +91,12 @@ test('module-specific how-to routing runs before the generic guide fallback', ()
   assert.ok(currentScreenForward >= 0, 'current module must be offered the question');
   assert.ok(genericGuide > currentScreenForward, 'generic guide must wait until the module has had its chance');
 });
+
+
+test("feature-specific questions are not swallowed by a generic module overview", () => {
+  const context = { NecpraVoice: { resolveLang: () => "en-KE", speak() {} }, NecpraVoiceUI: { announce() {} } };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../js/voice/necpra-voice-knowledge.js"), "utf8"), context);
+  const guide = context.NecpraVoiceKnowledge;
+  for (const question of ["How do I view my friend suggestions?", "How many friends are online?", "How do I see my followers?", "How do I find nearby people?"]) assert.equal(guide.respond(question), false, question);
+  assert.equal(guide.respond("Tell me about Friends"), true);
+});
