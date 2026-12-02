@@ -331,8 +331,18 @@
       var parts = chunk(text), i = 0;
       (function next() {
         if (speaking !== token || i >= parts.length) { if (speaking === token) { speaking = null; emit('speaking', { speaking: false }); } return resolve(true); }
-        var u = new root.SpeechSynthesisUtterance(parts[i++]); u.lang = lang; u.rate = settings.rate; if (voice) u.voice = voice;
-        u.onend = next; u.onerror = function () { if (speaking === token) { speaking = null; emit('speaking', { speaking: false }); } resolve(false); };
+        var piece = parts[i++], u = new root.SpeechSynthesisUtterance(piece); u.lang = lang; u.rate = settings.rate; if (voice) u.voice = voice;
+        // FIX (VOICE NEVER RESPONDS - SPEECH OUTPUT HANG): some Android WebViews / PWAs / browsers with no installed voice accept speak() but never fire
+        // 'end' or 'error'. This promise then never resolved, and everything awaiting it hung silently: the spoken prompt before the mic opens
+        // (capture() waits for it), and the shell's spoken answers. A watchdog now moves on after a generous estimate of how long the chunk takes to say.
+        var settled = false, wd = null;
+        function advance(ok) {
+          if (settled) return; settled = true; if (wd) root.clearTimeout(wd);
+          if (ok) return next();
+          if (speaking === token) { speaking = null; emit('speaking', { speaking: false }); } resolve(false);
+        }
+        u.onend = function () { advance(true); }; u.onerror = function () { advance(false); };
+        wd = root.setTimeout(function () { try { root.speechSynthesis.cancel(); } catch (_) {} advance(true); }, Math.max(5000, Math.ceil(piece.length * 90 / (settings.rate || 1)) + 4000));
         root.speechSynthesis.speak(u);
       })();
     });

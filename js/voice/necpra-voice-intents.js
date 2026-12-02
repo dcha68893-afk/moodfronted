@@ -134,6 +134,7 @@
     else if ((m = /^(?:message|text|msg|mtumie(?:\s+ujumbe)?)\s+(.+)$/i.exec(s))) rest = m[1];
     else if ((m = /^(?:tell|ask|inform|notify|mwambie|mjulishe)\s+(.+)$/i.exec(s))) { rest = m[1]; tell = true; if (/^(?:ask)\b/i.test(s)) rest = 'ask ' + rest; }
     if (rest == null) return null;
+    if (tell && /^(?:ask\s+)?(?:me|us|myself)\b/i.test(rest)) return null;   // FIX: "tell me about groups" is a question to the assistant, not a message to a contact called "me"
     if (MONEY.test(rest.split(' ').slice(0, 4).join(' ')) && !/\b(message|text|ujumbe)\b/i.test(s)) return null; // "send money to X" is a payment, never a message
     var isAsk = /^ask\s/i.test(rest); if (isAsk) rest = rest.replace(/^ask\s+/i, '');
     var sp = splitRecipient(clean(rest).split(' '), contacts || []), content = sp.rest, rewritten = false;

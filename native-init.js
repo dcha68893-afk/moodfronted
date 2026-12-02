@@ -3,7 +3,7 @@
   if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) {
     // Capacitor's bridge can become available after this script executes when Android resumes a WebView.
     // Do not silently abandon native session restoration: retry this same script once the bridge is ready.
-    var nativeUa = /NecpraApp\\//i.test((window.navigator && window.navigator.userAgent) || '');
+    var nativeUa = /NecpraApp\//i.test((window.navigator && window.navigator.userAgent) || '');
     var currentScript = document.currentScript;
     if (nativeUa && currentScript && currentScript.src && !window.__necpraNativeInitDeferred) {
       window.__necpraNativeInitDeferred = true;

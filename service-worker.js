@@ -24,7 +24,7 @@
 // this gap for future edits to these two files (it only forces one clean
 // break right now); adding them to NETWORK_FIRST_PATTERNS is what stops it
 // from recurring on every future deploy.
-const SW_VERSION = '19.67.0';
+const SW_VERSION = '19.69.0';
 // FIX: bumped so activate() drops every existing cache immediately on this
 // deploy — anyone with a stale pre-rebuild group.html (or the old, now-
 // deleted group-core-*/group-os-* files, or the misspelled necpra-* icons
@@ -131,7 +131,9 @@ const SW_VERSION = '19.67.0';
 // cached copy is used only when offline/slow. Images, fonts and icons stay cache-first. No more manual CACHE_NAME bump needed to see a deploy.
 // v149: ONE-SCREEN launch (landing hidden in the installed app, no second loading screen), centered modals instead of bottom sheets, chess menu alignment,
 // and offline DUKA (credit sales, own-Till M-PESA pending, new customers, product edits, cash debt payments, suppliers) + offline Wallet (saved balance/receipts, payments saved to send later).
-const CACHE_NAME = 'necpra-static-v151';
+const CACHE_NAME = 'necpra-static-v153';
+// v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
+// v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.
 // v151: installed + signed-in launch shows only the app icon (CSS splash from first paint) then goes straight into chat.html; app-protect.js has a temporary TEMP_DIAGNOSTICS switch (console/protection off). index.html, app-protect.js changed.
 // v150: installed app + signed in never paints the landing page: index.html head script now uses the app's own signed-in test (token alone / legacy keys count),
 // one shared installed-vs-browser flag (window.__NECPRA_RUNTIME__, <html data-necpa-mode/platform>), and the late 'staying on current page' branches resume too. index.html changed.

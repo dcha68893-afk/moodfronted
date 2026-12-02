@@ -304,10 +304,13 @@
         // If screens are still booting, a command can fail only because its screen is not ready yet. Wait for the warm-up
         // (max ~5s) and try once more before ever saying "could not match".
         var waitWarm = function () { return new Promise(function (res) { var end = Date.now() + 5000; (function poll() { if (root.__modulesWarmed === true || Date.now() > end) return res(); setTimeout(poll, 300); })(); }); };
+        // FIX (NO SIGN OF LIFE): a screen that never answers a forwarded command is waited for a long time (it may be asking the person a
+        // question). If nothing is being said or heard and there is still no result after 6s, show that the command was received.
+        var slowT = setTimeout(function () { try { if (!V.isListening() && !V.isSpeaking()) announce(T('Still working on it…', 'Bado nafanya kazi…')); } catch (_) {} }, 6000);
         return V.dispatch(r).then(function (d0) {
           if (d0.handled || root.__modulesWarmed === true || root.__modulesWarmed === undefined && !root.__modulesWarmupStarted) return d0;
           return waitWarm().then(function () { return V.dispatch(Object.assign({}, r, { __understood: false })); });
-        }).then(function (d) {
+        }).then(function (d) { clearTimeout(slowT); return d; }, function (e) { clearTimeout(slowT); throw e; }).then(function (d) {
           if (!d.handled) {
             var hs = contextHints(), heard = String(r.transcript || '').slice(0, 80);
             var m = T('I heard “' + heard + '”, but I can’t do that yet. Try: ' + hs.join(', ') + '.', 'Nimesikia “' + heard + '”, lakini siwezi kufanya hilo bado. Jaribu: ' + hs.join(', ') + '.');

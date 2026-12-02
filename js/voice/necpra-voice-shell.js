@@ -67,7 +67,8 @@
   function nm(u) { u = (u && (u.user || u)) || {}; return clean(u.displayName || u.username || ((u.firstName || '') + ' ' + (u.lastName || ''))); }
   function ksh(n) { return 'KSh ' + Number(n || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 }); }
   function pl(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-  var NOT_ACTION = /\b(open|fungua|create|new|unda|anza|start|send|tuma|add|ongeza|withdraw|toa|pay|lipa|delete|futa|remove|ondoa)\b/;
+  // FIX: accept/decline/reject/approve are actions too. "accept friend request from John" used to be answered as a read-only count ("You have 1 pending friend request") and never reached Friends.
+  var NOT_ACTION = /\b(open|fungua|create|new|unda|anza|start|send|tuma|add|ongeza|withdraw|toa|pay|lipa|delete|futa|remove|ondoa|accept|decline|reject|approve|deny|kubali|kataa)\b/;
   var DIRECT = [
     { id: 'friend-requests', page: 'friends', path: '/api/friends/requests/incoming', test: function (n) { return /\b(requests?|maombi)\b/.test(n) && /\b(friends?|urafiki|marafiki)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(payment|pay|money|pesa|malipo|chama|circle)\b/.test(n); },
       say: function (j) { var l = j.requests || j.data || j.items || [], c = l.length, who = l.slice(0, 5).map(nm).filter(Boolean).join(', ');
@@ -130,6 +131,8 @@
     // Let Money's detailed built-in FAQ run before the broad guide. Both are local and work without a backend.
     // Otherwise questions such as "how does an M-PESA deposit work?" are swallowed by the generic Money overview.
     var moneyIntent = root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text);
+    // FIX: Money's NLU reads the word "requests" as its own payment requests, so "show my friend requests" opened the Wallet. Friend talk without any money word belongs to Friends.
+    if (moneyIntent && /\b(friends?|marafiki|rafiki|urafiki)\b/i.test(text) && !/\b(payment|pay|money|pesa|malipo|chama|circle|wallet|pochi|m-?pesa)\b/i.test(text)) moneyIntent = null;
     if (moneyIntent && moneyIntent.type === 'help' && cfg.allowedPages.indexOf('money') >= 0) {
       if (cfg.getPage() !== 'money') cfg.navigate('money');
       if (await forward('money', result)) { V.audit('voice.nav', { module: 'money', outcome: 'answered-local-help', lang: result.lang }); return true; }

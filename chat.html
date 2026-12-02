@@ -2378,6 +2378,17 @@
     </style>
 
     <script>
+        // FIX (_chatLog is not defined at navigateToPage on launch): the global
+        // _chatLog shim lives in js/kynecta.safety.layer.js, which loads much
+        // further down this page. This block runs first and its restore-last-
+        // module call reaches navigateToPage() (which logs via _chatLog) before
+        // that file has executed. Declare the same no-op-unless-debug shim here
+        // first; the safety layer's own `global._chatLog || ...` keeps this one.
+        window._chatLog = window._chatLog || function () {
+            if (window.__CHAT_DEBUG__) console.log.apply(console, arguments);
+        };
+    </script>
+    <script>
         // ======================================================================
         // SESSION PROTECTION
         // ======================================================================
