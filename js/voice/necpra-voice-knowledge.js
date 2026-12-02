@@ -67,17 +67,8 @@
   }
   function topicNames() { return sw() ? 'ujumbe, marafiki, vikundi, hali, michezo, pesa, DUKA SMART, mipangilio, na jinsi sauti inavyofanya kazi' : 'chats, friends, groups, status, games, money, DUKA SMART, settings, and how voice works'; }
 
-  // A module name inside a feature question is context, not a request for that module overview.
-  // Let the owning screen / feature handler answer it; never replace a precise question with a generic module summary.
-  var FEATURE_SPECIFIC = /\b(?:suggestions?|suggested|people you may know|online|offline|followers?|following|mutual|requests?|sent requests?|blocked|nearby|verified|profile|groups?|members|distance|last seen|discover|wafuasi|mapendekezo|mtandaoni|maombi|karibu|wasifu|vikundi|wanachama)\b/i;
-  function isExplicitOverview(text) {
-    var q = norm(text);
-    return /\b(?:tell me about|explain|describe|what is|what are|what features (?:does|are in)|what can i do in|what can you do in|overview of)\b.*\b(?:friends?|groups?|messenger|chats?|status|vibes|money|wallet|duka|settings|games)\b/.test(q) || /^(?:friends?|groups?|messenger|chats?|status|vibes|money|wallet|duka|settings|games)\s+(?:features|overview)$/.test(q);
-  }
-
   // Answers aloud and on screen. Returns true if it answered (including an honest "I do not have that").
   function respond(text) {
-    if (FEATURE_SPECIFIC.test(norm(text)) && !isExplicitOverview(text)) return false;
     var t = find(text), m;
     if (t) m = sw() ? t.s : t.en;
     else if (isHowTo(text)) m = sw() ? 'Sina jibu la uhakika kuhusu hilo kwenye mwongozo wangu, kwa hiyo sitakisia. Naweza kueleza: ' + topicNames() + '. Sema niambie kuhusu mojawapo.' : 'I do not have a confirmed answer for that in my guide, so I will not guess. I can explain: ' + topicNames() + '. Say tell me about any of them.';
