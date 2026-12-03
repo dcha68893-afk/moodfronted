@@ -30,7 +30,7 @@
     s = s.replace(/(\d)(?=[a-z])/g, '$1 ').replace(/([.?!;])(\s|$)/g, ' | ').replace(/[^a-z0-9.%|\s]/g, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ');
     return clean(s);
   }
-  function looksLikeSaleStatement(text) { return SALE_VERB.test(normalise(text)); }
+  function looksLikeSaleStatement(text) { if (/^(?:(?:hey|hi|ok|okay|so|please|tafadhali) )*(?:how many|how much|what|did (?:i|we)|have (?:i|we))\b|\b(?:nimeuza|tumeuza) (?:ngapi|kiasi gani|pesa ngapi)\b/.test(normalise(text))) return false; return SALE_VERB.test(normalise(text)); }
 
   /* number words -> value. Returns {value, len} or null. */
   function readNumber(t, i) {

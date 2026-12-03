@@ -214,6 +214,13 @@
       if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'answered-inventory', lang: result.lang }); return true; }
       if (inventoryPreviousPage && inventoryPreviousPage !== 'tools') cfg.navigate(inventoryPreviousPage);
     }
+    // "How many sales have I sold today?" is a QUESTION about the shop's records: DUKA answers it, from any screen.
+    if (I.isSalesQuestion && I.isSalesQuestion(text) && cfg.allowedPages.indexOf('tools') >= 0) {
+      var salesPreviousPage = cfg.getPage();
+      if (salesPreviousPage !== 'tools') cfg.navigate('tools');
+      if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'answered-sales', lang: result.lang }); return true; }
+      if (salesPreviousPage && salesPreviousPage !== 'tools') cfg.navigate(salesPreviousPage);
+    }
     // DUKA operations are routed to the shop module with the original words intact. The module opens a form or screen;
     // the universal assistant remains the only microphone and money/stock changes still need on-screen confirmation.
     var dukaOperation = /\b(?:held bills?|parked bills?|hold this bill|resume bill|discard held|barcode|bar code|scan (?:a )?(?:product|item|code)|receive stock|stock receiving|register supplier|add supplier|supplier registration|create group order|start group order|group order|group buying|buy together|stock loss|spoiled stock|record spoilage|sync now|sync status|pending changes|offline changes)\b/i.test(clean(text));

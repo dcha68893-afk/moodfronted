@@ -24,7 +24,7 @@
 // this gap for future edits to these two files (it only forces one clean
 // break right now); adding them to NETWORK_FIRST_PATTERNS is what stops it
 // from recurring on every future deploy.
-const SW_VERSION = '19.69.0';
+const SW_VERSION = '19.70.0';
 // FIX: bumped so activate() drops every existing cache immediately on this
 // deploy — anyone with a stale pre-rebuild group.html (or the old, now-
 // deleted group-core-*/group-os-* files, or the misspelled necpra-* icons
@@ -131,7 +131,8 @@ const SW_VERSION = '19.69.0';
 // cached copy is used only when offline/slow. Images, fonts and icons stay cache-first. No more manual CACHE_NAME bump needed to see a deploy.
 // v149: ONE-SCREEN launch (landing hidden in the installed app, no second loading screen), centered modals instead of bottom sheets, chess menu alignment,
 // and offline DUKA (credit sales, own-Till M-PESA pending, new customers, product edits, cash debt payments, suppliers) + offline Wallet (saved balance/receipts, payments saved to send later).
-const CACHE_NAME = 'necpra-static-v153';
+const CACHE_NAME = 'necpra-static-v154';
+// v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.
 // v151: installed + signed-in launch shows only the app icon (CSS splash from first paint) then goes straight into chat.html; app-protect.js has a temporary TEMP_DIAGNOSTICS switch (console/protection off). index.html, app-protect.js changed.
@@ -343,6 +344,10 @@ async function navigation(request,event){
   // offline (fails instantly) or the server is slower than NAV_FRESH_TIMEOUT_MS (cold start) - in that case the network request keeps
   // running in the background and refreshes the saved copy for next time.
   let cachedNav=await cache.match(key);
+  if(cachedNav&&isInstantPage(request.url)){
+    const renew=refreshNav(request,cache).catch(()=>null);if(event&&event.waitUntil)event.waitUntil(renew);
+    return cachedNav.redirected?cleanNav(request.url,cachedNav):cachedNav;
+  }
   if(cachedNav){
     const netFresh=refreshNav(request,cache).catch(()=>null);
     const slowNav=new Promise(res=>setTimeout(()=>res('timeout'),NAV_FRESH_TIMEOUT_MS));
@@ -476,8 +481,20 @@ async function networkFirst(request,event){
   }
   catch(_){const alt=await cache.match(request,{ignoreSearch:true});if(alt)return alt;return new Response('Resource unavailable offline',{status:503});}
 }
+// Money and DUKA open from the saved copy immediately (offline or weak signal) and refresh in the background for the next open.
+const INSTANT_PAGES=/^\/(money|duka)\.html$/i;
+function isInstantPage(url){try{return INSTANT_PAGES.test(new URL(url,self.location.origin).pathname);}catch(_){return false;}}
+async function savedFirst(request,event){
+  const cache=await caches.open(CACHE_NAME);
+  const old=(await cache.match(request))||(await cache.match(request,{ignoreSearch:true}));
+  if(!old)return networkFirst(request,event);
+  event.waitUntil(fetch(request,{cache:'no-cache'}).then(r=>r&&r.ok&&!badAssetResponse(request,r)?cache.put(request,r):null).catch(()=>null));
+  return old;
+}
 async function staticAsset(request){
   const cache=await caches.open(CACHE_NAME);const old=await cache.match(request);if(old&&!stale(old))return old;
+  // An old icon font / image is shown at once and renewed behind; waiting here left icons blank on a weak connection.
+  if(old){fetch(request).then(r=>r.ok&&!badAssetResponse(request,r)?cache.put(request,r):null).catch(()=>null);return old;}
   try{const r=await fetch(request);const good=r.ok&&!badAssetResponse(request,r);if(good)await cache.put(request,r.clone()).catch(()=>{});return good?r:(old||r);}catch(_){return old||(await cache.match(request,{ignoreSearch:true}))||new Response('Resource unavailable offline',{status:503});}
 }
 async function api(request){try{return await fetch(request);}catch(_){return new Response(JSON.stringify({error:'Network request failed',offline:true}),{status:503,headers:{'Content-Type':'application/json'}});}}
@@ -498,6 +515,7 @@ self.addEventListener('fetch',event=>{
   const r=event.request,url=r.url;if(r.method!=='GET')return;
   if(r.mode==='navigate'||r.destination==='document'){if(!isFrameRequest(r))event.waitUntil(sleep(8000).then(()=>maybeRepair(false)).catch(()=>{}));event.respondWith(navigation(r,event));return;}
   if(isApi(url)){event.respondWith(api(r));return;}
+  if(local(url)&&isLiveCodeAsset(url)&&isInstantPage(r.referrer||'')){event.respondWith(savedFirst(r,event));return;}
   if(local(url)&&(isNetworkFirst(url)||isLiveCodeAsset(url))){event.respondWith(networkFirst(r,event));return;}
   // v148: every same-origin html/css/js/json is fresh-first above (isLiveCodeAsset). Only images, fonts and icons reach the cache-first
   // path below.

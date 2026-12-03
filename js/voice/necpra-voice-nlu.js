@@ -500,6 +500,8 @@
    *   {kind:'action', id, module, phrase, confidence}  |  {kind:'ambiguous', options:[{id,label}]}  |  {kind:'need', id, say}  |  null */
   function understand(result, page) {
     if (!result || !result.transcript) return null;
+    var I2 = root.NecpraVoiceIntents;
+    if (I2 && I2.isSalesQuestion && I2.isSalesQuestion(result.transcript)) { var per = /\b(week|wiki)\b/i.test(result.transcript) ? 'this week' : /\b(month|mwezi)\b/i.test(result.transcript) ? 'this month' : 'today'; return { kind: 'action', id: 'duka.report', module: 'tools', phrase: 'how many sales have we made ' + per, confidence: 0.9 }; }
     var texts = [result.transcript].concat((result.alternatives || []).slice(0, 3)), top = [], need = null;
     texts.forEach(function (tx, i) { var b = best(tx, page); b.cands.forEach(function (c) { c.score -= i * 0.1; top.push(c); }); if (b.need && (!need || b.need.score > need.score)) need = b.need; });
     top.sort(function (a, b) { return b.score - a.score; });

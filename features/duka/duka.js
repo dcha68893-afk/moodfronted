@@ -1340,6 +1340,7 @@ function vParse(raw, fallbackLang) {
   // Questions about the shop itself: "how many products do we have in duka", "idadi ya bidhaa", "how many customers", "how much did we sell today"
   if (/\b(how many|number of|count|total|idadi ya|ngapi)\b/.test(s) && /\b(customers?|wateja|mteja)\b/.test(s) && !/\b(owe|owes|debt|debts|deni|madeni|anadaiwa|ananidai)\b/.test(s)) return Object.assign(out, { intent: 'customers' });
   if ((/\b(how many|number of|count|total|idadi ya|bidhaa ngapi|ngapi)\b/.test(s) && /\b(products?|items?|goods|bidhaa)\b/.test(s)) || (/\b(products?|items?|bidhaa)\b/.test(s) && /\b(do (we|i) have|have we|have i|nina|tunazo|are there|in (the |my |our )?(duka|shop|store|inventory|catalogue|catalog)|available)\b/.test(s) && !/\b(low|out of|finished|imeisha|zinakwisha|sell|sold|add|new)\b/.test(s))) return Object.assign(out, { intent: 'stock', query: '' });
+  if ((/\bhow many\b.*\b(sales?|sell|sells|sold)\b/.test(s) && !/\b(left|remaining|stock|customers?|products?)\b/.test(s)) || /^(?:have|did) (?:i|we) (?:sell|sold|made)\b/.test(s)) return Object.assign(out, { intent: 'report', count: true, days: /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1 });
   if (/\b(how much|kiasi gani|ngapi|total)\b/.test(s) && /\b(sold|sell|made|earned|nimeuza|tumeuza|niliuza|tuliuza|mapato)\b/.test(s) && !/\b(sell|sold|uza|nimeuza)\s+\d/.test(s)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1 });
   if (/\b(owe|owes|owed|debt|debts|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|wanaodaiwa|credit customers)\b/.test(s)) {
     var who = s.replace(/\b(who|how|much|does|do|owe|owes|owed|me|my|debt|debts|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|check|show|kiasi|gani|nani|angalia|the|customer|customers|wateja|mteja|is|are|what|kwa|ya|la|credit|total|jumla)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1415,7 +1416,7 @@ async function vHandle(raw, fromIntelligence) {
   if (S.va.pending && !S.va.pending.done) { S.va.pending = null; vSay(T('Earlier request cancelled — nothing was changed.', 'Ombi la awali limeghairiwa — hakuna kilichobadilishwa.')); }
   // Natural questions are offered to the shared NECPRA engine before the narrow local phrase handlers.
   // It returns caller-scoped database answers, a clarification, or a canonical phrase for existing confirmed UI flows.
-  if (!fromIntelligence && V_QUESTION.test(raw) && !/^(?:how do i|how can i|nawezaje|ninawezaje)\\b/i.test(raw)) {
+  if (!fromIntelligence && V_QUESTION.test(raw) && !(cmd.intent === 'report' && cmd.count) && !/^(?:how do i|how can i|nawezaje|ninawezaje)\\b/i.test(raw)) {
     var understood = await vAskIntelligence(raw);
     if (understood && understood.spoken) { vSay(understood.say); vRender(); return; }
     if (understood && understood.phrase) {
@@ -1518,6 +1519,7 @@ async function vDebts(cmd) {
 async function vReport(cmd) {
   var d = await api('GET', '/shops/' + S.shopId + '/reports?period=daily&from=' + ymd(cmd.days - 1) + '&to=' + ymd(0)), t = d.totals;
   var label = cmd.days === 1 ? T('today', 'leo') : cmd.days === 7 ? T('the last 7 days', 'siku 7 zilizopita') : T('the last 30 days', 'siku 30 zilizopita');
+  if (cmd.count) return vSay(T('You have made ' + t.salesCount + (Number(t.salesCount) === 1 ? ' sale ' : ' sales ') + (cmd.days === 1 ? '' : 'in ') + label + ', worth ' + KSH(t.revenue) + '.', 'Umefanya mauzo ' + t.salesCount + ' ' + label + ', yenye thamani ya ' + KSH(t.revenue) + '.'));
   vSay(T('For ' + label + ': sales ' + KSH(t.revenue) + ' (' + t.salesCount + '), expenses ' + KSH(t.expenses) + ', net profit ' + KSH(t.netProfit) + '. Cash received ' + KSH(t.totalCashReceived) + ', credit given ' + KSH(t.creditGiven) + '.',
     'Kwa ' + label + ': mauzo ' + KSH(t.revenue) + ' (' + t.salesCount + '), gharama ' + KSH(t.expenses) + ', faida halisi ' + KSH(t.netProfit) + '. Pesa taslimu iliyopokelewa ' + KSH(t.totalCashReceived) + ', mkopo uliotolewa ' + KSH(t.creditGiven) + '.'));
 }

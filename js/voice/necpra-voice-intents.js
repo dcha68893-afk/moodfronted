@@ -217,7 +217,8 @@
     return clean(t);
   }
 
-  function isSaleStatement(t) { return /\b(nimeuza|nimeuzia|ameuza|tumeuza|(?:i|we)(?:\s+have)?\s+sold)\b/i.test(clean(t)); }
+  function isSalesQuestion(t) { var s = clean(t).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); return /^(?:(?:hey|hi|ok|okay|so|please|tafadhali) )*(?:(?:can|could) you (?:tell me )?|tell me )?(?:how many|how much|what|(?:have|did) (?:i|we) (?:sell|sold|made)|nimeuza (?:ngapi|kiasi gani|pesa ngapi)|tumeuza (?:ngapi|kiasi gani)|mauzo ngapi)\b/.test(s) && /\b(sell|sells|sold|sale|sales|nimeuza|tumeuza|mauzo)\b/.test(s); }
+  function isSaleStatement(t) { if (isSalesQuestion(t)) return false; return /\b(nimeuza|nimeuzia|ameuza|tumeuza|(?:i|we)(?:\s+have)?\s+sold)\b/i.test(clean(t)); }
   /* Which screen owns a question? Used by the shell when the screen you are on could not answer ("is there a friend request" while in DUKA). */
   function topicOf(text) {
     var n = norm(text);
@@ -233,6 +234,6 @@
     if (/\b(settings?|privacy|security|notifications?|dark mode|light mode|theme|backup|storage|read receipts|last seen|mipangilio|faragha|usalama|arifa)\b/.test(n)) return 'settings';
     return null;
   }
-  var api = { topicOf: topicOf, normalizeUtterance: normalizeUtterance, parseOpenChat: parseOpenChat, parseComposerCommand: parseComposerCommand, parseChatAction: parseChatAction, nameVariants: nameVariants, isSaleStatement: isSaleStatement, norm: norm, matchContacts: matchContacts, splitRecipient: splitRecipient, parseMessengerIntent: parseMessengerIntent, parseNav: parseNav, parseChoice: parseChoice, parseConfirmAnswer: parseConfirmAnswer, toSecondPerson: toSecondPerson, PAGE_LABEL: LABEL };
+  var api = { topicOf: topicOf, normalizeUtterance: normalizeUtterance, parseOpenChat: parseOpenChat, parseComposerCommand: parseComposerCommand, parseChatAction: parseChatAction, nameVariants: nameVariants, isSaleStatement: isSaleStatement, isSalesQuestion: isSalesQuestion, norm: norm, matchContacts: matchContacts, splitRecipient: splitRecipient, parseMessengerIntent: parseMessengerIntent, parseNav: parseNav, parseChoice: parseChoice, parseConfirmAnswer: parseConfirmAnswer, toSecondPerson: toSecondPerson, PAGE_LABEL: LABEL };
   root.NecpraVoiceIntents = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
