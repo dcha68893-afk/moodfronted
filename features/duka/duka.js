@@ -1315,6 +1315,24 @@ function vParse(raw, fallbackLang) {
     var w = m[1], MAP = { dashboard: ['dash'], home: ['dash'], dashibodi: ['dash'], sell: ['pos'], pos: ['pos'], 'new sale': ['pos'], sales: ['sales'], mauzo: ['sales'], product: ['products'], products: ['products'], stock: ['products'], bidhaa: ['products'], 'buy together': ['group'], 'group buy': ['group'], 'group buying': ['group'], waste: ['waste'], upotevu: ['waste'], money: ['money'], pesa: ['money'], expenses: ['money', 'expenses'], gharama: ['money', 'expenses'], debts: ['money', 'debts'], madeni: ['money', 'debts'], supplier: ['money', 'suppliers'], suppliers: ['money', 'suppliers'], wasambazaji: ['money', 'suppliers'], report: ['money', 'reports'], reports: ['money', 'reports'], ripoti: ['money', 'reports'], settings: ['settings'], mipangilio: ['settings'], 'my shop': ['settings'], admin: ['admin'] };
     return Object.assign(out, { intent: 'openTab', tab: (MAP[w] || ['dash'])[0], fin: (MAP[w] || [])[1] || null, label: w });
   }
+  /* LOOSE / BARE SCREEN WORDS (fix). People say one word ("sell", "products", "money") or a short question ("how much money", "what did I sell"), not "open <screen>".
+   * Those used to fall through to 'unknown' (or, for "how much money", to a stock lookup) and the assistant answered "I heard you but could not find anything to match it".
+   * Every pattern below is anchored to the WHOLE utterance, so longer sentences still reach the exact rules above and below unchanged. Words that already have a
+   * spoken answer (sales, waste, debts, suppliers, stock, profit) are deliberately left to those answers. */
+  var LS = s.replace(/^(?:please|tafadhali)\s+/, '').replace(/^(?:open|show me|show|view|see|check|go to|take me to|fungua|nionyeshe|onyesha|angalia|tazama|nenda kwa|nipeleke)\s+/, '').replace(/^(?:the|a|duka|shop)\s+(?=\S)/, '').replace(/\s+(?:tab|screen|page|section|kichupo|ukurasa)$/, '').trim();
+  var BARE = [
+    ['pos', null, 'Sell', /^(?:sell|selling|sell screen|selling screen|pos|point of sale|new sale|till|cashier|checkout|counter|kaunta|uza|kuuza|kuuza bidhaa)$/],
+    ['products', null, 'Products', /^(?:products?|product list|products list|items|item list|catalogue|catalog|bidhaa|bidhaa zangu|orodha ya bidhaa)$/],
+    ['money', null, 'Money', /^(?:money|my money|duka money|finance|finances|fedha|pesa|pesa za duka|fedha za duka|how much money(?: do (?:we|i) have)?(?: in (?:the |my )?(?:shop|duka|till))?|nina pesa ngapi|pesa ngapi)$/],
+    ['money', 'expenses', 'Expenses', /^(?:expenses?|my expenses|expense list|gharama|matumizi|gharama zangu)$/],
+    ['money', 'reports', 'Reports', /^(?:reports|all reports|ripoti zote)$/],
+    ['sales', null, 'Sales', /^(?:sales history|sales list|past sales|all sales|historia ya mauzo|orodha ya mauzo|mauzo yote)$/],
+    ['dash', null, 'Dashboard', /^(?:dashboard|home|overview|duka home|dashibodi|nyumbani)$/],
+    ['settings', null, 'My shop', /^(?:settings|shop settings|my shop|duka langu|mipangilio|mipangilio ya duka)$/]
+  ];
+  for (var bi = 0; bi < BARE.length; bi++) if (BARE[bi][3].test(LS)) return Object.assign(out, { intent: 'openTab', tab: BARE[bi][0], fin: BARE[bi][1], label: BARE[bi][2] });
+  if (/^(?:customers?|my customers|customer list|wateja|wateja wangu|mteja|orodha ya wateja)$/.test(LS)) return Object.assign(out, { intent: 'customers' });
+  if (/^(?:today|leo|hivi leo|todays? sales|todays? report|this week|wiki hii|this month|mwezi huu|what did (?:i|we) sell(?: today| this week| this month)?|what have (?:i|we) sold(?: today| this week| this month)?|nimeuza nini(?: leo)?|tumeuza nini(?: leo)?)$/.test(LS)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(LS) ? 7 : /\b(month|mwezi)\b/.test(LS) ? 30 : 1 });
   if (/\b(refund|refunds|void|cancel (?:a |the |that |this )?sale|undo (?:a |the |that )?sale|rudisha pesa|rejesha pesa|kurejesha pesa|futa mauzo|ghairi mauzo)\b/.test(s)) return Object.assign(out, { intent: 'refund' });
   if (/\b(group buy|group buying|group orders?|buy together|buying together|ununuzi wa pamoja|nunua pamoja|oda za pamoja|oda ya pamoja)\b/.test(s)) return Object.assign(out, { intent: 'groupbuy' });
   if (/\b(waste|wastage|spoil|spoiled|spoilt|spoilage|expiry|expiring|expire|expired|perishables?|at risk|upotevu|kuharibika|imeharibika|zinaharibika)\b/.test(s)) return Object.assign(out, { intent: 'waste', record: /\b(record|add|rekodi|weka|ongeza|received?|pokea)\b/.test(s) });

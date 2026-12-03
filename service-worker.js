@@ -131,7 +131,8 @@ const SW_VERSION = '19.70.0';
 // cached copy is used only when offline/slow. Images, fonts and icons stay cache-first. No more manual CACHE_NAME bump needed to see a deploy.
 // v149: ONE-SCREEN launch (landing hidden in the installed app, no second loading screen), centered modals instead of bottom sheets, chess menu alignment,
 // and offline DUKA (credit sales, own-Till M-PESA pending, new customers, product edits, cash debt payments, suppliers) + offline Wallet (saved balance/receipts, payments saved to send later).
-const CACHE_NAME = 'necpra-static-v154';
+// v155: voice understands bare words and short questions (DUKA: sell/products/money/expenses..., Friends: sent/suggestion/number of requests...); features/duka/duka.js + js/voice/necpra-voice-nlu.js + necpra-voice-friends.js changed. duka.js is saved-copy-first, so the bump makes phones drop the old copy on next launch.
+const CACHE_NAME = 'necpra-static-v155';
 // v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.

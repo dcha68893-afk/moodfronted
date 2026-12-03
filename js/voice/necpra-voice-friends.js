@@ -37,6 +37,26 @@
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, '');
     n = I.norm(s);
 
+    /* LOOSE / BARE WORDS (fix): people say one or two words ("sent", "suggestion", "number of requests", "rafiki wangapi"), not a full sentence.
+     * The sentence grammar below is anchored to whole phrases, so those words used to return nothing and the shell answered "I heard you but...".
+     * This block only claims short Friends-only wording; anything with a name/verb/money word falls through to the exact grammar unchanged. */
+    var LW = n.split(' ').filter(Boolean);
+    if (LW.length && LW.length <= 6 && !/\b(accept|approve|decline|reject|deny|cancel|withdraw|send|add|remove|unfriend|delete|block|unblock|report|follow|unfollow|kubali|kataa|ghairi|tuma|ongeza|ondoa|futa|zuia|payment|pay|money|pesa|malipo|chama|wallet|message|chat|ujumbe|group|kikundi)\b/.test(n)) {
+      var SENTW = /\b(sent|outgoing|niliyotuma|nilizotuma|zilizotumwa|yaliyotumwa|nimetuma|nilizotumia|niliotuma)\b/, REQW = /\b(requests?|maombi|ombi|invites?|invitations?|pending)\b/,
+          COUNTW = /\b(how many|number of|count|total|idadi|ngapi|wangapi|mangapi|zangapi|kiasi)\b/, SUGW = /\b(suggestions?|suggested|suggest|sugestions?|mapendekezo|pendekezo|people you may know|watu wanaopendekezwa)\b/, FRW = /\b(friends?|marafiki|rafiki)\b/;
+      var LV = /^(?:show|list|read|find|browse|open|view|who|which|nionyeshe|onyesha|orodhesha|nisomee|soma|fungua|tafuta|see|go|take|switch|nenda|nipeleke)\b/.test(n);   // with an explicit command verb the exact grammar below decides (it reads names / picks chips)
+      if (SENTW.test(n) && (REQW.test(n) || LW.length <= 3)) { if (COUNTW.test(n)) return { type: 'count', what: 'sent' }; if (!LV) return { type: 'tab', tab: 'sent' }; }
+      if (SUGW.test(n) && !/\b(search|find|tafuta)\b/.test(n)) { if (COUNTW.test(n) || /\b(are there|is there|do i have|have i got|kuna|je kuna|nina)\b/.test(n)) return { type: 'social-read', what: 'suggested-count' }; if (!LV) return { type: 'tab', tab: 'discover' }; }
+      if (REQW.test(n) && COUNTW.test(n) && !FRW.test(n) || (REQW.test(n) && FRW.test(n) && COUNTW.test(n))) return { type: 'count', what: 'requests' };
+      if (/^(?:friends?|marafiki|rafiki)\s+(?:count|number|total|idadi)$/.test(n) || /^(?:friends?|marafiki|rafiki)\s+(?:wangapi|ngapi)$/.test(n)) return { type: 'count', what: 'friends' };
+      if (/^(?:friend|my friend|marafiki|rafiki|marafiki wangu|rafiki zangu)$/.test(n)) return { type: 'read', what: 'friends' };
+      if (/^(?:online|who is online|who s online|whos online|friends online|nani yuko mtandaoni|walio mtandaoni|waliopo mtandaoni)$/.test(n)) return { type: 'social-read', what: 'online-friends' };
+      if (/^(?:followers?|my followers|wafuasi|wafuasi wangu)$/.test(n)) return { type: 'social-read', what: 'followers' };
+      if (/^(?:following|who i follow|ninaowafuata|ninaofuatilia)$/.test(n)) return { type: 'social-read', what: 'following' };
+      if (/^(?:blocked|blocked users|blocked people|waliozuiwa|niliowazuia)$/.test(n)) return { type: 'social-read', what: 'blocked' };
+      if (/^(?:pending|pending requests?|new requests?|maombi mapya)$/.test(n)) return { type: 'count', what: 'requests', names: true };
+    }
+
     /* Expanded built-in Friend/social grammar. These routes use NECPRA's own APIs only. */
 
     if (/^(?:(?:show|list) (?:my )?(?:friends )?(?:online|active)|(?:show|list) (?:my )?friends who are online|which friends are online|how many (?:of my )?friends?(?: are)? online|number of (?:my )?friends? online|count (?:of )?(?:my )?friends? online|are (?:any )?(?:of my )?friends? online|ni marafiki gani wako mtandaoni|marafiki wangapi wako mtandaoni)/.test(n)) return {type:'social-read',what:'online-friends'};
@@ -194,6 +214,12 @@
       if (!p.query) return false; var box = root.document.getElementById('search'); if (box) box.value = p.query;
       await load('discover', p.query); var n = pool('discover').length; V.audit('friends.search', Object.assign({ outcome: 'executed' }, meta));
       await say(n ? 'Found ' + n + (n === 1 ? ' person' : ' people') + ' for ' + p.query + '.' : 'No one found for ' + p.query + '.', n ? 'Nimepata watu ' + n + ' kwa ' + p.query + '.' : 'Hakuna aliyepatikana kwa ' + p.query + '.'); return true;
+    }
+    if (p.type === 'count' && p.what === 'sent') {   // FIX: "how many sent requests" used to be counted as incoming requests
+      await load('sent'); var sentList = asContacts(pool('sent')), sentN = sentList.length;
+      if (!sentN) { await say('You have no sent friend requests waiting.', 'Huna maombi ya urafiki uliyotuma yanayosubiri.'); return true; }
+      var sentWho = sentList.slice(0, 5).map(function (x) { return x.name; }).join(', ');
+      await say('You have ' + sentN + ' sent friend request' + (sentN === 1 ? '' : 's') + ' waiting: ' + sentWho + (sentN > 5 ? ', and ' + (sentN - 5) + ' more' : '') + '.', 'Una maombi ' + sentN + ' ya urafiki uliyotuma yanayosubiri: ' + sentWho + '.'); return true;
     }
     if (p.type === 'count' || p.type === 'read') {
       await load(p.what === 'requests' ? 'requests' : 'friends'); var list = asContacts(pool(p.what === 'requests' ? 'requests' : 'friends')), c = list.length;

@@ -229,7 +229,7 @@
     'games.play': function (s) { return 'play ' + GAME_WORD[s.game]; }, 'games.home': function () { return 'go to the arcade'; }, 'games.coins': function () { return 'how many coins do i have'; },
     'games.best': function () { return 'my best score'; }, 'games.list': function () { return 'which games can i play'; }, 'games.sound': function (s) { return s.state === 'off' ? 'mute' : 'unmute'; }, 'games.question': function () { return 'read the question'; },
     'friends.open_tab': function (s) { return FRIEND_TAB[s.tab]; }, 'friends.check_requests': function () { return 'do i have any friend requests'; },
-    'friends.count_friends': function () { return 'how many friends do i have'; }, 'friends.count_requests': function () { return 'how many requests do i have'; },
+    'friends.count_friends': function () { return 'how many friends do i have'; }, 'friends.count_requests': function () { return 'how many requests do i have'; }, 'friends.count_suggestions': function () { return 'how many suggestions do i have'; }, 'friends.count_sent': function () { return 'how many sent requests do i have'; },
     'friends.read_friends': function () { return 'read my friends'; }, 'friends.read_requests': function () { return 'read my requests'; },
     'friends.accept': function (s) { return 'accept ' + s.name; }, 'friends.decline': function (s) { return 'decline ' + s.name; },
     'friends.cancel': function (s) { return 'cancel my request to ' + s.name; }, 'friends.add': function (s) { return 'add ' + s.name + ' as a friend'; },
@@ -261,7 +261,7 @@
     'games.play': ['play a game', 'cheza mchezo'], 'games.home': ['go to the game list', 'rudi kwenye orodha ya michezo'], 'games.coins': ['check your coins', 'angalia sarafu'], 'games.best': ['hear your best score', 'sikia alama bora'],
     'games.list': ['list the games', 'orodhesha michezo'], 'games.sound': ['mute or unmute the game', 'zima au washa sauti ya mchezo'], 'games.question': ['read the question', 'soma swali'],
     'friends.open_tab': ['open a Friends tab', 'fungua ukurasa wa Marafiki'], 'friends.check_requests': ['check your friend requests', 'angalia maombi ya urafiki'], 'friends.count_friends': ['count your friends', 'hesabu marafiki'],
-    'friends.count_requests': ['count your requests', 'hesabu maombi'], 'friends.read_friends': ['read your friends', 'soma marafiki'], 'friends.read_requests': ['read your requests', 'soma maombi'],
+    'friends.count_requests': ['count your requests', 'hesabu maombi'], 'friends.count_suggestions': ['count your suggestions', 'hesabu mapendekezo'], 'friends.count_sent': ['count the requests you sent', 'hesabu maombi uliyotuma'], 'friends.read_friends': ['read your friends', 'soma marafiki'], 'friends.read_requests': ['read your requests', 'soma maombi'],
     'friends.accept': ['accept a request', 'kubali ombi'], 'friends.decline': ['decline a request', 'kataa ombi'], 'friends.cancel': ['cancel a request you sent', 'ghairi ombi ulilotuma'],
     'friends.add': ['add a friend', 'ongeza rafiki'], 'friends.remove': ['remove a friend', 'ondoa rafiki'], 'friends.search': ['search people', 'tafuta watu'], 'friends.refresh': ['refresh friends', 'sasisha marafiki'],
     'money.balance': ['check your balance', 'angalia salio'], 'money.transactions': ['show your transactions', 'onyesha miamala'], 'money.received': ['see what you received', 'angalia ulichopokea'],
@@ -474,6 +474,41 @@
       var o = { name: name }; if (buy != null) o.buy = buy; if (sell != null) o.sell = sell; if (stock != null) o.stock = stock; return o; } })
   ];
 
+  // FIX: "how many suggestions" only opened the Discover tab and "how many sent requests" counted INCOMING requests. These two rules answer the real question.
+  RULES.push(
+    R('friends.count_suggestions', ['COUNTQ', 'DISCOVER'], { not: ['REQ', 'GROUPW', 'NEARBY', 'PAYREQ'], boost: ['FRIEND'], w: 3 }),
+    R('friends.count_sent', ['COUNTQ', 'SENT'], { not: ['PAYREQ', 'ORD', 'ACCEPT', 'DECLINE', 'CANCEL'], boost: ['REQ', 'FRIEND'], w: 3 })
+  );
+
+  /* ───────────── BARE TOPIC WORDS (fix) ─────────────
+   * People often say ONE word: "sell", "products", "sales", "expenses", "money", "sent". The rules above need a verb or a question word, so these used to
+   * match nothing and the assistant answered "I heard you but could not find anything to match it". A bare word now opens (or answers) the screen it names.
+   * any:true = the word only means one thing, so it works from every screen. page:'x' = the word is only a topic while that screen is open
+   * ("money" on the DUKA screen is the shop's Money tab, but anywhere else it is the wallet and is left to the normal rules).
+   * TO ADD A WORD: add it to a regex below. The whole utterance (after "please", "show", "open"...) must be that word, so sentences are never hijacked. */
+  var BARE_TOPICS = [
+    { re: /^(?:sell|selling|uza|kuuza|pos|point of sale|till|cashier)$/, id: 'duka.open_tab', slots: { tab: 'sell' }, any: true },
+    { re: /^(?:products?|bidhaa|bidhaa zangu|catalogue|catalog)$/, id: 'duka.open_tab', slots: { tab: 'products' }, any: true },
+    { re: /^(?:sales|mauzo|profit|faida|takings)$/, id: 'duka.report', slots: { period: 'today' }, any: true },
+    { re: /^(?:expenses?|gharama|matumizi)$/, id: 'duka.open_tab', slots: { tab: 'expenses' }, any: true },
+    { re: /^(?:reports)$/, id: 'duka.open_tab', slots: { tab: 'reports' }, any: true },
+    { re: /^(?:customers?|wateja|mteja)$/, id: 'duka.customers_count', slots: {}, any: true },
+    { re: /^(?:money|fedha|pesa)$/, id: 'duka.open_tab', slots: { tab: 'money' }, page: 'tools' },
+    { re: /^(?:dashboard|dashibodi|home)$/, id: 'duka.open_tab', slots: { tab: 'dashboard' }, page: 'tools' },
+    { re: /^(?:sent|outgoing)$/, id: 'friends.open_tab', slots: { tab: 'sent' }, page: 'friends' },
+    { re: /^(?:friend|friends|marafiki|rafiki)$/, id: 'friends.read_friends', slots: {}, page: 'friends' }
+  ];
+  function bareTopic(textRaw, page) {
+    var t = norm(repair(textRaw)), core = words(strip(t, ['STOP', 'SHOWV'])).replace(/^(?:the|my|our|a)\s+/, '');
+    if (!core || core.split(' ').length > 3) return null;
+    for (var i = 0; i < BARE_TOPICS.length; i++) {
+      var b = BARE_TOPICS[i]; if (!b.re.test(core)) continue;
+      if (!b.any && b.page !== page) continue;
+      return { id: b.id, slots: b.slots || {} };
+    }
+    return null;
+  }
+
   /* ───────────── scoring ───────────── */
   function best(textRaw, page) {
     var t = norm(repair(textRaw)), cands = [], hadNeed = null;
@@ -508,6 +543,10 @@
     var seen = {}, uniq = top.filter(function (c) { var k = c.id + JSON.stringify(c.slots); if (seen[k]) return false; seen[k] = 1; return true; });
     var lang = /^sw/i.test(result.lang || '') ? 1 : 0;
     if (!uniq.length || uniq[0].score < MIN) {
+      for (var bi = 0; bi < texts.length; bi++) {   // a single bare topic word ("sell", "products", "sent"): open / answer the screen it names
+        var bt = bareTopic(texts[bi], page), bp = bt && PHRASE[bt.id] && PHRASE[bt.id](bt.slots);
+        if (bp) return { kind: 'action', id: bt.id, module: MODMAP[bt.id.split('.')[0]] || 'shell', phrase: bp, confidence: 0.8 };
+      }
       if (need && need.score >= MIN && NEED[need.id]) return { kind: 'need', id: need.id, say: NEED[need.id][lang] };
       return null;
     }
