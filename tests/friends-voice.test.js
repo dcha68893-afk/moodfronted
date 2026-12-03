@@ -84,3 +84,40 @@ test('Friend voice parser does not claim support for revealing who blocked the u
   try { assert.equal(mod.parse('who blocked me'), null); }
   finally { restore(); }
 });
+
+test('One question asking for friends AND suggestions is answered with both counts, not mixed up', () => {
+  const {mod, restore} = loadParser();
+  try {
+    assert.deepEqual(mod.parse('how many friends do I have and how many suggestions do I have'), {type:'count-both'});
+    assert.deepEqual(mod.parse('how many friend do i have and how many friend suggestion do i have'), {type:'count-both'});
+    assert.deepEqual(mod.parse('how many friends do I have'), {type:'count', what:'friends'});
+    assert.deepEqual(mod.parse('how many friend suggestions do I have'), {type:'social-read', what:'suggested-count'});
+  } finally { restore(); }
+});
+
+test('Friend voice: more natural phrasings (people online, who I follow, ignore, "for me", is X my friend)', () => {
+  const {mod, restore} = loadParser();
+  try {
+    assert.deepEqual(mod.parse('how many people are online'), {type:'social-read', what:'online-friends'});
+    assert.deepEqual(mod.parse('how many people do I follow'), {type:'social-read', what:'following-count'});
+    assert.equal(mod.parse('ignore John').type, 'decline');
+    assert.equal(mod.parse('can you accept John for me').name, 'John');
+    assert.deepEqual(mod.parse('is John my friend'), {type:'social-read', what:'is-friend', name:'John'});
+  } finally { restore(); }
+});
+
+test('Odd wording: an explicit "how many" beats a list reading; the free-wording layer finds the name and the action', () => {
+  const {mod, restore} = loadParser();
+  try { assert.deepEqual(mod.parse('friends I have, how many'), {type:'count', what:'friends'}); } finally { restore(); }
+  const saved = globalThis.NecpraVoiceNLU; delete globalThis.NecpraVoiceNLU;
+  const path = require.resolve('../js/voice/necpra-voice-nlu.js'); delete require.cache[path]; require(path);
+  const N = globalThis.NecpraVoiceNLU;
+  try {
+    const say = (t) => { const r = N.understand({transcript: t, lang: 'en'}, 'friends'); return r && r.phrase; };
+    assert.equal(say('John wants to be my friend, let him in'), 'accept John');
+    assert.equal(say('let John in as my friend'), 'accept John');
+    assert.equal(say('I no longer want John in my friends'), 'remove John from my friends');
+    assert.equal(say('tell me the number of people I am friends with'), 'how many friends do i have');
+    assert.equal(say('how much money do I have', 'money'), 'what is my balance');
+  } finally { delete require.cache[path]; if (saved === undefined) delete globalThis.NecpraVoiceNLU; else globalThis.NecpraVoiceNLU = saved; }
+});

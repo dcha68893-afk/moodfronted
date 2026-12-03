@@ -21,11 +21,14 @@
     REQ: ['request', 'requests', 'ombi', 'maombi', 'invite', 'invites', 'invitation', 'invitations'],
     REQLIKE: ['request', 'requests', 'ombi', 'maombi', 'invitation', 'invitations', 'wants to be my friend', 'want to be my friend', 'anataka kuwa rafiki yangu', 'wanataka kuwa rafiki yangu', 'ametuma ombi', 'wametuma ombi', 'sent me a request', 'sent me an invite'],
     SENT: ['sent requests', 'sent request', 'outgoing', 'nimetuma', 'nilizotuma', 'nilituma', 'niliyotuma', 'nilizomtumia', 'zilizotumwa', 'ulizotuma', 'i sent', 'i have sent', 'that i sent', 'pending sent'],
-    ACCEPT: ['umkubalie', 'nakubali', 'accept', 'accepted', 'approve', 'kubali', 'nikubalie', 'kubalia', 'mkubalie', 'nimekubali', 'say yes to', 'ruhusu'],
+    ACCEPT: ['let him in', 'let her in', 'let them in', 'let in', 'welcome him', 'welcome her', 'agree to be friends with', 'mkaribishe', 'mruhusu', 'umkubalie', 'nakubali', 'accept', 'accepted', 'approve', 'kubali', 'nikubalie', 'kubalia', 'mkubalie', 'nimekubali', 'say yes to', 'ruhusu'],
     DECLINE: ['decline', 'reject', 'refuse', 'ignore the request', 'ignore request', 'ignore the invite', 'ignore invite', 'ignore the friend request', 'kataa', 'nakataa', 'nimekataa', 'nikatalie', 'mkatalie', 'turn down', 'say no to'],
     CANCEL: ['cancel', 'withdraw', 'revoke', 'ghairi', 'ghairisha', 'take back', 'undo'],
     ADDV: ['add', 'ongeza', 'nongeza', 'make friends with', 'be friends with', 'befriend', 'kuwa rafiki na', 'tuma ombi', 'mtumie ombi', 'send request to', 'send a request to', 'send friend request to', 'send a friend request to', 'friend request to'],
     REMOVE_STRONG: ['unfriend', 'get rid of', 'stop being friends with', 'mwondoe', 'sitaki kuwa rafiki na', 'toa rafiki', 'futa rafiki', 'delete friend', 'remove friend'],
+    LETV: ['let'],
+    INW: ['in'],
+    REMOVE_ALT: ['no longer want', 'dont want', 'do not want', 'not want', 'kick out', 'drop', 'get out of', 'out of my friends', 'sitaki tena', 'sitaki', 'mtoe', 'cut off', 'kick'],
     REMOVE_WEAK: ['remove', 'delete', 'ondoa', 'futa', 'toa'],
     SEARCHV: ['search', 'find', 'look for', 'looking for', 'tafuta', 'nitafutie', 'nitafutie', 'tafutia'],
     REFRESHV: ['refresh', 'reload', 'update', 'sasisha', 'upya', 'pakia upya', 'leta upya'],
@@ -33,7 +36,7 @@
     READV: ['sikia', 'nisikie', 'kusikia', 'nisikilize', 'read', 'list', 'tell me', 'who are', 'soma', 'nisomee', 'taja', 'niambie', 'orodhesha', 'nitajie'],
     WHO: ['whose', 'which person', 'who', 'nani', 'wapi'],
     ASKISH: ['is there', 'are there', 'do i have', 'have i got', 'have i', 'any', 'anyone', 'someone', 'somebody', 'kuna', 'je kuna', 'nimepata', 'nina', 'mtu', 'yeyote', 'new', 'mpya', 'check', 'angalia', 'kagua', 'tell me'],
-    COUNTQ: ['mangapi', 'how many', 'number of', 'count', 'idadi', 'idadi ya', 'ngapi', 'wangapi', 'zangapi', 'kiasi'],
+    COUNTQ: ['total of', 'total number of', 'mangapi', 'how many', 'number of', 'count', 'idadi', 'idadi ya', 'ngapi', 'wangapi', 'zangapi', 'kiasi'],
     DISCOVER: ['discover', 'gundua', 'suggestions', 'suggested', 'people you may know', 'find people', 'new people'],
     NEARBY: ['nearby', 'near me', 'karibu nami', 'wa karibu', 'karibu'],
     GROUPW: ['group', 'groups', 'kikundi', 'vikundi'],
@@ -120,7 +123,7 @@
     // generic
     BACKW: ['back', 'rudi', 'nyuma', 'return', 'go back'],
     NEG: ['not', 'dont', 'sitaki', 'hapana', 'no'],
-    STOP: ['please', 'pls', 'plz', 'can', 'you', 'could', 'would', 'will', 'kindly', 'tafadhali', 'naomba', 'nataka', 'tafadhal', 'hey', 'ok', 'okay', 'now', 'sasa', 'chochote', 'yoyote', 'kipya', 'kingine', 'kinaitwa', 'let', 'see', 'posted', 'as', 'what', 'called', 'named', 'iitwayo', 'jina', 'want', 'wanna', 'need', 'nahitaji', 'the', 'a', 'an', 'my', 'me', 'i', 'we', 'our', 'is', 'are', 'was', 'were', 'do', 'does', 'did', 'have', 'has', 'got', 'to', 'for', 'from', 'of', 'in', 'on', 'at', 'and', 'it', 'this', 'that', 'there', 'as', 'with', 'be', 'by', 'about', 'some', 'yangu', 'zangu', 'wangu', 'langu', 'ya', 'wa', 'za', 'la', 'kwa', 'na', 'kutoka', 'huyu', 'huu', 'hii', 'hizi', 'hizo', 'ile', 'yule', 'moja', 'tu', 'basi', 'sasa hivi', 'wa', 'cha', 'kwenye', 'ndani', 'ya', 'ni', 'si', 'je']
+    STOP: ['him', 'her', 'them', 'longer', 'anymore', 'tena', 'please', 'pls', 'plz', 'can', 'you', 'could', 'would', 'will', 'kindly', 'tafadhali', 'naomba', 'nataka', 'tafadhal', 'hey', 'ok', 'okay', 'now', 'sasa', 'chochote', 'yoyote', 'kipya', 'kingine', 'kinaitwa', 'let', 'see', 'posted', 'as', 'what', 'called', 'named', 'iitwayo', 'jina', 'want', 'wanna', 'need', 'nahitaji', 'the', 'a', 'an', 'my', 'me', 'i', 'we', 'our', 'is', 'are', 'was', 'were', 'do', 'does', 'did', 'have', 'has', 'got', 'to', 'for', 'from', 'of', 'in', 'on', 'at', 'and', 'it', 'this', 'that', 'there', 'as', 'with', 'be', 'by', 'about', 'some', 'yangu', 'zangu', 'wangu', 'langu', 'ya', 'wa', 'za', 'la', 'kwa', 'na', 'kutoka', 'huyu', 'huu', 'hii', 'hizi', 'hizo', 'ile', 'yule', 'moja', 'tu', 'basi', 'sasa hivi', 'wa', 'cha', 'kwenye', 'ndani', 'ya', 'ni', 'si', 'je']
   };
 
 
@@ -195,7 +198,7 @@
   /* ───────────── slot extraction ───────────── */
   function words(t) { return t.replace(/\s+/g, ' ').trim(); }
   function leftover(t, gs) { return words(strip(strip(t, gs), ['STOP'])); }
-  function nameOf(t, gs) { var l = leftover(t, gs.concat(['REQ', 'FRIEND', 'ACCEPT', 'DECLINE', 'CANCEL', 'ADDV', 'REMOVE_STRONG', 'REMOVE_WEAK', 'SEARCHV', 'SHOWV', 'SENT'])).replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!l) return null; var p = l.split(' ').slice(0, 3); return p.join(' ').replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); }); }
+  function nameOf(t, gs) { var l = leftover(t, gs.concat(['REQLIKE', 'REMOVE_ALT', 'REQ', 'FRIEND', 'ACCEPT', 'DECLINE', 'CANCEL', 'ADDV', 'REMOVE_STRONG', 'REMOVE_WEAK', 'SEARCHV', 'SHOWV', 'SENT'])).replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!l) return null; var p = l.split(' ').slice(0, 3); return p.join(' ').replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); }); }
   function amountOf(t) {
     var phone = /(?:\+?254|\b0)\d{8,9}\b/.exec(t), tt = phone ? t.replace(phone[0], ' ') : t;
     var m = /\b(\d{1,9})\b/.exec(tt); if (m) return +m[1];
@@ -315,11 +318,13 @@
   var RULES = [
     // ── Friends ──
     R('friends.accept', ['ACCEPT'], { not: ['DECLINE', 'CANCEL', 'SEARCHV'], boost: ['REQLIKE', 'FRIEND'], w: 1.5, slots: function (t) { var n = nameOf(t, ['ACCEPT']); return n ? { name: n } : null; } }),
+    R('friends.accept', ['LETV', 'INW', 'FRIEND'], { not: ['DECLINE', 'CANCEL', 'SEARCHV', 'SHOWV', 'READV', 'COUNTQ', 'DISCOVER', 'NEARBY', 'GROUPW', 'REMOVE_ALT', 'REMOVE_STRONG', 'SENT', 'MONEYW', 'PRODUCTW'], w: 1.2, slots: function (t) { var n = nameOf(t, ['LETV', 'INW']); return n ? { name: n } : null; } }),   // "let John in as my friend"
     R('friends.decline', ['DECLINE'], { not: ['ACCEPT', 'CANCEL'], boost: ['REQLIKE', 'FRIEND'], w: 1.5, slots: function (t) { var n = nameOf(t, ['DECLINE']); return n ? { name: n } : null; } }),
     R('friends.cancel', ['CANCEL'], { not: ['ACCEPT', 'DECLINE', 'ORD', 'EXPV'], boost: ['SENT', 'REQLIKE', 'FRIEND'], w: 1.4, slots: function (t) { var n = nameOf(t, ['CANCEL']); return n ? { name: n } : null; } }),
     R('friends.add', ['ADDV', 'FRIEND'], { not: ['ACCEPT', 'DECLINE', 'CANCEL', 'PRODUCTW'], w: 2.2, slots: function (t) { var n = nameOf(t, ['ADDV']); return n ? { name: n } : null; } }),
     R('friends.add', ['ADDV', 'REQLIKE'], { not: ['ACCEPT', 'DECLINE', 'CANCEL', 'PRODUCTW'], w: 2.2, slots: function (t) { var n = nameOf(t, ['ADDV']); return n ? { name: n } : null; } }),
     R('friends.remove', ['REMOVE_STRONG'], { not: ['PRODUCTW'], w: 2, slots: function (t) { var n = nameOf(t, ['REMOVE_STRONG']); return n ? { name: n } : null; } }),
+    R('friends.remove', ['REMOVE_ALT', 'FRIEND'], { not: ['PRODUCTW', 'REQLIKE', 'ACCEPT', 'ADDV', 'CANCEL', 'MONEYW', 'GROUPW'], w: 2, slots: function (t) { var n = nameOf(t, ['REMOVE_ALT']); return n ? { name: n } : null; } }),
     R('friends.remove', ['REMOVE_WEAK', 'FRIEND'], { not: ['PRODUCTW', 'REQLIKE'], w: 2, slots: function (t) { var n = nameOf(t, ['REMOVE_WEAK']); return n ? { name: n } : null; } }),
     R('friends.search', ['SEARCHV', 'FRIEND'], { w: 2.1, slots: function (t) { var n = nameOf(t, ['SEARCHV']); return n ? { query: n } : null; } }),
     R('friends.search', ['SEARCHV'], { onlyPage: 'friends', not: ['PRODUCTW', 'STOCKW', 'ORD', 'TXN', 'CHAMA', 'CUST'], w: 1, slots: function (t) { var n = nameOf(t, ['SEARCHV']); return n ? { query: n } : null; } }),

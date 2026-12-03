@@ -121,6 +121,74 @@
     return { type: 'chat-action', action: action, name: name, variants: name ? nameVariants(name) : [] };
   }
 
+
+  /* FIX (voice send): "send message <content> to [user|contact|friend] <name>" (content FIRST) used to be read as recipient="<content>"
+   * and content="to <name>", so nothing sensible was sent. The recipient is the text after the LAST "to/kwa" whose tail is a known
+   * contact (so "tell him I am going to town to John" still picks John). Flagged direct:true = both parts were spoken in one command. */
+  var SEND_VERB = '(?:send|write|compose|drop|tuma|andika)';
+  var NOT_A_MESSAGE = /^(?:the\s+|my\s+|this\s+|a\s+|an\s+)?(?:money|cash|pesa|airtime|photo|picture|image|video|file|document|pdf|location|friend request|request|invite|payment|gift|coins?)\b/i;
+  function parseContentFirstSend(s, contacts) {
+    var m = new RegExp('^' + SEND_VERB + '\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?(?:voice\\s+)?(?:(text\\s+message|message|text|sms|ujumbe|meseji)\\s+)?(.+)$', 'i').exec(s);
+    if (!m) return null;
+    var hasNoun = !!m[1], body = clean(m[2]).replace(/^(?:saying|that|kwamba|:)\s*/i, '');
+    if (!body || /^(?:to|kwa)\s/i.test(body)) return null;              // recipient-first wording: the original grammar below handles it
+    if (!hasNoun && NOT_A_MESSAGE.test(body)) return null;              // "send money/photo to X" is not a text message
+    var re = /\s+(?:to|kwa)\s+/gi, hit, spots = [];
+    while ((hit = re.exec(body))) spots.push({ at: hit.index, end: hit.index + hit[0].length });
+    var pick = null, fallback = null, i;
+    for (i = spots.length - 1; i >= 0; i--) {
+      var content = clean(body.slice(0, spots[i].at)), tail = clean(body.slice(spots[i].end)).replace(/[,.!?]+$/, '').replace(/^(?:the\s+)?(?:user|contact|friend|person|mtumiaji|rafiki)\s+/i, '');
+      if (!content || !tail || tail.split(' ').length > 4) continue;
+      var r = matchContacts(tail, contacts || []);
+      if (r.matches.length) { pick = { name: tail, matches: r.matches, fuzzy: r.fuzzy, content: content }; break; }
+      if (!fallback && tail.split(' ').length <= 3) fallback = { name: tail, matches: [], fuzzy: false, content: content };
+    }
+    if (!pick && hasNoun) pick = fallback;                              // unknown name: still a send, the messenger will say it could not find them
+    if (!pick) return null;
+    return { type: 'send', recipient: { name: pick.name, matches: pick.matches, fuzzy: pick.fuzzy, rest: '' }, content: tidy(pick.content), rewritten: false, direct: true };
+  }
+
+
+  /* FIX (voice send): "send John a message hello", "send Denis a text saying where are you", "say hello to John".
+   * Recipient is the name between the verb and "a message"; for "say", the last "to <known contact>". */
+  function parseNameMiddleSend(s, contacts) {
+    var m = /^(?:send|write|drop|tuma)\s+(.+?)\s+(?:a|an)\s+(?:new\s+)?(?:text\s+message|message|text|sms)\s*(?:saying|that|kwamba|:)?\s*(.*)$/i.exec(s);
+    if (m) {
+      var nm = clean(m[1]).replace(/^(?:the\s+)?(?:user|contact|friend|person)\s+/i, ''), content = tidy(m[2]);
+      if (!nm || nm.split(' ').length > 3 || /^(?:me|myself|us)$/i.test(nm)) return null;
+      var sp = splitRecipient(nm.split(' '), contacts || []);
+      if (!sp.matches.length && !sp.pronoun && nm.split(' ').length > 2) return null;
+      return { type: 'send', recipient: { name: sp.pronoun ? sp.name : nm, pronoun: !!sp.pronoun, matches: sp.matches, fuzzy: sp.fuzzy, rest: '' }, content: content, rewritten: false, direct: !!(content && sp.matches.length && !sp.pronoun) };
+    }
+    if ((m = /^say\s+(.+)\s+to\s+(.+)$/i.exec(s))) {
+      var tail = clean(m[2]).replace(/^(?:the\s+)?(?:user|contact|friend|person)\s+/i, ''), r = matchContacts(tail, contacts || []);
+      if (r.matches.length) return { type: 'send', recipient: { name: tail, matches: r.matches, fuzzy: r.fuzzy, rest: '' }, content: tidy(m[1]), rewritten: false, direct: true };
+    }
+    return null;
+  }
+
+  /* FIX (voice send, any structure): when none of the exact send sentences matched but the sentence mentions a KNOWN contact and a message word
+   * ("John should receive: I am late", "hello to John from me via message"), treat it as a send. Never sent directly: the read-back sheet always
+   * confirms (direct:false), and with no usable text the assistant simply asks what to say. Questions and other commands are left alone. */
+  var LOOSE_MSG = /\b(?:message|messages|text|msg|sms|ujumbe|meseji|tell|inform|notify|let know|send|tuma|mwambie|mjulishe|receive|receives|get|gets)\b/i;
+  var LOOSE_SKIP = /^(?:how|what|who|which|when|where|why|do|does|did|is|are|was|were|can|could|will|would|show|open|read|go|search|find|look|mute|unmute|archive|delete|block|unblock|call|favou?rite|clear|select|forward|star|edit|reply|nionyeshe|fungua|soma|tafuta|nani|je)\b/i;
+  var LOOSE_GLUE = /^(?:to|from|me|via|by|through|on|in|as|a|an|the|should|must|will|please|kindly|message|messages|text|msg|sms|ujumbe|meseji|send|tell|inform|notify|let|know|receive|receives|get|gets|saying|that|kwamba|tuma|mwambie|mjulishe|kwa|na|mimi|from|my|him|her|them|user|contact|friend|i|want|need|would|like|can|could|you|just|now)$/i;
+  function parseLooseSend(s, contacts) {
+    if (!contacts || !contacts.length || !LOOSE_MSG.test(s) || LOOSE_SKIP.test(s) || MONEY.test(s) || NOT_A_MESSAGE.test(s.replace(/^(?:send|tuma)\s+/i, ''))) return null;
+    var ws = clean(s).split(' '), hit = null, i, n;
+    for (n = Math.min(3, ws.length); n >= 1 && !hit; n--) for (i = 0; i + n <= ws.length && !hit; i++) {
+      var nm = ws.slice(i, i + n).join(' ').replace(/[,.:;!?]+$/, '');
+      if (nm.length < 3 || LOOSE_GLUE.test(nm) || PRONOUN.test(nm)) continue;
+      var r = matchContacts(nm, contacts);
+      if (r.matches.length && !r.fuzzy) hit = { name: nm, matches: r.matches, from: i, to: i + n };
+    }
+    if (!hit) return null;
+    var content = '', after = /(?::|\bsaying\b|\bthat\b|\bkwamba\b)\s*(.+)$/i.exec(clean(s));
+    if (after && after.index >= 0) content = after[1];
+    else content = ws.filter(function (w, k) { return (k < hit.from || k >= hit.to) && !LOOSE_GLUE.test(w.replace(/[,.:;!?]+$/, '')); }).join(' ');
+    return { type: 'send', recipient: { name: hit.name, matches: hit.matches, fuzzy: false, rest: '' }, content: tidy(content), rewritten: false, direct: false, loose: true };
+  }
+
   function parseMessengerIntent(input, contacts) {
     var s = clean(input).replace(/[.!?]+$/, ''), m; s = s.replace(LEAD, '').replace(LEAD, '');
     // A QUESTION about unread messages ("do I have new messages", "how many unread chats", "kuna ujumbe mpya") is answered, not treated as a command.
@@ -129,17 +197,21 @@
     if ((m = /^(?:reply|respond|jibu)(?:\s+to\s+(?:him|her|them|(?:the\s+)?(?:last|latest)\s+message))?\s*(.*)$/i.exec(s))) return { type: 'reply', content: tidy(m[1]) };
     var oc = parseOpenChat(s); if (oc && !oc.soft) return oc;
     if ((m = /^(?:search|find|look for|tafuta)\s+(?:for\s+)?(?:a\s+)?(?:chat|conversation|contact|mazungumzo)\s*(?:with|from|for|of|na|ya)?\s*(.+)$/i.exec(s))) return { type: 'search', name: clean(m[1]) };
+    var nmSend = parseNameMiddleSend(s, contacts); if (nmSend) return nmSend;
+    var cfSend = parseContentFirstSend(s, contacts); if (cfSend) return cfSend;
     var rest = null, tell = false;
-    if ((m = /^(?:send|write|compose|drop|tuma|andika)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:voice\s+)?(?:message|text|sms|ujumbe|meseji)\s*(?:to|kwa)?\s*(.*)$/i.exec(s))) rest = m[1];
+    if ((m = /^(?:send|write|compose|drop|tuma|andika)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:voice\s+)?(?:text\s+message|message|text|sms|ujumbe|meseji)\s*(?:to|kwa)?\s*(.*)$/i.exec(s))) rest = m[1];
+    else if ((m = /^(?:write|message|text|msg)\s+(?:to|kwa)\s+(.+)$/i.exec(s))) rest = m[1];   // FIX: "write to Denis I am home"
     else if ((m = /^(?:message|text|msg|mtumie(?:\s+ujumbe)?)\s+(.+)$/i.exec(s))) rest = m[1];
     else if ((m = /^(?:tell|ask|inform|notify|mwambie|mjulishe)\s+(.+)$/i.exec(s))) { rest = m[1]; tell = true; if (/^(?:ask)\b/i.test(s)) rest = 'ask ' + rest; }
-    if (rest == null) return null;
+    if (rest == null) return parseLooseSend(s, contacts);
     if (tell && /^(?:ask\s+)?(?:me|us|myself)\b/i.test(rest)) return null;   // FIX: "tell me about groups" is a question to the assistant, not a message to a contact called "me"
     if (MONEY.test(rest.split(' ').slice(0, 4).join(' ')) && !/\b(message|text|ujumbe)\b/i.test(s)) return null; // "send money to X" is a payment, never a message
+    rest = rest.replace(/^(?:the\s+)?(?:user|contact|friend|person|mtumiaji|rafiki)\s+(?=\S)/i, '');   // FIX: "send message to user Mary hi"
     var isAsk = /^ask\s/i.test(rest); if (isAsk) rest = rest.replace(/^ask\s+/i, '');
     var sp = splitRecipient(clean(rest).split(' '), contacts || []), content = sp.rest, rewritten = false;
     if (tell && (sp.pronoun || sp.matches.length || sp.name)) { var c = (isAsk ? 'ask her to ' + content.replace(/^to\s+/i, '') : content); var sec = toSecondPerson(c); content = isAsk ? sec.text : sec.text; rewritten = sec.changed || isAsk; }
-    return { type: 'send', recipient: sp, content: tidy(content), rewritten: rewritten };
+    return { type: 'send', recipient: sp, content: tidy(content), rewritten: rewritten, direct: !!(tidy(content) && sp.matches && sp.matches.length && !sp.pronoun && !rewritten && !isAsk) };
   }
 
   var PAGES = [

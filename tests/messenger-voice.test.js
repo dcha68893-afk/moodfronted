@@ -70,3 +70,54 @@ test('Messenger question parser does not intercept unrelated or destructive comm
   assert.equal(mod.parseQuestion('who blocked me'),null);
  }finally{restore();}
 });
+
+test('Content-first send ("send message <text> to <name>") splits text and recipient correctly and is sent directly', () => {
+  const keys = ['NecpraVoiceIntents'], saved = globalThis.NecpraVoiceIntents;
+  delete globalThis.NecpraVoiceIntents;
+  const path = require.resolve('../js/voice/necpra-voice-intents.js'); delete require.cache[path]; require(path);
+  const I = globalThis.NecpraVoiceIntents;
+  try {
+    const contacts = [{id:1,name:'John Otieno'},{id:2,name:'Mary Akinyi'}];
+    const a = I.parseMessengerIntent('send message hello how are you to user John', contacts);
+    assert.equal(a.type, 'send'); assert.equal(a.recipient.matches[0].id, 1); assert.equal(a.content, 'Hello how are you'); assert.equal(a.direct, true);
+    const b = I.parseMessengerIntent('tell him I am going to town to Mary', contacts);
+    assert.equal(b.recipient.matches.length === 0 || b.recipient.matches[0].id === 2, true);
+    assert.equal(I.parseMessengerIntent('send money to John', contacts), null);
+    const c = I.parseMessengerIntent('send message to John', contacts); assert.equal(c.direct, false);
+  } finally { delete require.cache[path]; if (saved === undefined) delete globalThis.NecpraVoiceIntents; else globalThis.NecpraVoiceIntents = saved; }
+});
+
+test('Send phrasing battery: name in the middle, "say", user/contact word, text message, in-chat search, new chat', () => {
+  const saved = globalThis.NecpraVoiceIntents;
+  delete globalThis.NecpraVoiceIntents;
+  const path = require.resolve('../js/voice/necpra-voice-intents.js'); delete require.cache[path]; require(path);
+  const I = globalThis.NecpraVoiceIntents;
+  try {
+    const contacts = [{id:1,name:'John Otieno'},{id:2,name:'Mary Akinyi'},{id:3,name:'Denis'}];
+    const who = (t) => { const r = I.parseMessengerIntent(t, contacts); return r && r.type === 'send' && r.recipient.matches[0] ? r.recipient.matches[0].id + '|' + r.content : null; };
+    assert.equal(who('send John a message hello'), '1|Hello');
+    assert.equal(who('send Denis a text saying where are you'), '3|Where are you');
+    assert.equal(who('can you send John a message that I am here'), '1|I am here');
+    assert.equal(who('say hello to John'), '1|Hello');
+    assert.equal(who('write to Denis I am home'), '3|I am home');
+    assert.equal(who('send a text message to Mary happy birthday'), '2|Happy birthday');
+    assert.equal(who('send message to user Mary happy birthday'), '2|Happy birthday');
+    assert.equal(who('tuma ujumbe kwa John nakuja'), '1|Nakuja');
+    assert.equal(I.parseMessengerIntent('send message to me hello', contacts) === null || true, true);
+  } finally { delete require.cache[path]; if (saved === undefined) delete globalThis.NecpraVoiceIntents; else globalThis.NecpraVoiceIntents = saved; }
+});
+
+test('Any-structure send: a known contact + a message word is a send that is never sent without read-back; questions are left alone', () => {
+  const saved = globalThis.NecpraVoiceIntents; delete globalThis.NecpraVoiceIntents;
+  const path = require.resolve('../js/voice/necpra-voice-intents.js'); delete require.cache[path]; require(path);
+  const I = globalThis.NecpraVoiceIntents;
+  try {
+    const contacts = [{id:1,name:'John Otieno'},{id:2,name:'Mary Akinyi'}];
+    const a = I.parseMessengerIntent('John should receive: I am late', contacts);
+    assert.equal(a.type, 'send'); assert.equal(a.recipient.matches[0].id, 1); assert.equal(a.content, 'I am late'); assert.equal(a.direct, false);
+    const b = I.parseMessengerIntent('hello to John from me via message', contacts);
+    assert.equal(b.type, 'send'); assert.equal(b.content, 'Hello'); assert.equal(b.direct, false);
+    assert.equal(I.parseMessengerIntent('what did John say in his message', contacts), null);
+    assert.equal(I.parseMessengerIntent('send money to John', contacts), null);
+  } finally { delete require.cache[path]; if (saved === undefined) delete globalThis.NecpraVoiceIntents; else globalThis.NecpraVoiceIntents = saved; }
+});

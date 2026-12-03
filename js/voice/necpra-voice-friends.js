@@ -19,7 +19,7 @@
       return { id: u.id, name: nm, alt: alt, user: u };
     }).filter(function (c) { return c.name; });
   }
-  function strip(n) { return clean(String(n || '').replace(/\b(please|now|tafadhali|sasa|as a friend|as my friend|kama rafiki|from friends|from my friends|kutoka kwa marafiki|request|ombi)\b/gi, ' ').replace(/^(?:the\s+)?(?:user|person|friend|contact|rafiki|mtumiaji)\s+/i, '').replace(/(?:'s|’s)$/i, '').replace(/[,.!?]+$/, '')); }
+  function strip(n) { return clean(String(n || '').replace(/\b(please|now|tafadhali|sasa|for me|for us|as a friend|as my friend|kama rafiki|from friends|from my friends|kutoka kwa marafiki|request|ombi)\b/gi, ' ').replace(/^(?:the\s+)?(?:user|person|friend|contact|rafiki|mtumiaji)\s+/i, '').replace(/(?:'s|’s)$/i, '').replace(/[,.!?]+$/, '')); }
 
   /* ───────── understanding (pure) ───────── */
   var TABS = [
@@ -32,7 +32,13 @@
   ];
   var TAB_LABEL = { friends: ['Friends', 'Marafiki'], discover: ['Discover', 'Gundua'], requests: ['Requests', 'Maombi'], sent: ['Sent requests', 'Maombi yaliyotumwa'], groups: ['Discover Groups', 'Gundua Vikundi'], nearby: ['Nearby', 'Karibu'] };
 
+  /* FIX: a strict pattern may read a list ("friends I have, how many") where the person clearly asked for a NUMBER. An explicit counting word wins. */
   function parse(input) {
+    var p = parseCore(input);
+    if (p && p.type === 'read' && (p.what === 'friends' || p.what === 'requests' || p.what === 'sent') && /\b(?:how many|number of|count|total|idadi|ngapi|wangapi|mangapi|zangapi)\b/.test(I.norm(input))) return { type: 'count', what: p.what };
+    return p;
+  }
+  function parseCore(input) {
     var s = clean(input).replace(/[.!?,]+$/, ''), n = I.norm(s), m;
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, '');
     n = I.norm(s);
@@ -40,6 +46,9 @@
     /* LOOSE / BARE WORDS (fix): people say one or two words ("sent", "suggestion", "number of requests", "rafiki wangapi"), not a full sentence.
      * The sentence grammar below is anchored to whole phrases, so those words used to return nothing and the shell answered "I heard you but...".
      * This block only claims short Friends-only wording; anything with a name/verb/money word falls through to the exact grammar unchanged. */
+    /* FIX: ONE question asking for BOTH numbers ("how many friends do I have and how many suggestions do I have") used to be answered
+     * with only the first (or the wrong) number. It is now answered with both, each counted from its own list. */
+    if (/\b(?:how many|number of|count|idadi|ngapi|wangapi)\b/.test(n) && /\b(?:and|na|plus|also|pamoja na)\b/.test(n) && /\b(?:suggestions?|suggested|sugestions?|mapendekezo|people you may know)\b/.test(n) && /\b(?:friends?|marafiki|rafiki)\b/.test(n.replace(/\b(?:friend )?(?:suggestions?|suggested friends?)\b/g, ' ')) && !/\b(?:request|requests|maombi|online|offline|mutual)\b/.test(n)) return { type: 'count-both' };
     var LW = n.split(' ').filter(Boolean);
     if (LW.length && LW.length <= 6 && !/\b(accept|approve|decline|reject|deny|cancel|withdraw|send|add|remove|unfriend|delete|block|unblock|report|follow|unfollow|kubali|kataa|ghairi|tuma|ongeza|ondoa|futa|zuia|payment|pay|money|pesa|malipo|chama|wallet|message|chat|ujumbe|group|kikundi)\b/.test(n)) {
       var SENTW = /\b(sent|outgoing|niliyotuma|nilizotuma|zilizotumwa|yaliyotumwa|nimetuma|nilizotumia|niliotuma)\b/, REQW = /\b(requests?|maombi|ombi|invites?|invitations?|pending)\b/,
@@ -68,6 +77,9 @@
     if (/^(?:show|list|who are) (?:my )?(?:followers|people following me)|^who follows me|^nani ananifuata|^nionyeshe wanaonifuata/.test(n)) return {type:'social-read',what:'followers'};
     if (/^(?:show|list) (?:my )?(?:following|people i follow)|^who am i following|^who do i follow|^nionyeshe watu ninaofuatilia/.test(n)) return {type:'social-read',what:'following'};
     if (/^(?:how many|count) (?:people )?(?:follow me|followers)|^nina wafuasi wangapi/.test(n)) return {type:'social-read',what:'followers-count'};
+    if (/^(?:how many|number of|count)\s+(?:of\s+)?(?:people|users|contacts|friends|of my friends)(?:\s+(?:are|do i have|who are))?\s+(online|offline)$/.test(n)) return {type:'social-read',what:/offline/.test(n)?'offline-friends':'online-friends'};   // FIX: "how many people are online"
+    if (/^(?:how many|number of|count)\s+(?:people|accounts|users)\s+(?:do i|am i)\s+(?:follow|following)$/.test(n)) return {type:'social-read',what:'following-count'};
+    if ((m = /^(?:is|are)\s+(.+?)\s+(?:my friend|already my friend|a friend of mine|in my friends(?: list)?)$/i.exec(s))) return {type:'social-read',what:'is-friend',name:strip(m[1])};
     if (/^(?:how many|count) (?:people )?(?:i follow|following)|^ninafuatilia watu wangapi/.test(n)) return {type:'social-read',what:'following-count'};
     if (/^(?:show|list|who are) (?:my )?blocked users|^who have i blocked|^nionyeshe watu niliowazuia|^nimezuia nani/.test(n)) return {type:'social-read',what:'blocked'};
     if (/^(?:show|open|view) (?:my )?profile$|^what information is on my profile|^fungua wasifu wangu|^nionyeshe wasifu wangu/.test(n)) return {type:'social-read',what:'my-profile'};
@@ -98,7 +110,7 @@
     if (/^(?:show|open|fungua|onyesha)\s+(?:the\s+)?(?:suggested|suggestions|pendekezo)(?:\s+(?:people|friends|chip))?$/i.test(s)) return { type: 'chip', chip: 'suggest' };
     if (/^(?:browse|show|open|fungua)\s+(?:all\s+)?(?:users|people|watu\s+wote)$/i.test(s)) return { type: 'chip', chip: 'browse' };
     if ((m = /^(?:accept|approve|kubali|kubalia)\s+(?:(?:the\s+)?(?:friend\s+)?(?:request|ombi)\s+(?:from|ya|kutoka kwa)\s+)?(.+)$/i.exec(s)) && !/^(?:all|yote|zote)$/i.test(m[1])) return { type: 'accept', name: strip(m[1]) };
-    if ((m = /^(?:decline|reject|deny|kataa|kataa ombi la)\s+(?:(?:the\s+)?(?:friend\s+)?(?:request|ombi)\s+(?:from|ya|kutoka kwa)\s+)?(.+)$/i.exec(s))) return { type: 'decline', name: strip(m[1]) };
+    if ((m = /^(?:decline|reject|deny|ignore|dismiss|kataa|kataa ombi la)\s+(?:(?:the\s+)?(?:friend\s+)?(?:request|ombi)\s+(?:from|ya|kutoka kwa)\s+)?(.+)$/i.exec(s))) return { type: 'decline', name: strip(m[1]) };
     if ((m = /^(?:cancel|withdraw|ghairi|futa)\s+(?:my\s+|the\s+)?(?:friend\s+)?(?:request|ombi)\s+(?:to|for|kwa|la)\s+(.+)$/i.exec(s))) return { type: 'cancel', name: strip(m[1]) };
     if ((m = /^(?:remove|unfriend|delete|ondoa|futa)\s+(.+?)(?:\s+(?:from\s+(?:my\s+)?friends?|kutoka kwa marafiki|kwenye marafiki))?$/i.exec(s)) && !/\b(request|ombi|message|ujumbe|chat|group|kikundi)\b/i.test(m[1])) return { type: 'remove', name: strip(m[1]) };
     if ((m = /^(?:send\s+(?:a\s+)?friend\s+request\s+to|send\s+(?:a\s+)?request\s+to|add|befriend|ongeza|mtumie\s+ombi\s+la\s+urafiki|tuma\s+ombi\s+la\s+urafiki\s+kwa)\s+(.+?)(?:\s+as\s+(?:a\s+|my\s+)?friend)?$/i.exec(s)) && !/\b(group|kikundi|contact list|number)\b/i.test(m[1])) return { type: 'add', name: strip(m[1]) };
@@ -116,6 +128,21 @@
   /* ───────── helpers over the Friends screen state ───────── */
   async function load(tab, query) { var a = api(); if (a) await a.go(tab, query); }
   function pool(tab) { var a = api(), st = a && a.state(); if (!st) return []; return tab === 'requests' ? st.incoming : tab === 'sent' ? st.outgoing : tab === 'discover' ? st.discover : tab === 'nearby' ? (st.nearby || []) : st.friends; }
+  /* FIX: counts must never mix lists. FRIENDS = accepted friendships only (server total when the list is paginated).
+   * SUGGESTIONS = people from the suggestions endpoint who are NOT already friends and have no pending request either way.
+   * Before, the suggestion count read state.discover, which holds EVERY user (including people who are already friends). */
+  function relOf(u) { var r = u && u.relationship; return (r && r.status) ? String(r.status).toLowerCase() : 'none'; }
+  async function friendsTotal() {
+    await load('friends'); var st = api().state() || {}, loaded = (st.friends || []).length;
+    return Math.max(loaded, Number(st.total) || 0);
+  }
+  async function suggestionsTotal() {
+    var S = svc(), list = null;
+    try { var r = S && S.suggestions ? await S.suggestions(40) : null; var d = r && (r.data || r); list = d && d.users; } catch (e) { list = null; }
+    if (!Array.isArray(list)) return null;
+    await load('friends'); var friendIds = {}; ((api().state() || {}).friends || []).forEach(function (f) { friendIds[String(f.id)] = 1; });
+    return list.filter(function (u) { var st = relOf(u); return !friendIds[String(u.id)] && st !== 'accepted' && st !== 'friends' && st !== 'pending'; }).length;
+  }
   async function pick(matches, title) {
     if (matches.length === 1) return matches[0];
     var idx = await UI.choose({ title: title, options: matches.slice(0, 5).map(function (c) { return { label: c.name, sub: c.user && c.user.username ? '@' + c.user.username : '' }; }), voiceAnswer: ask(T('Say the number or the full name.', 'Sema namba au jina kamili.')) });
@@ -141,14 +168,17 @@
     if (p.type === 'social-read') {
       var dataOf = function(x){return x && (x.data || x) || {};}, response, payload, profile, uid, person;
 
+      if(p.what==='is-friend'){
+        await load('friends');var all=asContacts(pool('friends')),vars=I.nameVariants(p.name),hit=null;
+        for(var vi=0;vi<vars.length&&!hit;vi++){var rm=I.matchContacts(vars[vi],all);if(rm.matches.length)hit=rm;}
+        if(!hit){await say('No, '+p.name+' is not in your friends list.','Hapana, '+p.name+' hayuko kwenye orodha ya marafiki zako.');return true;}
+        if(hit.matches.length>1){await say('More than one friend matches '+p.name+': '+hit.matches.slice(0,4).map(function(x){return x.name;}).join(', ')+'.','Marafiki zaidi ya mmoja wanalingana na '+p.name+'.');return true;}
+        await say('Yes, '+hit.matches[0].name+' is your friend.','Ndiyo, '+hit.matches[0].name+' ni rafiki yako.');return true;
+      }
       if(p.what==='suggested-count'){
-        await load('discover');
-        var suggestButton=root.document.getElementById('suggest');
-        if(suggestButton) suggestButton.click();
-        await new Promise(function(resolve){root.setTimeout(resolve,180);});
-        var ds=api().state()||{}, suggested=ds.suggested||ds.suggestions||ds.discover||[];
-        if(!Array.isArray(suggested)){await say('I could not read the suggested-people list. Open Discover and select Suggestions to check it.','Sikuweza kusoma orodha ya mapendekezo. Fungua Discover kisha Suggestions.');return true;}
-        await say('You have '+suggested.length+' suggested '+(suggested.length===1?'person':'people')+'.','Una watu '+suggested.length+' waliopendekezwa.');return true;
+        var sc=await suggestionsTotal();
+        if(sc==null){await say('I could not load your friend suggestions right now. Open Discover and tap Suggested for you to check.','Sikuweza kupakia mapendekezo sasa hivi. Fungua Discover kisha Suggested for you.');return true;}
+        await say('You have '+sc+' friend suggestion'+(sc===1?'':'s')+(sc?'. These are people who are not your friends yet.':'.'),'Una mapendekezo '+sc+' ya marafiki'+(sc?' ambao bado si marafiki wako.':'.'));return true;
       }
       if(p.what==='online-friends'||p.what==='offline-friends'||p.what==='verified'){
         await load(p.what==='verified'?'discover':'friends');
@@ -220,6 +250,15 @@
       if (!sentN) { await say('You have no sent friend requests waiting.', 'Huna maombi ya urafiki uliyotuma yanayosubiri.'); return true; }
       var sentWho = sentList.slice(0, 5).map(function (x) { return x.name; }).join(', ');
       await say('You have ' + sentN + ' sent friend request' + (sentN === 1 ? '' : 's') + ' waiting: ' + sentWho + (sentN > 5 ? ', and ' + (sentN - 5) + ' more' : '') + '.', 'Una maombi ' + sentN + ' ya urafiki uliyotuma yanayosubiri: ' + sentWho + '.'); return true;
+    }
+    if (p.type === 'count-both') {
+      var fc = await friendsTotal(), sc2 = await suggestionsTotal();
+      var enF = 'You have ' + fc + ' friend' + (fc === 1 ? '' : 's'), swF = 'Una marafiki ' + fc;
+      if (sc2 == null) { await say(enF + '. I could not load your suggestions right now.', swF + '. Sikuweza kupakia mapendekezo sasa hivi.'); return true; }
+      await say(enF + ' and ' + sc2 + ' friend suggestion' + (sc2 === 1 ? '' : 's') + '. Suggestions are people who are not your friends yet.', swF + ' na mapendekezo ' + sc2 + ' ya marafiki ambao bado si marafiki wako.'); return true;
+    }
+    if (p.type === 'count' && p.what === 'friends' && !p.names) {
+      var only = await friendsTotal(); await say('You have ' + only + ' friend' + (only === 1 ? '' : 's') + '.', 'Una marafiki ' + only + '.'); return true;
     }
     if (p.type === 'count' || p.type === 'read') {
       await load(p.what === 'requests' ? 'requests' : 'friends'); var list = asContacts(pool(p.what === 'requests' ? 'requests' : 'friends')), c = list.length;

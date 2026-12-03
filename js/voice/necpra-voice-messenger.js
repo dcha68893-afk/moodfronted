@@ -53,6 +53,13 @@
     return { contact: who, fuzzy: rc.fuzzy ? rc.name : null };
   }
 
+  // FIX (voice send): when the person spoke BOTH the message and a clearly matched recipient in one command ("send message I am on my way to John"),
+  // send it straight away instead of making them go through the confirmation sheet again. Fuzzy/ambiguous matches or missing text still confirm.
+  function instantOk(it, rr) {
+    var st = V.getSettings ? V.getSettings() : {};
+    return !!(it && it.direct && it.content && rr && rr.contact && !rr.fuzzy && !it.rewritten && st.instantSend !== false);
+  }
+
   async function doSend(contact, text, replyToId) {
     var key = contact.id + '|' + text + '|' + (replyToId || '');
     if (lastSent && lastSent.key === key && Date.now() - lastSent.t < 8000) { await say('That exact message was just sent.', 'Ujumbe huo huo umetumwa sasa hivi.'); return true; } // duplicate guard
@@ -373,13 +380,14 @@
   function parseUi(input) {
     var s = clean(input).replace(/[.!?,]+$/, '').replace(UIPRE, ''), m;
     if ((m = /^(?:search|find|look for|tafuta)\s+(?:for\s+)?(.+?)\s+(?:in|within|inside|kwenye|ndani ya)\s+(?:this|the current|hii|haya)\s*(?:chat|conversation|mazungumzo)?$/i.exec(s)) || (m = /^(?:tafuta)\s+(.+?)\s+kwenye mazungumzo haya$/i.exec(s))) return { type: 'search', q: clean(m[1].replace(/^(?:the|a|an|for)\s+/i, '')) };
+    if ((m = /^(?:search|find|look for|tafuta)\s+(?:in|within|inside)\s+(?:this|the current)\s+(?:chat|conversation)\s+(?:for\s+)?(.+)$/i.exec(s))) return { type: 'search', q: clean(m[1].replace(/^(?:the|a|an)\s+/i, '')) };   // FIX: "search in this chat for lunch"
     if (/^(?:search|find|tafuta)\s+(?:in|within|kwenye)\s+(?:this|the|haya)?\s*(?:chat|conversation|mazungumzo)(?:\s+haya)?$/i.test(s) || /^(?:open|start)\s+(?:chat\s+)?search$/i.test(s)) return { type: 'search', q: '' };
     if (/^(?:close|hide|clear|funga)\s+(?:the\s+)?(?:chat\s+)?(?:search|utafutaji)$/i.test(s)) return { type: 'search-close' };
     if (/^(?:select|choose|start selecting)\s+(?:some\s+)?messages$/i.test(s) || /^chagua\s+ujumbe$/i.test(s)) return { type: 'select' };
     if (/^(?:cancel|stop|exit|end)\s+(?:message\s+)?selection$/i.test(s) || /^ghairi\s+uchaguzi$/i.test(s)) return { type: 'select-cancel' };
     if (/^(?:clear|empty|wipe)\s+(?:this|the current)\s+(?:chat|conversation)$/i.test(s) || /^(?:safisha|futa\s+ujumbe\s+wote\s+wa)\s+(?:mazungumzo\s+haya|mazungumzo\s+hapa)$/i.test(s)) return { type: 'clear' };
     if (/^(?:open|show|view|go to|fungua|onyesha)\s+(?:my\s+|the\s+)?archived(?:\s+chats?|\s+conversations?)?$/i.test(s) || /^(?:fungua|onyesha)\s+mazungumzo\s+yaliyohifadhiwa$/i.test(s)) return { type: 'archived' };
-    if (/^(?:start|create|open|begin)\s+(?:a\s+)?new\s+(?:chat|conversation)$/i.test(s) || /^(?:anzisha|fungua)\s+mazungumzo\s+mapya$/i.test(s)) return { type: 'newchat' };
+    if (/^(?:(?:start|create|open|begin)\s+)?(?:a\s+)?new\s+(?:chat|conversation)$/i.test(s) || /^(?:anzisha|fungua)\s+mazungumzo\s+mapya$/i.test(s)) return { type: 'newchat' };
     if (/^(?:open|show|view)\s+(?:this\s+)?(?:chat|contact)\s+info(?:rmation)?$/i.test(s) || /^(?:chat|contact)\s+info$/i.test(s) || /^onyesha\s+taarifa\s+za\s+mazungumzo$/i.test(s)) return { type: 'info' };
     if (/^(?:load|show)\s+(?:older|earlier|previous)\s+messages$/i.test(s) || /^pakia\s+ujumbe\s+wa\s+zamani$/i.test(s)) return { type: 'older' };
     if (/^(?:go\s+|get\s+)?back\s+to\s+(?:my\s+|the\s+)?(?:chats|chat list|conversations|conversation list)$/i.test(s) || /^rudi\s+kwenye\s+(?:orodha\s+ya\s+)?mazungumzo$/i.test(s)) return { type: 'back' };
@@ -480,6 +488,7 @@
     if (/^(?:how many|count) (?:my )?(?:chats|conversations)|^(?:how many) (?:mazungumzo|chat) do i have$|^nina mazungumzo mangapi$/.test(s.toLowerCase())) return {type:'overview-count'};
     if (/^(?:show|list) (?:all )?(?:my )?(?:chats|conversations)|^(?:show|list) (?:my )?(?:recent|latest) chats|^nionyeshe mazungumzo yangu(?: yote| ya hivi karibuni)?$/.test(s.toLowerCase())) return {type:'overview-list',recent:/recent|latest|hivi karibuni/i.test(s)};
     if (/^(?:which|show|list) chats? (?:have )?unread messages|^(?:show|list) unread chats|^mazungumzo gani yana ujumbe ambao haujasomwa$/.test(s.toLowerCase())) return {type:'unread-chats'};
+    if (/^who (?:has )?(?:messaged|texted|written to|sent me a message)(?: me)?(?: last| recently)?$/.test(s.toLowerCase())) return {type:'latest-sender'};   // FIX: "who messaged me"
     if (/^(?:who|which person) messaged me most recently|^who sent (?:me )?the last message|^nani amenitumia ujumbe hivi karibuni$|^nani ametuma ujumbe wa mwisho$/.test(s.toLowerCase())) return {type:'latest-sender'};
     if (/^(?:how many) messages? (?:have i )?received today|^(?:how many) messages today|^nimepokea ujumbe mingapi leo$/.test(s.toLowerCase())) return {type:'today-count'};
     if (/^(?:show|list) (?:my )?(?:favourite|favorite) chats|^which chats are in my favourites$|^nionyeshe mazungumzo ninayopenda$/.test(s.toLowerCase())) return {type:'favourites'};
@@ -488,7 +497,7 @@
     if ((m=/^(?:what did|what has) (.+?) (?:say|said|send|sent)(?: to me)?$/i.exec(s)) || (m=/^read (?:the )?latest message from (.+)$/.exec(s)) || (m=/^(.+?) amesema nini$/i.exec(s))) return {type:'read-from',name:clean(m[1])};
     if (/^(?:was|is) my last message sent$|^is my message still sending$|^is this message still pending$|^show (?:my )?(?:pending|failed) messages$|^why did my message fail$|^ujumbe wangu umetumwa$|^kwa nini ujumbe wangu haujatumwa$|^nionyeshe ujumbe ambao haujatumwa$/.test(s.toLowerCase())) return {type:'delivery-status'};
     if ((m=/^(?:did|has) (.+?) (?:receive|received|get|got) my (?:last )?message\??$/i.exec(s)) || (m=/^je,? (.+?) amepokea ujumbe wangu\??$/i.exec(s))) return {type:'recipient-status',name:clean(m[1])};
-    if ((m=/^(?:search|find) (?:for )?(?:the word )?(.+?)(?: in my messages| across my chats)?$/i.exec(s)) && !/^(?:in this|within this) chat$/i.test(m[1])) return {type:'global-search',query:clean(m[1].replace(/^["“']|["”']$/g,''))};
+    if ((m=/^(?:search|find) (?:for )?(?:the word )?(.+?)(?: in my messages| across my chats)?$/i.exec(s)) && !/^(?:in this|within this) chat$/i.test(m[1]) && !/\b(?:in|within|inside) (?:this|the current) (?:chat|conversation)\b/i.test(m[1]) && !/^(?:in|within|inside) (?:this|the current) (?:chat|conversation)\b/i.test(m[1])) return {type:'global-search',query:clean(m[1].replace(/^["“']|["”']$/g,''))};
     if (/^(?:show|list) (?:my )?starred messages|^which messages have i starred$|^nionyeshe ujumbe wenye nyota$/.test(s.toLowerCase())) return {type:'starred'};
     if (/^(?:are|is) my messages? encrypted$|^(?:are|is) my conversations private$|^can someone else read my messages$|^what does end.to.end encryption mean$|^ujumbe wangu umesimbwa$|^mazungumzo yangu ni ya faragha$/.test(s.toLowerCase())) return {type:'privacy'};
     if (/^(?:why can.t i decrypt this message|why is this message showing as encrypted|kwa nini ujumbe huu hausomeki)$/.test(s.toLowerCase())) return {type:'decrypt-help'};
@@ -631,11 +640,13 @@
           }
           if (cc && cc.isReady && cc.isReady() && activeId != null && !/^pending:/.test(String(activeId))) {
             var newContact = { id: activeId, name: rr.contact.name, conv: true };
+            if (instantOk(it, rr)) { await doSend(newContact, it.content); return true; }
             await compose(newContact, it.content, (it.rewritten ? T('I changed wording like “she/ask her” to “you/please”. Edit if it is wrong. ', 'Nimebadilisha maneno kama “yeye” kuwa “wewe”. Hariri kama si sahihi. ') : '') + (rr.fuzzy ? T('I matched “' + rr.fuzzy + '” to ' + rr.contact.name + '. Check this is the right person.', 'Nimelinganisha “' + rr.fuzzy + '” na ' + rr.contact.name + '. Hakikisha ni mtu sahihi.') : ''));
           } else {
             if (it.content && cc && cc.insertText) cc.insertText(it.content);
             await say('The chat with ' + rr.contact.name + ' is open, but it is not ready to send yet. Your message has NOT been sent; check the text box and try again.', 'Mazungumzo na ' + rr.contact.name + ' yamefunguka lakini bado hayako tayari kutuma. Ujumbe HAUKUTUMWA; angalia kisanduku.');
           }
+        } else if (rr && instantOk(it, rr)) { try { await cfg.MM.openChat({ conversationId: Number(rr.contact.id) }); } catch (_) {} await doSend(rr.contact, it.content);
         } else if (rr) await compose(rr.contact, it.content, (it.rewritten ? T('I changed wording like “she/ask her” to “you/please”. Edit if it is wrong. ', 'Nimebadilisha maneno kama “yeye” kuwa “wewe”. Hariri kama si sahihi. ') : '') + (rr.fuzzy ? T('I matched “' + rr.fuzzy + '” to ' + rr.contact.name + '. Check this is the right person.', 'Nimelinganisha “' + rr.fuzzy + '” na ' + rr.contact.name + '. Hakikisha ni mtu sahihi.') : ''));
       }
     } finally { busy = false; }

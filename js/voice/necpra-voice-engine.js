@@ -10,7 +10,7 @@
 
   var SETTINGS_KEY = 'necpra_voice_settings_v1';
   var RECOVERY_KEY = 'necpra_voice_recovery_v1';
-  var DEFAULTS = { lang: 'auto', speak: true, speakSensitive: false, readIncoming: false, readHeadphonesOnly: true, rate: 1, voiceURI: '', pauseMs: 3500, handsFree: false, smart: true, logUnheard: false };
+  var DEFAULTS = { lang: 'auto', speak: true, speakSensitive: false, readIncoming: false, instantSend: true, readHeadphonesOnly: true, rate: 1, voiceURI: '', pauseMs: 3500, handsFree: false, smart: true, logUnheard: false };
   var FINISH_RE = /(?:^|[\s,.!?])(finish recording|stop recording|end recording|nimemaliza kurekodi|maliza kurekodi)[\s.!?]*$/i;
   var MAX_RESTARTS = 400, IDLE_MS_DICTATION = 60000, IDLE_MS_COMMAND = 15000, DUP_WINDOW_MS = 1500;
 
