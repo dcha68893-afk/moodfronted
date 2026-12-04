@@ -29,6 +29,68 @@
 
   var Plugins = window.Capacitor.Plugins || {};
 
+  // ---------------------------------------------------------------------------------------------
+  // STAY-IN-APP GUARD (APK only; this body never runs in a browser tab or the PWA).
+  // The APK serves the site from its own local origin. A navigation to the public site (https://necpra.co.ke)
+  // would be treated as external and opened in a blank Chrome Custom Tab. Rewrite own-site links to the same
+  // path on the local origin so the session, cache and current screen are kept. Native-side backup:
+  // NecpraNavigationGuard.java. Other hosts (wa.me, Google, ...) are untouched.
+  // ---------------------------------------------------------------------------------------------
+  var NECPRA_OWN_HOSTS = { 'necpra.co.ke': 1, 'www.necpra.co.ke': 1 };
+  function necpraLocalPath(href) {
+    try {
+      var u = new URL(href, window.location.href);
+      if (/^https?:$/.test(u.protocol) && NECPRA_OWN_HOSTS[u.hostname.toLowerCase()]) return (u.pathname || '/') + u.search + u.hash;
+    } catch (_) {}
+    return '';
+  }
+  document.addEventListener('click', function (e) {
+    try {
+      if (e.defaultPrevented) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var local = necpraLocalPath(a.getAttribute('href'));
+      if (!local) return;
+      e.preventDefault();
+      window.location.assign(local);
+    } catch (_) {}
+  }, true);
+  try {
+    var necpraRealOpen = window.open;
+    window.open = function (url) {
+      var local = url ? necpraLocalPath(String(url)) : '';
+      if (local) { window.location.assign(local); return null; }
+      return necpraRealOpen.apply(window, arguments);
+    };
+  } catch (_) {}
+
+  // ---------------------------------------------------------------------------------------------
+  // LAST SCREEN MEMORY: remember the last in-app screen so a returning signed-in user is put back where they were
+  // instead of always on the first screen. Cleared on logout / expired session. Pages with one-time tokens in the
+  // URL are never remembered.
+  // ---------------------------------------------------------------------------------------------
+  var NECPRA_RESUME_PAGES = /^\/?(chat|friend|group|status|money|settings|duka|Tools|message|game|profile|upload)\.html$/i;
+  var NECPRA_ROUTE_KEY = 'necpra_last_route';
+  function necpraRememberRoute() {
+    try {
+      var path = window.location.pathname;
+      if (!NECPRA_RESUME_PAGES.test(path)) return;
+      if (/[?&](invite|token|reset|code|logout|reason|force)=/i.test(window.location.search)) return;
+      localStorage.setItem(NECPRA_ROUTE_KEY, path.replace(/^\//, '') + window.location.search + window.location.hash);
+    } catch (_) {}
+  }
+  function necpraForgetRoute() { try { localStorage.removeItem(NECPRA_ROUTE_KEY); } catch (_) {} }
+  function necpraLastRoute() {
+    try {
+      var r = localStorage.getItem(NECPRA_ROUTE_KEY);
+      if (r && NECPRA_RESUME_PAGES.test('/' + r.split(/[?#]/)[0].replace(/^\//, ''))) return r.replace(/^\//, '');
+    } catch (_) {}
+    return 'chat.html';
+  }
+  necpraRememberRoute();
+  window.addEventListener('pagehide', necpraRememberRoute);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') necpraRememberRoute(); });
+
   function nativeApiOrigin() {
     var o = '';
     try { o = window.__getApiOrigin ? window.__getApiOrigin() : (window.BACKEND_URL || ''); } catch (_) {}
@@ -225,6 +287,7 @@
     // Signed out (or the backend rejected the refresh token) inside the native screen. The native
     // side has already wiped the Keystore session; finish the web side with the app's own logout path.
     if (r.loggedOut || r.sessionExpired) {
+      necpraForgetRoute();
       try {
         if (typeof _performFullLogoutRedirect === 'function') { _performFullLogoutRedirect('native_logout'); return; }
       } catch (_) {}
@@ -1269,7 +1332,7 @@
   function installNativeAuthLaunch() {
     if (!window.NecpraNative || !window.NecpraNative.authGetSession) return installNativeAuthLaunchMain();
     if (!document.getElementById('landingScreen')) return;
-    if (/[?&](reason|logout|force)=/.test(window.location.search)) return installNativeAuthLaunchMain();   // explicit logout / expired session: show login
+    if (/[?&](reason|logout|force)=/.test(window.location.search)) { necpraForgetRoute(); return installNativeAuthLaunchMain(); }   // explicit logout / expired session: show login
     if (window.__necpraNativeResumeChecked) return;
     window.__necpraNativeResumeChecked = true;
     try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the landing page while we ask
@@ -1284,9 +1347,10 @@
     sessionCheck.then(function (s) {
       if (s && s.hasSession) {
         try { localStorage.setItem('kynecta_ever_authenticated', '1'); } catch (_) {}
-        window.location.replace('chat.html');
+        window.location.replace(necpraLastRoute());   // session is valid: straight back to the last screen, no landing/login
         return;
       }
+      necpraForgetRoute();
       fallback();
     }, fallback).then(function () { if (authTimer) clearTimeout(authTimer); });
   }

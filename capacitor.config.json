@@ -22,5 +22,16 @@
   },
   "android": {
     "appendUserAgent": "NecpraApp/1.2"
+  },
+  "server": {
+    "url": "https://necpra.co.ke",
+    "cleartext": false,
+    "allowNavigation": [
+      "necpra.co.ke",
+      "www.necpra.co.ke",
+      "*.necpra.co.ke",
+      "nexorah-xnv6.onrender.com",
+      "accounts.google.com"
+    ]
   }
 }

@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
 
         registerPlugin(NecpraNativePlugin.class);
         registerPlugin(NecpraNotifyPlugin.class);
+        registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
         super.onCreate(savedInstanceState);
 
         // Channels must exist before the first push can be shown while the UI never ran.
