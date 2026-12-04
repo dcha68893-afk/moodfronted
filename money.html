@@ -167,6 +167,7 @@ async function api(path,opt){opt=opt||{};var b=apiBase();if(!b)throw Error('API 
   function offlineFail(){var hit=cacheable?gRead(path):null;if(hit!=null){window.__moneyStale=true;return{hit:hit}}var oe=Error(isGet?'Could not refresh right now. Showing your last saved information.':'That could not be completed right now. Nothing was changed \u2014 please try again in a moment.');oe.offline=true;oe.status=0;throw oe}
   if(navigator.onLine===false){var o1=offlineFail();return o1.hit}
   var r;try{r=await fetch(b+path,Object.assign({},opt,{headers:Object.assign({'Content-Type':'application/json'},token()?{Authorization:'Bearer '+token()}:{},opt.headers||{})}))}catch(netErr){var o2=offlineFail();return o2.hit}
+  if(r.status===502||r.status===503||r.status===504){var o3=offlineFail();return o3.hit}
   window.__moneyStale=false;
   var d=await r.json().catch(function(){return{}});if(!r.ok){var er=Error(d.message||d.error||('Request failed ('+r.status+')'));er.status=r.status;er.errorCode=d.errorCode||d.code||'';if(er.errorCode==='ADULT_CONFIRMATION_REQUIRED'){try{localStorage.removeItem(adultKey());adultGate()}catch(_){}}throw er}if(cacheable)gSave(path,d);return d}
 /* ---------- OFFLINE: last-saved answers for every screen + payments saved to send later ---------- */
@@ -250,6 +251,18 @@ function wKey(n){var id=uidNow();return id?'necpra.money.'+n+'.v1.'+id:null}
 function wSave(n,v){try{var k=wKey(n);if(k&&v!=null)localStorage.setItem(k,JSON.stringify(v))}catch(_){}}
 function wRead(n){try{var k=wKey(n);return k?JSON.parse(localStorage.getItem(k)||'null'):null}catch(_){return null}}
 function walletHydrate(){var w=wRead('wallet'),g=wRead('goals'),any=false;if(w){S.wallet=w;any=true}if(g){S.goals=g;any=true}return any}
+/* ---------- background warm-up: while online, quietly save every Money screen so the first offline visit already has data ---------- */
+var __warmAt=0;
+function moneyWarm(){
+  if(navigator.onLine===false||Date.now()-__warmAt<120000)return;__warmAt=Date.now();
+  var paths=['/wallet/goals','/money/my-groups'];
+  (S.circles||[]).slice(0,12).forEach(function(c){paths.push('/money/circles/'+encodeURIComponent(c.id))});
+  var chain=Promise.resolve();
+  paths.forEach(function(pth){chain=chain.then(function(){return api(pth).catch(function(){})})});
+  /* Chama management screens (separate script) */
+  try{if(window.NecpraChamaWarm)window.NecpraChamaWarm((S.circles||[]).slice(0,12).map(function(c){return c.id}))}catch(_){}
+}
+window.addEventListener('online',function(){__warmAt=0;try{load()}catch(_){}});
 /* ---------- data ---------- */
 async function load(manual){
   var rb=$('refreshBtn');if(manual)rb.classList.add('spin');S.loading=!S.overview;loadWallet();render();
@@ -257,7 +270,7 @@ async function load(manual){
     var r=await Promise.all([api('/money/overview'),api('/money/requests/incoming').catch(function(){return{requests:[]}}),api('/money/requests').catch(function(){return{requests:[]}})]);
     S.overview=r[0];S.circles=r[0].circles||[];S.incoming=r[1].requests||[];S.outgoing=r[2].requests||[];S.err='';cacheSave();
   }catch(e){S.err=e.message||'Money service is unavailable'}
-  S.loading=false;rb.classList.remove('spin');header();render();try{window.parent.postMessage({type:'MONEY_CHANGED'},'*')}catch(_){}try{window.parent.postMessage({type:'NECPRA_MODULE_PAINTED'},'*')}catch(_){}
+  S.loading=false;rb.classList.remove('spin');header();render();try{moneyWarm()}catch(_){}try{window.parent.postMessage({type:'MONEY_CHANGED'},'*')}catch(_){}try{window.parent.postMessage({type:'NECPRA_MODULE_PAINTED'},'*')}catch(_){}
 }
 function header(){var o=(S.overview&&S.overview.overview)||{};
   var w=S.wallet;$('balance').textContent=w?wm(w.balance):'—';$('balCaption').textContent=w?(w.isFrozen?'Your wallet is frozen. Contact support.':'Your personal spendable NECPRA wallet balance'):'Your personal spendable NECPRA wallet balance';$('wPending').textContent=w?wm(w.pendingTotal):'—';$('wIn').textContent=w?wm(w.receivedThisMonth):'—';$('wOut').textContent=w?wm(w.spentThisMonth):'—';var un=(w&&w.username)||tokenUser(),dn=w&&w.displayName;$('wUser').textContent=un?(dn&&dn!==un?dn+' · @'+un:'@'+un):'';$('eyeBtn').innerHTML='<i class="fas fa-eye'+(BAL_SHOWN?'':'-slash')+'"></i>';$('eyeBtn').setAttribute('aria-label',BAL_SHOWN?'Hide balance':'Show balance');$('pCircles').textContent=o.circleCount!=null?o.circleCount:S.circles.length;

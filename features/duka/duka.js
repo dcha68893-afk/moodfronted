@@ -147,7 +147,7 @@ async function boot() {
   try {
     CACHE_ONLY = true;
     await loadShops();
-    if (S.shops.length) { try { S.isAdmin = localStorage.getItem(dukaStorageKey('necpra_duka_isadmin')) === '1'; } catch (_) {} await loadTab(); painted = true; }
+    if (S.shops.length) { try { S.isAdmin = localStorage.getItem(dukaStorageKey('necpra_duka_isadmin')) === '1'; } catch (_) {} try { await loadTab(); } catch (_) { /* this tab was never saved on this phone: still draw the full layout (empty), never a blank/error screen */ } painted = true; }
   } catch (_) {} finally { CACHE_ONLY = false; }
   if (painted) { S.loading = false; S.err = ''; $('app').setAttribute('data-live', '1'); render(); restoreScroll(); announcePainted(); }
   try {
@@ -166,7 +166,17 @@ async function boot() {
   if (!painted || !userIsEditing()) { $('app').setAttribute('data-live', '1'); render(); }
   restoreScroll(); announcePainted();
   setTimeout(syncNow, 500);
+  setTimeout(dukaWarm, 2500);
 }
+/* While online, quietly save every tab's data so a first offline visit to Sell, Sales, Stock etc. already has content. */
+var __dukaWarmAt = 0;
+async function dukaWarm() {
+  if (navigator.onLine === false || !S.shopId || Date.now() - __dukaWarmAt < 120000) return; __dukaWarmAt = Date.now();
+  var b = '/shops/' + S.shopId, paths = [b + '/dashboard', b + '/products?limit=500', b + '/sales?limit=100&from=' + ymd(0), b + '/sales?limit=100&from=' + ymd(6), b + '/sales?limit=100&from=' + ymd(29), b + '/customers?limit=500', b + '/waste'];
+  for (var i = 0; i < paths.length; i++) { try { await api('GET', paths[i]); } catch (_) {} }
+  S.staleAt = 0;
+}
+window.addEventListener('online', function () { __dukaWarmAt = 0; setTimeout(dukaWarm, 800); });
 
 /* ───── views ───── */
 function stockBadge(p) { return p.isOutOfStock ? '<span class="badge out">Out of stock</span>' : p.isLowStock ? '<span class="badge low">Low</span>' : '<span class="badge">In stock</span>'; }
