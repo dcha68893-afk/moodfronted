@@ -5,7 +5,7 @@
   var V = root.NecpraVoice, UI = root.NecpraVoiceUI, R = root.NecpraVoiceRemote, I = root.NecpraVoiceIntents;
   if (!V || !UI || !R || !I) return;
   var T = UI.T, doc = root.document, busy = false;
-  var GAMES = { block: /block|blocks|tetris|puzzle|vitalu/, trivia: /trivia|quiz|maswali/, crossword: /cross\s*word|maneno/, chess: /chess|chesi/ };
+  var GAMES = { block: /block|blocks|tetris|puzzle|vitalu/, trivia: /trivia|quiz|maswali/, crossword: /cross\s*word|word\s*connect|maneno/, chess: /chess|chesi/ };
   var NAME = { block: 'Block Puzzle', trivia: 'Trivia Master', crossword: 'Crossword', chess: 'Chess' };
 
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }

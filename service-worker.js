@@ -24,7 +24,7 @@
 // this gap for future edits to these two files (it only forces one clean
 // break right now); adding them to NETWORK_FIRST_PATTERNS is what stops it
 // from recurring on every future deploy.
-const SW_VERSION = '19.70.0';
+const SW_VERSION = '19.72.0';
 // FIX: bumped so activate() drops every existing cache immediately on this
 // deploy — anyone with a stale pre-rebuild group.html (or the old, now-
 // deleted group-core-*/group-os-* files, or the misspelled necpra-* icons
@@ -133,7 +133,9 @@ const SW_VERSION = '19.70.0';
 // and offline DUKA (credit sales, own-Till M-PESA pending, new customers, product edits, cash debt payments, suppliers) + offline Wallet (saved balance/receipts, payments saved to send later).
 // v156: voice fixes - friends vs suggestions counted from separate lists; any-wording send, name+action understanding (accept/remove), in-chat search; js/voice friends/intents/messenger/engine/nlu changed.
 // v155: voice understands bare words and short questions (DUKA: sell/products/money/expenses..., Friends: sent/suggestion/number of requests...); features/duka/duka.js + js/voice/necpra-voice-nlu.js + necpra-voice-friends.js changed. duka.js is saved-copy-first, so the bump makes phones drop the old copy on next launch.
-const CACHE_NAME = 'necpra-static-v156';
+// v157: voice could not reach any module screen: js/config.js replaced window.postMessage, losing event.source.
+// v158: extra voice phrases (necpra-voice-shell.js, necpra-voice-games.js).
+const CACHE_NAME = 'necpra-static-v158';
 // v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.

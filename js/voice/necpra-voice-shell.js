@@ -111,6 +111,48 @@
     }
     return false;
   }
+  /* EXTRA PHRASES: wordings that were not understood or opened the wrong screen. to = canonical phrase the owning screen already parses;
+   * say = what to tell the person (used alone for things voice does not do). Nothing here sends, pays, deletes or signs out. */
+  var EXTRA = [
+    { re: /^(?:show |open )?(?:my )?sent (?:friend )?requests$/, page: 'friends', to: 'sent requests' },
+    { re: /^(?:who is|who s|which friends are|show) (?:my )?(?:friends )?online(?: friends)?$|^nani yuko (?:online|mtandaoni)$/, page: 'friends', to: 'show online friends' },
+    { re: /^(?:what are|which are|show me|list) my groups$|^vikundi vyangu(?: ni gani)?$/, page: 'group', to: 'show my groups' },
+    { re: /^(?:show|open|see|view) (?:my )?friends? (?:statuses|status|stories)$|^hali za marafiki$/, page: 'status', to: 'show friends statuses' },
+    { re: /^(?:hali yangu|status yangu|nionyeshe hali yangu)$/, page: 'status', to: 'show my status' },
+    { re: /^(?:record|make|take|post|add) (?:a )?(?:video|audio|voice) status$/, page: 'status', to: 'post a status', say: ['Choose video or audio on the screen to record it.', 'Chagua video au sauti kwenye skrini kurekodi.'] },
+    { re: /^(?:request|ask for) (?:money|payment)(?: from .+)?$|^omba pesa(?: kwa .+)?$/, page: 'money', to: 'open payment requests', say: ['Fill in the payment request on the screen.', 'Jaza ombi la malipo kwenye skrini.'] },
+    { re: /^(?:change|reset|update) (?:my )?password$|^badilisha (?:nenosiri|password)(?: yangu)?$/, page: 'settings', to: 'open security settings', say: ['Change your password on the screen. I do not take passwords by voice.', 'Badilisha nenosiri kwenye skrini. Sipokei nenosiri kwa sauti.'] },
+    { re: /^(?:log ?out|sign ?out)$|^(?:toka kwenye akaunti|ondoka kwenye akaunti)$/, page: 'settings', to: 'open security settings', say: ['I do not sign you out by voice. Use the log out button on the screen.', 'Sikutoi kwenye akaunti kwa sauti. Tumia kitufe cha kutoka kwenye skrini.'] },
+    { re: /^(?:change|update|set) (?:my )?(?:profile (?:photo|picture)|cover photo|display name|bio)$|^badilisha picha (?:yangu|ya wasifu)$/, page: 'settings', to: 'open profile settings', say: ['Make the change on your profile screen.', 'Fanya mabadiliko kwenye wasifu wako.'] },
+    { re: /^(?:open |show )?(?:my )?backup(?: settings)?$/, page: 'settings', say: ['Settings is open. Choose Backup on the screen.', 'Mipangilio imefunguliwa. Chagua Hifadhi nakala kwenye skrini.'] },
+    { re: /^(?:open|show|go to|fungua) (?:the |my )?vibes?$/, page: 'status', to: 'open vibes' },
+    { re: /^(?:open|show|go to|fungua) (?:the |my )?(?:pay later|lipa baadaye)$/, say: ['I could not find a Pay Later screen to open.', 'Sikupata ukurasa wa Lipa Baadaye.'] },
+    { re: /^(?:open|show|go to|fungua) (?:the |my )?(?:reports?|ripoti)$/, page: 'tools', to: 'open reports' },
+    { re: /^(?:change )?(?:the )?(?:app )?language(?: to \w+)?$|^badilisha lugha(?: .+)?$/, say: ['You can speak English or Kiswahili. Change the voice language in voice settings.', 'Unaweza kuongea Kiingereza au Kiswahili. Badilisha lugha kwenye mipangilio ya sauti.'] },
+    { re: /^(?:video |voice )?call (?!this |it )\S+(?: \S+)?$|^(?:mpigie|pigia) .+$/, say: ['I cannot place calls by voice.', 'Siwezi kupiga simu kwa sauti.'] },
+    { re: /^(?:open |show |play )?(?:the )?daily challenge$/, page: 'games', say: ['The Daily challenge is inside Trivia and Block Puzzle. Say play trivia or play block puzzle.', 'Changamoto ya kila siku iko ndani ya Trivia na Block Puzzle.'] },
+    { re: /^(?:play |open )?water ?sort$/, say: ['I do not have a Water Sort game I can open.', 'Sina mchezo wa Water Sort ninaoweza kufungua.'] }
+  ];
+  async function extraPhrase(result) {
+    var n = I.norm(result.transcript), m;
+    var vn = /^(?:send|record) (?:a )?voice (?:note|message) to (.+)$/.exec(n);
+    var sw1 = /^(?:nitumie|tuma|mtumie) ujumbe kwa (\S+) (.+)$/.exec(n);
+    var gs = /^send (?:a )?message to (?:the )?(.+?) group (?:saying|that) (.+)$/i.exec(clean(result.transcript));
+    var x = null;
+    if (vn) x = { page: 'messages', to: 'open chat with ' + vn[1], say: ['Use the microphone button in the chat to record your voice note.', 'Tumia kitufe cha kipaza sauti kwenye mazungumzo kurekodi.'] };
+    else if (sw1) x = { page: 'messages', to: 'send a message to ' + sw1[1] + ' saying ' + sw1[2] };
+    else if (gs) x = { page: 'group', to: 'send a message to the group ' + gs[1] + ' saying ' + gs[2] };
+    else { for (var i = 0; i < EXTRA.length; i++) if (EXTRA[i].re.test(n)) { x = EXTRA[i]; break; } }
+    if (!x) return null;
+    if (x.page) {
+      if (cfg.allowedPages.indexOf(x.page) < 0) return null;
+      if (cfg.getPage() !== x.page) cfg.navigate(x.page);
+      if (x.to && !(await forward(x.page, Object.assign({}, result, { transcript: x.to, alternatives: [], __understood: true })))) return false;
+    }
+    if (x.say) V.speak(T(x.say[0], x.say[1]), { force: true });
+    V.audit('voice.nav', { module: x.page || 'shell', outcome: 'executed', lang: result.lang });
+    return true;
+  }
   async function handle(result) {
     var text = result.transcript, K = root.NecpraVoiceKnowledge;
     // Phrases an ADMIN taught the assistant win over built-in matching (exact phrase only). A reply is spoken; an action runs on its own screen.
@@ -128,6 +170,7 @@
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
     if (I.normalizeUtterance) { text = I.normalizeUtterance(text) || text; result = Object.assign({}, result, { transcript: text }); } // "please open the shama screen" / bare "chama" -> "open chama"
+    if (!result.__understood) { var ex = await extraPhrase(result); if (ex !== null) return ex; }
     // Let Money's detailed built-in FAQ run before the broad guide. Both are local and work without a backend.
     // Otherwise questions such as "how does an M-PESA deposit work?" are swallowed by the generic Money overview.
     var moneyIntent = root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text);
@@ -193,7 +236,7 @@
       return true;
     }
     // Games by voice from ANY screen: "play chess", "start trivia".
-    if (cfg.allowedPages.indexOf('games') >= 0 && /^(?:please\s+|tafadhali\s+)?(?:(?:i\s+(?:want|wanna)\s+to\s+)?(?:play|start|launch|open|begin|fungua|cheza|anza))\s+(?:a\s+game\s+of\s+|the\s+game\s+|a\s+game\s+|game\s+|the\s+|some\s+|a\s+)?(?:chess|chesi|trivia|quiz|cross\s*word|block(?:s| puzzle)?|tetris)(?:\s+game)?$/i.test(clean(text))) {
+    if (cfg.allowedPages.indexOf('games') >= 0 && /^(?:please\s+|tafadhali\s+)?(?:(?:i\s+(?:want|wanna)\s+to\s+)?(?:play|start|launch|open|begin|fungua|cheza|anza))\s+(?:a\s+game\s+of\s+|the\s+game\s+|a\s+game\s+|game\s+|the\s+|some\s+|a\s+)?(?:chess|chesi|trivia|quiz|cross\s*word|block(?:s| puzzle)?|tetris|word ?connect)(?:\s+game)?$/i.test(clean(text))) {
       if (cfg.getPage() !== 'games') cfg.navigate('games');
       V.audit('voice.nav', { module: 'shell', outcome: 'executed', lang: result.lang });
       return forward('games', result);

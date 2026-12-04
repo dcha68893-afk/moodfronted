@@ -507,22 +507,22 @@
         catch (error) { console.error('[API] Request failed:', error); return { success: false, message: error.message }; }
     };
 
+    // Repeat-message throttle, applied on the RECEIVING side. Never replace window.postMessage: a replacement runs in THIS window,
+    // so every message from a child frame arrived with event.source === this window and the voice bridge ignored all module screens.
     function installMessageStabilization() {
-        if (window.__NECPRA_POSTMESSAGE_STABILIZED__ || !window.postMessage) return;
+        if (window.__NECPRA_POSTMESSAGE_STABILIZED__ || !window.addEventListener) return;
         window.__NECPRA_POSTMESSAGE_STABILIZED__ = true;
-        var nativePostMessage = window.postMessage.bind(window), last = new Map();
+        var last = new Map();
         var benign = new Set(['UI_DEBUG','kyn:friendRequestCount','ECOM_CART_UPDATE','TOOLS_CART_COUNT','UNREAD_COUNT_UPDATE','FRIENDS_LIST_UPDATE','STORAGE_SET']);
-        window.postMessage = function (message, targetOrigin, transfer) {
+        window.addEventListener('message', function (event) {
             try {
-                var type = message && (message.type || message.event || message.action);
-                if (benign.has(String(type))) {
-                    var now = Date.now(), prev = last.get(String(type)) || 0;
-                    if (now - prev < 450) return;
-                    last.set(String(type), now);
-                }
+                var message = event.data, type = message && (message.type || message.event || message.action);
+                if (!benign.has(String(type))) return;
+                var now = Date.now(), prev = last.get(String(type)) || 0;
+                if (now - prev < 450) { event.stopImmediatePropagation(); return; }
+                last.set(String(type), now);
             } catch (_) {}
-            return nativePostMessage(message, targetOrigin, transfer);
-        };
+        }, true);
     }
 
     function installAccessibilityGuards() {
