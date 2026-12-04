@@ -17,13 +17,15 @@
 
   /* ───────────── vocabulary (English / Kiswahili / Sheng). Words only: extend freely. ───────────── */
   var GROUPS = {
+    WDRAW: ['withdraw', 'withdrawal', 'withdraw money', 'cash out', 'toa pesa', 'kutoa pesa', 'nataka kutoa pesa', 'nitoe pesa'],
+    TOPUP: ['top up my wallet', 'top up wallet', 'topup wallet', 'topup my wallet', 'add money to wallet', 'add money to my wallet', 'put money in my wallet', 'deposit', 'fund my wallet', 'load my wallet', 'weka pesa', 'weka pesa kwa wallet', 'weka pesa kwa pochi', 'jaza pochi'],
     FRIEND: ['friend', 'friends', 'rafiki', 'marafiki', 'mshikaji', 'washikaji', 'mate', 'mates', 'buddy', 'buddies', 'contact', 'contacts'],
     REQ: ['request', 'requests', 'ombi', 'maombi', 'invite', 'invites', 'invitation', 'invitations'],
     REQLIKE: ['request', 'requests', 'ombi', 'maombi', 'invitation', 'invitations', 'wants to be my friend', 'want to be my friend', 'anataka kuwa rafiki yangu', 'wanataka kuwa rafiki yangu', 'ametuma ombi', 'wametuma ombi', 'sent me a request', 'sent me an invite'],
     SENT: ['sent requests', 'sent request', 'outgoing', 'nimetuma', 'nilizotuma', 'nilituma', 'niliyotuma', 'nilizomtumia', 'zilizotumwa', 'ulizotuma', 'i sent', 'i have sent', 'that i sent', 'pending sent'],
     ACCEPT: ['let him in', 'let her in', 'let them in', 'let in', 'welcome him', 'welcome her', 'agree to be friends with', 'mkaribishe', 'mruhusu', 'umkubalie', 'nakubali', 'accept', 'accepted', 'approve', 'kubali', 'nikubalie', 'kubalia', 'mkubalie', 'nimekubali', 'say yes to', 'ruhusu'],
     DECLINE: ['decline', 'reject', 'refuse', 'ignore the request', 'ignore request', 'ignore the invite', 'ignore invite', 'ignore the friend request', 'kataa', 'nakataa', 'nimekataa', 'nikatalie', 'mkatalie', 'turn down', 'say no to'],
-    CANCEL: ['cancel', 'withdraw', 'revoke', 'ghairi', 'ghairisha', 'take back', 'undo'],
+    CANCEL: ['cancel', 'withdraw request', 'withdraw the request', 'withdraw my request', 'withdraw invite', 'revoke', 'ghairi', 'ghairisha', 'take back', 'undo'],
     ADDV: ['add', 'ongeza', 'nongeza', 'make friends with', 'be friends with', 'befriend', 'kuwa rafiki na', 'tuma ombi', 'mtumie ombi', 'send request to', 'send a request to', 'send friend request to', 'send a friend request to', 'friend request to'],
     REMOVE_STRONG: ['unfriend', 'get rid of', 'stop being friends with', 'mwondoe', 'sitaki kuwa rafiki na', 'toa rafiki', 'futa rafiki', 'delete friend', 'remove friend'],
     LETV: ['let'],
@@ -32,7 +34,7 @@
     REMOVE_WEAK: ['remove', 'delete', 'ondoa', 'futa', 'toa'],
     SEARCHV: ['search', 'find', 'look for', 'looking for', 'tafuta', 'nitafutie', 'nitafutie', 'tafutia'],
     REFRESHV: ['refresh', 'reload', 'update', 'sasisha', 'upya', 'pakia upya', 'leta upya'],
-    SHOWV: ['go into', 'enter', 'ingia kwenye', 'ingia', 'jump into', 'watch', 'show', 'open', 'view', 'see', 'display', 'go to', 'take me to', 'onyesha', 'nionyeshe', 'onyeshe', 'fungua', 'angalia', 'nipeleke', 'tazama', 'nipe'],
+    SHOWV: ['check', 'look at', 'pull up', 'bring up', 'let me see', 'take a look at', 'go into', 'enter', 'ingia kwenye', 'ingia', 'jump into', 'watch', 'show', 'open', 'view', 'see', 'display', 'go to', 'take me to', 'onyesha', 'nionyeshe', 'onyeshe', 'fungua', 'angalia', 'nipeleke', 'tazama', 'nipe'],
     READV: ['sikia', 'nisikie', 'kusikia', 'nisikilize', 'read', 'list', 'tell me', 'who are', 'soma', 'nisomee', 'taja', 'niambie', 'orodhesha', 'nitajie'],
     WHO: ['whose', 'which person', 'who', 'nani', 'wapi'],
     ASKISH: ['is there', 'are there', 'do i have', 'have i got', 'have i', 'any', 'anyone', 'someone', 'somebody', 'kuna', 'je kuna', 'nimepata', 'nina', 'mtu', 'yeyote', 'new', 'mpya', 'check', 'angalia', 'kagua', 'tell me'],
@@ -42,7 +44,7 @@
     GROUPW: ['group', 'groups', 'kikundi', 'vikundi'],
 
     // money
-    BAL: ['pesa zangu zimebaki', 'pesa zilizobaki', 'pesa nilizonazo', 'nimebakiwa na pesa ngapi', 'balance', 'salio', 'bal', 'how much money', 'how much do i have', 'how much have i got', 'pesa ngapi', 'nina pesa ngapi', 'nina kiasi gani', 'pesa zangu ngapi', 'kiasi kilichobaki', 'money in my wallet', 'money do i have', 'pochi ina'],
+    BAL: ['money status', 'wallet status', 'how much is in my wallet', 'how much is in my account', 'what is in my wallet', 'my money status', 'hali ya pesa', 'pesa zangu zimebaki', 'pesa zilizobaki', 'pesa nilizonazo', 'nimebakiwa na pesa ngapi', 'balance', 'salio', 'bal', 'how much money', 'how much do i have', 'how much have i got', 'pesa ngapi', 'nina pesa ngapi', 'nina kiasi gani', 'pesa zangu ngapi', 'kiasi kilichobaki', 'money in my wallet', 'money do i have', 'pochi ina'],
     TXN: ['what i paid', 'what i have paid', 'payments i made', 'nililolipa', 'malipo yangu', 'my payments', 'transaction', 'transactions', 'miamala', 'muamala', 'statement', 'recent payments', 'last payments', 'recent transactions', 'malipo ya hivi karibuni', 'historia ya malipo', 'payment history', 'history'],
     RECV: ['received', 'receive', 'got paid', 'came in', 'imeingia', 'nimepokea', 'nilipokea', 'pokea', 'nimepewa', 'nimetumiwa', 'wamenitumia', 'incoming', 'income'],
     SPENT: ['spent', 'spend', 'spending', 'nimetumia', 'nilitumia', 'matumizi', 'nimelipa', 'nimetoa', 'went out'],
@@ -53,7 +55,7 @@
     QW: ['what', 'which', 'anything', 'everything', 'something', 'zipi', 'gani', 'nini', 'zipi'],
     MYW: ['my', 'mine', 'yangu', 'zangu', 'langu', 'wangu', 'yetu', 'zetu', 'our', 'what is', 'whats', 'what are', 'how much', 'how many', 'nini', 'gani'],
     MONEYW: ['money', 'pesa', 'cash', 'shillings', 'shilingi', 'bob', 'ksh', 'kes', 'elfu', 'mia', 'hela'],
-    CHAMA: ['chama', 'chamas', 'michango', 'contribution', 'contributions', 'merry go round', 'table banking', 'mchango'],
+    CHAMA: ['circle', 'circles', 'money circle', 'money circles', 'chama', 'chamas', 'michango', 'contribution', 'contributions', 'merry go round', 'table banking', 'mchango'],
     MONTH: ['month', 'mwezi', 'this month', 'mwezi huu', 'monthly'],
     OWE: ['outstanding', 'owe', 'owing', 'owes', 'unpaid', 'not paid', 'hasnt paid', 'havent paid', 'hawajalipa', 'hajalipa', 'bado hawajalipa', 'haijalipwa', 'defaulters', 'wanadaiwa', 'deni', 'madeni'],
     AIRTIME: ['airtime', 'recharge', 'top up', 'topup', 'credo', 'bundles', 'data bundles', 'buy airtime', 'nunua airtime', 'bundles za data'],
@@ -100,8 +102,8 @@
     SETTINGSW: ['settings', 'setting', 'mipangilio', 'mpangilio'],
     SECTION_PROFILE: ['profile', 'wasifu'], SECTION_SECURITY: ['security', 'usalama'], SECTION_PRIVACY: ['privacy', 'faragha'], SECTION_NOTIF: ['notifications', 'notification', 'arifa'],
     SECTION_APPEAR: ['appearance', 'theme', 'mwonekano', 'mandhari'], SECTION_STORAGE: ['storage', 'data usage', 'hifadhi'], SECTION_ADV: ['advanced', 'ya juu'], SECTION_CHAT: ['chat', 'chats', 'mazungumzo'],
-    DARK: ['dark mode', 'dark theme', 'go dark', 'hali ya giza', 'mandhari ya giza', 'giza mode'],
-    LIGHT: ['light mode', 'light theme', 'go light', 'hali ya mwanga', 'mandhari ya mwanga', 'mwanga mode'],
+    DARK: ['make it dark', 'change to dark', 'change theme to dark', 'switch to dark', 'theme to dark', 'turn dark', 'night mode', 'dark please', 'dark colours', 'dark colors', 'dark mode', 'dark theme', 'go dark', 'hali ya giza', 'mandhari ya giza', 'giza mode'],
+    LIGHT: ['make it light', 'change to light', 'change theme to light', 'switch to light', 'theme to light', 'day mode', 'bright mode', 'light please', 'light mode', 'light theme', 'go light', 'hali ya mwanga', 'mandhari ya mwanga', 'mwanga mode'],
     SETTINGNAME: ['notification', 'notifications', 'arifa', 'read receipts', 'read receipt', 'last seen', 'typing indicator', 'typing indicators', 'online status', 'sound', 'sounds', 'vibration', 'previews', 'preview', 'autoplay', 'auto download', 'data saver', 'sauti', 'mtetemo'],
     TURNON: ['turn on', 'switch on', 'enable', 'washa', 'weka on'],
     TURNOFF: ['turn off', 'switch off', 'disable', 'zima', 'weka off'],
@@ -319,6 +321,7 @@
     // ── Friends ──
     R('friends.accept', ['ACCEPT'], { not: ['DECLINE', 'CANCEL', 'SEARCHV'], boost: ['REQLIKE', 'FRIEND'], w: 1.5, slots: function (t) { var n = nameOf(t, ['ACCEPT']); return n ? { name: n } : null; } }),
     R('friends.accept', ['LETV', 'INW', 'FRIEND'], { not: ['DECLINE', 'CANCEL', 'SEARCHV', 'SHOWV', 'READV', 'COUNTQ', 'DISCOVER', 'NEARBY', 'GROUPW', 'REMOVE_ALT', 'REMOVE_STRONG', 'SENT', 'MONEYW', 'PRODUCTW'], w: 1.2, slots: function (t) { var n = nameOf(t, ['LETV', 'INW']); return n ? { name: n } : null; } }),   // "let John in as my friend"
+    R('friends.accept', ['LETV', 'INW'], { onlyPage: 'friends', not: ['DECLINE', 'CANCEL', 'SEARCHV', 'SHOWV', 'READV', 'COUNTQ', 'DISCOVER', 'NEARBY', 'GROUPW', 'REMOVE_ALT', 'REMOVE_STRONG', 'SENT', 'MONEYW', 'PRODUCTW'], w: 1.1, slots: function (t) { var n = nameOf(t, ['LETV', 'INW']); return n ? { name: n } : null; } }),
     R('friends.decline', ['DECLINE'], { not: ['ACCEPT', 'CANCEL'], boost: ['REQLIKE', 'FRIEND'], w: 1.5, slots: function (t) { var n = nameOf(t, ['DECLINE']); return n ? { name: n } : null; } }),
     R('friends.cancel', ['CANCEL'], { not: ['ACCEPT', 'DECLINE', 'ORD', 'EXPV'], boost: ['SENT', 'REQLIKE', 'FRIEND'], w: 1.4, slots: function (t) { var n = nameOf(t, ['CANCEL']); return n ? { name: n } : null; } }),
     R('friends.add', ['ADDV', 'FRIEND'], { not: ['ACCEPT', 'DECLINE', 'CANCEL', 'PRODUCTW'], w: 2.2, slots: function (t) { var n = nameOf(t, ['ADDV']); return n ? { name: n } : null; } }),
@@ -336,10 +339,10 @@
     R('friends.read_friends', ['READV', 'FRIEND'], { not: ['REQ', 'GROUPW', 'COUNTQ', 'REMOVE_WEAK', 'REMOVE_STRONG', 'ADDV', 'ACCEPT', 'DECLINE', 'CANCEL'], w: 2.2 }),
     R('friends.read_requests', ['READV', 'REQ'], { not: ['PAYREQ', 'ORD'], boost: ['FRIEND'], w: 2.2 }),
     R('friends.read_requests', ['WHO', 'REQLIKE'], { not: ['PAYREQ', 'ORD', 'SENT', 'ASKISH'], w: 2.2 }),
-    R('friends.open_tab', ['SHOWV', 'FRIEND'], { not: ['REQ', 'SENT', 'DISCOVER', 'NEARBY', 'GROUPW', 'REMOVE_WEAK', 'REMOVE_STRONG', 'ADDV', 'ACCEPT', 'DECLINE', 'CANCEL'], fixed: { tab: 'friends' }, w: 2 }),
-    R('friends.open_tab', ['SHOWV', 'REQ'], { not: ['SENT', 'PAYREQ', 'ORD'], boost: ['FRIEND'], fixed: { tab: 'requests' }, w: 2 }),
-    R('friends.open_tab', ['REQ', 'SENT'], { not: ['PAYREQ', 'ORD', 'ACCEPT', 'DECLINE', 'CANCEL', 'ADDV', 'REMOVE_STRONG'], boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'sent' }, w: 2.3 }),
-    R('friends.open_tab', ['DISCOVER'], { not: ['GROUPW'], boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'discover' }, w: 1.6 }),
+    R('friends.open_tab', ['SHOWV', 'FRIEND'], { not: ['COUNTQ', 'REQ', 'SENT', 'DISCOVER', 'NEARBY', 'GROUPW', 'REMOVE_WEAK', 'REMOVE_STRONG', 'ADDV', 'ACCEPT', 'DECLINE', 'CANCEL'], fixed: { tab: 'friends' }, w: 2 }),
+    R('friends.open_tab', ['SHOWV', 'REQ'], { not: ['COUNTQ', 'SENT', 'PAYREQ', 'ORD'], boost: ['FRIEND'], fixed: { tab: 'requests' }, w: 2 }),
+    R('friends.open_tab', ['REQ', 'SENT'], { not: ['COUNTQ', 'PAYREQ', 'ORD', 'ACCEPT', 'DECLINE', 'CANCEL', 'ADDV', 'REMOVE_STRONG'], boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'sent' }, w: 2.3 }),
+    R('friends.open_tab', ['DISCOVER'], { not: ['COUNTQ', 'GROUPW'], boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'discover' }, w: 1.6 }),
     R('friends.open_tab', ['DISCOVER', 'GROUPW'], { boost: ['SHOWV'], fixed: { tab: 'groups' }, w: 2.3 }),
     R('friends.open_tab', ['NEARBY'], { boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'nearby' }, w: 1.4 }),
 
@@ -354,6 +357,10 @@
     R('money.chama_outstanding', ['CHAMA', 'OWE'], { w: 2.4 }),
     R('money.chama_outstanding', ['WHO', 'CHAMA'], { not: ['MONTH'], boost: ['OWE'], w: 2.1 }),
     R('money.open_tab', ['WALLET', 'SHOWV'], { not: ['BAL', 'SENDV', 'AIRTIME', 'GOALS', 'CHAMA', 'PAYREQ', 'PAYLATER', 'ACTIVITY', 'TXN', 'RECV', 'SPENT', 'MONEYQ'], fixed: { tab: 'wallet' }, w: 1.8 }),
+    R('money.open_tab', ['WDRAW'], { not: ['SENDV', 'GOALS', 'CHAMA', 'REQ'], fixed: { tab: 'wallet' }, w: 2 }),
+    R('money.open_tab', ['TOPUP'], { not: ['SENDV', 'GOALS'], fixed: { tab: 'wallet' }, w: 2.6 }),
+    R('money.open_tab', ['REQ'], { onlyPage: 'money', not: ['FRIEND', 'AIRTIME', 'SENT', 'ACCEPT', 'DECLINE', 'CANCEL'], fixed: { tab: 'requests' }, w: 2.4 }),
+    R('money.open_tab', ['CHAMA'], { cue: true, not: ['MONTH', 'OWE', 'WHO', 'GROUPW', 'SHOWV'], fixed: { tab: 'circles' }, w: 1.9 }),
     R('money.open_tab', ['CHAMA', 'SHOWV'], { not: ['MONTH', 'OWE', 'WHO', 'GROUPW'], fixed: { tab: 'circles' }, w: 2 }),
     R('money.open_tab', ['GOALS'], { cue: true, boost: ['SHOWV', 'WALLET'], not: ['SENDV'], fixed: { tab: 'goals' }, w: 1.6 }),
     R('money.open_tab', ['PAYREQ'], { boost: ['SHOWV'], fixed: { tab: 'requests' }, w: 1.9 }),
@@ -439,7 +446,7 @@
     R('duka.open_tab', ['SHOWV', 'SCREENW'], { not: ['FRIEND', 'MSGW', 'SETTINGSW', 'GAMEW', 'STATUSW'], w: 2.9, slots: function (t) { var k = dukaTabOf(t); return k ? { tab: k } : null; } }),
     R('duka.open_tab', ['SHOWV'], { not: ['FRIEND', 'MSGW', 'SETTINGSW', 'GAMEW', 'STATUSW', 'DEBT', 'REPORTW', 'STOCKW', 'LOW', 'COUNTQ', 'MONEYQ', 'SPENT'], w: 1.6, slots: function (t) { if (amountOf(t)) return null; var k = dukaTabOf(t, true); return k ? { tab: k } : null; } }),
     // ── DUKA SMART ──
-    R('duka.sale', ['SALEV'], { not: ['MONEYQ'], boost: ['PRODUCTW'], w: 1.8, slots: function (t) {
+    R('duka.sale', ['SALEV'], { not: ['MONEYQ', 'SHOWV', 'QW', 'COUNTQ'], boost: ['PRODUCTW'], w: 1.8, slots: function (t) {
       var pay = /\b(?:mpesa|lipa na mpesa)\b/.test(t) ? 'mpesa' : /\b(?:credit|on credit|mkopo|deni|kwa deni)\b/.test(t) ? 'credit' : /\b(?:cash|taslimu|pesa taslimu)\b/.test(t) ? 'cash' : null;
       var it = words(strip(t, ['SALEV', 'STOP']).replace(/\b(?:mpesa|lipa na mpesa|on credit|credit|mkopo|kwa deni|taslimu|pesa taslimu|cash|by|via)\b/g, ' '));
       return it ? { items_text: it, payment: pay } : null; } }),
@@ -462,6 +469,8 @@
     R('duka.report', ['REPORTW', 'SHOWV'], { not: ['PAST', 'SALEV', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'FRIEND', 'REQ'], boost: ['TODAY', 'WEEK', 'MONTH'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2.2 }),
     R('duka.report', ['REPORTW', 'WEEK'], { not: ['PAST', 'SALEV', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2 }),
     R('duka.report', ['REPORTW', 'MONTH'], { not: ['PAST', 'SALEV', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT', 'CHAMA'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2 }),
+    R('duka.open_tab', ['SALEV', 'SHOWV', 'PAST'], { not: ['EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT'], fixed: { tab: 'sales' }, w: 2.6 }),
+    R('duka.report', ['SALEV', 'SHOWV'], { not: ['PAST', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2.4 }),
     R('duka.report', ['SALEV', 'MONEYQ'], { not: ['PAST', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2.1 }),
     R('duka.report', ['REPORTW', 'TODAY'], { not: ['PAST', 'SALEV', 'EXPV', 'STOCKW', 'LOW', 'DEBT', 'SENDV', 'SPENT'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2 }),
     R('duka.debts', ['DEBT'], { not: ['CHAMA', 'ADDP', 'FRIEND'], boost: ['WHO', 'MONEYQ', 'CUST'], w: 1.7, slots: function (t) {
@@ -492,6 +501,7 @@
    * ("money" on the DUKA screen is the shop's Money tab, but anywhere else it is the wallet and is left to the normal rules).
    * TO ADD A WORD: add it to a regex below. The whole utterance (after "please", "show", "open"...) must be that word, so sentences are never hijacked. */
   var BARE_TOPICS = [
+    { re: /^(?:money|pesa|fedha|finance)$/, id: 'duka.open_tab', slots: { tab: 'money' }, page: 'duka' },
     { re: /^(?:sell|selling|uza|kuuza|pos|point of sale|till|cashier)$/, id: 'duka.open_tab', slots: { tab: 'sell' }, any: true },
     { re: /^(?:products?|bidhaa|bidhaa zangu|catalogue|catalog)$/, id: 'duka.open_tab', slots: { tab: 'products' }, any: true },
     { re: /^(?:sales|mauzo|profit|faida|takings)$/, id: 'duka.report', slots: { period: 'today' }, any: true },
