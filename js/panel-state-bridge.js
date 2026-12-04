@@ -357,6 +357,7 @@
             var page = normalizeModule(window.__currentPage || 'messages');
             var screen = 'sidebar';
             var data = {};
+            var ps = (window.__kynPanelState && window.__kynPanelState[page]) || null;
 
             if (page === 'tools') {
                 screen = String(window.__toolsCurrentPage || 'home');

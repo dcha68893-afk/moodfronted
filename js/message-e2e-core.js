@@ -79,8 +79,23 @@
   // *version numbers*, user ids, booleans, and error name/message strings —
   // by construction (those are the only things read off the envelope for
   // logging purposes), not by after-the-fact filtering.
+  const _onceLogged = new Set();
+  function _logOnce(key, fn) {
+    if (_onceLogged.has(key)) return;
+    if (_onceLogged.size > 500) _onceLogged.clear();
+    _onceLogged.add(key);
+    try { fn(); } catch (_) {}
+  }
   function _diagLog(stage, meta) {
-    try { console.log(`[MessageE2E:${stage}]`, meta || ''); } catch (_) {}
+    try {
+      // Failures for the same message repeat on every re-render/retry; log each one only once.
+      if (stage === 'V3_DECRYPT_REFUSED_OWN_MESSAGE' || stage === 'V2_FALLBACK_ALSO_FAILED') {
+        const k = stage + ':' + (meta && meta.msgId);
+        if (_onceLogged.has(k)) return;
+        _logOnce(k, () => {});
+      }
+      console.log(`[MessageE2E:${stage}]`, meta || '');
+    } catch (_) {}
   }
   function _errInfo(e) { return { name: e?.name || 'Error', reason: e?.message || String(e || 'unknown error') }; }
 
@@ -874,7 +889,7 @@
           const mine = I()?.keyId;
           if (env.rkid && mine) keyNote = String(env.rkid) === String(mine) ? 'recipient-key: matches this device' : `recipient-key: MISMATCH (sender used ${env.rkid}, this device holds ${mine})`;
         } catch (_) {}
-        console.log(`[MessageE2E] Message ${msgIdForLog ?? '(unknown id)'}: ❌ FAILED — V3: ${v3Reason} | V2 fallback: ${v2Reason} | ${keyNote}`);
+        _logOnce('fail3:' + msgIdForLog, () => console.log(`[MessageE2E] Message ${msgIdForLog ?? '(unknown id)'}: ❌ FAILED — V3: ${v3Reason} | V2 fallback: ${v2Reason} | ${keyNote}`));
         const combined = new Error(`Double Ratchet (v3) decrypt failed: ${v3Reason} — legacy (v2) fallback also failed: ${v2Reason}`);
         combined.v3Reason = v3Reason;
         combined.v2Reason = v2Reason;
@@ -889,7 +904,7 @@
     try {
       v2Plaintext = await decryptEnvelope(env, peerUserId, isOwnMessage, msgIdForLog);
     } catch (v2Err) {
-      console.log(`[MessageE2E] Message ${msgIdForLog ?? '(unknown id)'}: ❌ FAILED — V2 (only; no V3 envelope): ${v2Err?.message || v2Err}`);
+      _logOnce('fail2:' + msgIdForLog, () => console.log(`[MessageE2E] Message ${msgIdForLog ?? '(unknown id)'}: ❌ FAILED — V2 (only; no V3 envelope): ${v2Err?.message || v2Err}`));
       throw v2Err;
     }
     if (msgIdForLog) decryptVersionByMsgId.set(String(msgIdForLog), 'v2');
