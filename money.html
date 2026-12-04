@@ -123,6 +123,17 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
 .safety{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;font-size:11.5px}.safety span{flex:1}.safety button{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;width:28px;height:28px;border-radius:50%;cursor:pointer;flex:0 0 auto}
 .hero .hl-label{display:none!important}
 .hero .refresh{display:flex;align-items:center;justify-content:center;padding:0}
+/* chama list card: one tap opens the chama; features live inside */
+.cc .ccgo{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;font-weight:700;color:#16a34a}
+.hubh{font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted,#64748b);margin:14px 2px 8px}
+.hub{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.hubt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 10px;color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;min-width:0}
+.hubt:active{transform:scale(.97)}
+.hubt .hi{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;margin-bottom:6px;box-shadow:0 4px 10px rgba(0,0,0,.18)}
+.hubt b{font-size:13px;line-height:1.15;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.hubt small{font-size:11px;opacity:.7;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:560px){.hub{grid-template-columns:repeat(4,1fr)}}
+#cmManageBtn{display:none!important}
 </style>
 <link rel="stylesheet" href="/css/chama-management.css">
 </head>
@@ -459,7 +470,7 @@ function viewCircles(){
     +(c.purpose?'<div class="row-sub" style="margin-top:8px">'+esc(c.purpose)+'</div>':'')
     +(t>0?'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta"><span>'+money(got)+' collected</span><span>'+pct+'% of '+money(t)+'</span></div>':'<div class="meta" style="margin-top:10px"><span>'+money(got)+' collected</span><span>No target set</span></div>')
     +((hasRot||hasGrp)?'<div class="tags">'+(hasRot?'<span class="chip ok"><i class="fas fa-rotate"></i> Rotation on</span>':'')+(hasGrp?'<span class="chip owner"><i class="fas fa-comments"></i> Group chat</span>':'')+'</div>':'')
-    +'<div class="btns"><button class="primary small" data-act="contribute" data-id="'+esc(c.id)+'" type="button"><i class="fas fa-coins"></i> Contribute</button><button class="secondary small" data-act="circle" data-id="'+esc(c.id)+'" type="button"><i class="fas fa-folder-open"></i> Open chama</button><button class="secondary small" data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(c.id)+'" type="button"><i class="fas fa-sliders-h"></i> Manage</button></div></div>'}).join('')+'<div style="text-align:center"><button class="secondary" data-act="newCircle" type="button">+ New circle</button></div>'}
+    +'<div class="ccgo"><span>Open chama</span><i class="fas fa-chevron-right"></i></div></div>'}).join('')+'<div style="text-align:center"><button class="secondary" data-act="newCircle" type="button">+ New circle</button></div>'}
 function viewRequests(){
   var seg='<div class="seg"><button data-act="seg:in" class="'+(S.reqSeg==='in'?'on':'')+'" type="button">Received ('+S.incoming.length+')</button><button data-act="seg:out" class="'+(S.reqSeg==='out'?'on':'')+'" type="button">Sent ('+S.outgoing.length+')</button></div>';
   var list=S.reqSeg==='in'?S.incoming:S.outgoing;
@@ -579,6 +590,24 @@ function subMembers(d){var members=d.members||[],guests=d.guests||[],fixed=fixed
    +(d.isOwner?'<div style="margin:4px 0 10px;text-align:center"><button class="secondary small" data-act="panelSettings" type="button"><i class="fas fa-user-plus"></i>&nbsp; Add members &amp; reminders</button></div>':'')
    +(guests.length?'<div class="sec"><h4>Cash / goods from non-members</h4></div><div class="card" style="padding:2px 14px">'+guests.map(function(g){return '<div class="row" style="padding:10px 0"><div class="ico" style="width:40px;height:40px;background:#f59e0b;border-radius:50%;font-size:14px">'+initial(g.name)+'</div><div class="mid"><div class="row-title">'+esc(g.name)+'</div><div class="row-sub">Cash / goods'+(g.items&&g.items.length?' · '+esc(g.items.join(', ')):'')+'</div></div><div class="amt" style="color:#16a34a">'+money(g.contributed)+'</div></div>'}).join('')+'</div>':'')}
 function subHistory(d){return '<div class="sec" style="margin-top:0"><h4>Contributions</h4></div>'+contribList(d,30)}
+/* ---------- chama hub: every feature visible as a tile the moment a chama is opened ---------- */
+function hubTile(ic,color,label,sub,attrs){return '<button class="hubt" type="button" '+attrs+'><span class="hi" style="background:'+color+'"><i class="fas fa-'+ic+'"></i></span><b>'+label+'</b><small>'+sub+'</small></button>'}
+function hubGrid(d){var id=esc(d.circle.id),mg=function(t){return 'data-act="manageChama" data-cm="open-circle" data-circle-id="'+id+'" data-cm-open-tab="'+t+'"'};
+  var fixed=fixedOf(d);
+  var use=hubTile('coins','#16a34a','Contribute',fixed?money(fixed):'Pay your share','data-act="contribute" data-id="'+id+'"')
+   +hubTile('rotate','#0ea5e9','Rotation','Who receives','data-act="sub:rotation"')
+   +hubTile('users','#6366f1','Members',((d.members||[]).length)+' in chama','data-act="sub:members"')
+   +hubTile('clock-rotate-left','#64748b','History','Contributions','data-act="sub:history"')
+   +(d.groupChatId?hubTile('comments','#14b8a6','Group chat','Talk to members','data-act="groupView"'):'');
+  var man=hubTile('vote-yea','#0f766e','Approvals','Votes & requests',mg('governance'))
+   +hubTile('hand-holding-dollar','#f59e0b','Loans','Apply & repay',mg('loans'))
+   +hubTile('bullseye','#ef4444','Funds & goals','Savings targets',mg('funds'))
+   +hubTile('calendar-days','#8b5cf6','Meetings','Schedule & minutes',mg('meetings'))
+   +hubTile('chart-line','#2563eb','Insights','Trends',mg('insights'))
+   +hubTile('chart-bar','#0891b2','Reports','Income & expenses',mg('reports'))
+   +hubTile('layer-group','#475569','More tools','Other records',mg('operations'))
+   +(d.isOwner?hubTile('clipboard-list','#be185d','Audit trail','Who did what',mg('audit'))+hubTile('sliders','#334155','Settings','Members & rules','data-act="panelSettings"'):'');
+  return '<div class="hubh">Chama actions</div><div class="hub">'+use+'</div><div class="hubh">Manage your chama</div><div class="hub">'+man+'</div>'}
 function drawMain(d){
   var c=d.circle,t=Number(c.targetAmount||0),tot=d.totals||{},got=Number(tot.collected!=null?tot.collected:(c.collectedAmount||0)),pct=t>0?Math.min(100,Math.round(got/t*100)):0;
   var members=d.members||[],fixed=fixedOf(d),ct=CT[c.type]||CT.other,rot=d.rotation||{};
@@ -589,7 +618,7 @@ function drawMain(d){
   var tabs=[['overview','Overview'],['rotation','Rotation'],['members','Members'],['history','History']];
   var subt='<div class="subt">'+tabs.map(function(x){return '<button data-act="sub:'+x[0]+'" class="'+(P.sub===x[0]?'on':'')+'" type="button">'+x[1]+'</button>'}).join('')+'</div>';
   var body=P.sub==='rotation'?subRotation(d):(P.sub==='members'?subMembers(d):(P.sub==='history'?subHistory(d):subOverview(d)));
-  $('pBody').innerHTML=hero+recvLine(d)+chatActions(d)+subt+body;
+  $('pBody').innerHTML=hero+recvLine(d)+hubGrid(d)+chatActions(d)+subt+body;
   $('pFoot').innerHTML='<button class="secondary" data-act="closePanel" type="button">Close</button><button class="primary" data-act="contribute" data-id="'+esc(c.id)+'" type="button">'+(fixed?'Contribute '+money(fixed):'Contribute')+'</button>'}
 /* ---------- chama <-> group module ---------- */
 function openGroupChat(compose){var g=P.d&&P.d.groupChatId;

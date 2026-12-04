@@ -23,7 +23,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function kes(n){return 'KSh '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:2})}
 function toast(s,bad){var t=$('cmToast');t.textContent=s;t.className='cm-toast show'+(bad?' bad':'');clearTimeout(toast.timer);toast.timer=setTimeout(function(){t.className='cm-toast'},3600)}
 function request(path,body,method){return api('/chama-management/circles/'+encodeURIComponent(circleId)+path,{method:method||'POST',body:JSON.stringify(body||{})})}
-function open(id){circleId=id;tab='overview';root=$('cmWorkspace');root.classList.add('open');document.body.classList.add('cm-lock');refresh()}
+function open(id,t){circleId=id;tab=t||'overview';data=null;report=null;root=$('cmWorkspace');root.classList.add('open');document.body.classList.add('cm-lock');refresh()}
 function close(){if(root)root.classList.remove('open');document.body.classList.remove('cm-lock')}
 async function refresh(){var dp='/chama-management/circles/'+encodeURIComponent(circleId)+'/dashboard',c0=cget(dp);if(c0&&c0.circle){data=c0;try{draw()}catch(_){}}try{data=await api(dp);if(tab==='reports')report=await api('/chama-management/circles/'+encodeURIComponent(circleId)+'/report');if(tab==='audit'){var ar=await api('/chama-management/circles/'+encodeURIComponent(circleId)+'/audit');data.audit=ar.events||[]}if(tab==='operations'){var ex=await api('/chama-management/circles/'+encodeURIComponent(circleId)+'/extended');data.extended=ex.records||[]}if(tab==='insights')data.insights=await api('/chama-management/circles/'+encodeURIComponent(circleId)+'/insights');draw()}catch(e){if(data&&data.circle){try{draw()}catch(_){}return}$('cmContent').innerHTML='<div class="cm-empty"><b>Could not load Chama management</b><p>'+esc(e.message)+'</p><button data-cm="refresh">Try again</button></div>'}}
 function nav(){return [['overview','fa-chart-pie','Overview'],['governance','fa-vote-yea','Approvals'],['loans','fa-hand-holding-dollar','Loans'],['funds','fa-bullseye','Funds & goals'],['meetings','fa-calendar-days','Meetings'],['operations','fa-layer-group','More tools'],['insights','fa-chart-line','Insights'],['reports','fa-chart-bar','Reports'],['audit','fa-clipboard-list','Audit trail']].filter(function(x){return x[0]!=='audit'||['owner','chairperson','treasurer','secretary'].includes(data.role)}).map(function(x){return '<button class="cm-tab '+(tab===x[0]?'active':'')+'" data-cm-tab="'+x[0]+'"><i class="fas '+x[1]+'" aria-hidden="true"></i><span>'+x[2]+'</span></button>'}).join('')}
@@ -119,7 +119,7 @@ document.addEventListener('click',async function(e){var b=e.target.closest('[dat
  if(b.dataset.cmTab){tab=b.dataset.cmTab;refresh();return}
  var a=b.dataset.cm,id=b.dataset.id;
  try{
- if(a==='open-circle'){open(b.dataset.circleId);return}if(a==='close'){close();return}if(a==='refresh'){refresh();return}if(a==='csv'){downloadCsv();return}if(a==='pdf'){window.print();return}
+ if(a==='open-circle'){open(b.dataset.circleId,b.dataset.cmOpenTab);return}if(a==='close'){close();return}if(a==='refresh'){refresh();return}if(a==='csv'){downloadCsv();return}if(a==='pdf'){window.print();return}
  if(a==='vote-request'){await request('/requests/'+id+'/vote',{vote:b.dataset.vote});toast('Vote recorded');await refresh();return}
  if(a==='vote-loan'){await request('/loans/'+id+'/vote',{vote:b.dataset.vote});toast('Vote recorded');await refresh();return}
  if(a==='loan-schedule'){loanSchedule=await api('/chama-management/circles/'+circleId+'/loans/'+id+'/schedule');tab='loans';draw();return}
