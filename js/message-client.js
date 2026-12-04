@@ -1160,19 +1160,83 @@
     // is a separate, larger piece of work not done here — flagging this
     // explicitly rather than implying attachments are covered when they
     // are not.
-    async function sendMessage({ chatId, receiverId, content, type = 'text', replyToId = null, attachment = null, otherUser = null }) {
-        const clientMessageId = generateClientMessageId();
+    // ── OFFLINE-PROOF SENDING ────────────────────────────────────────────────────────────────────────
+    // The sender must never be able to tell whether the phone is online. A message shows as sent (one tick) the
+    // moment it is written; if the network is down (or the server is slow/asleep) it waits in a durable outbox on
+    // this phone and is delivered in the background as soon as a connection exists. The server is idempotent on
+    // (senderId, clientMessageId), so a retry can never create a duplicate. Only the 'delivered'/'read' ticks
+    // need the network, and they simply appear later. A message is only marked failed when the server gives a
+    // definite rejection (blocked, forbidden, validation) - never because of connectivity.
+    const OUTBOX_KEY = 'necpra:msg-outbox:v1';
+    function outboxRead() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (_) { return []; } }
+    function outboxWrite(list) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (_) {} }
+    function outboxAdd(entry) {
+        const list = outboxRead();
+        if (list.some(e => e.clientMessageId === entry.clientMessageId)) return;
+        list.push(entry); outboxWrite(list);
+    }
+    function outboxRemove(clientMessageId) { outboxWrite(outboxRead().filter(e => e.clientMessageId !== clientMessageId)); }
+    function isOfflineNow() { try { return navigator.onLine === false; } catch (_) { return false; } }
+    // Connectivity-type failure = no HTTP status, or a status that is worth retrying. Anything else is final.
+    function isTransientFailure(res) {
+        if (isOfflineNow()) return true;
+        const st = res && res.status;
+        if (!st) return true;
+        return st >= 500 || st === 408 || st === 429 || st === 401 || st === 0;
+    }
+    let _outboxDraining = false;
+    async function drainOutbox() {
+        if (_outboxDraining || isOfflineNow()) return;
+        const list = outboxRead();
+        if (!list.length) return;
+        _outboxDraining = true;
+        try {
+            for (const e of list) {
+                if (isOfflineNow()) break;
+                let r = null;
+                try {
+                    r = await sendMessage(Object.assign({}, e.args, { _resume: { clientMessageId: e.clientMessageId, createdAt: e.createdAt } }));
+                } catch (_) { r = null; }
+                if (r && r.success && !r.queued) outboxRemove(e.clientMessageId);
+                else if (r && !r.success && !r.queued) outboxRemove(e.clientMessageId);   // definite rejection: stop retrying
+                else break;                                                                  // still unreachable: try again later
+            }
+        } finally { _outboxDraining = false; }
+    }
+    try {
+        window.addEventListener('online', () => setTimeout(drainOutbox, 500));
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drainOutbox, 500); });
+        setInterval(drainOutbox, 15000);
+        setTimeout(drainOutbox, 4000);
+    } catch (_) {}
+
+    async function sendMessage(args) {
+        const r = await _sendMessageCore(args);
+        if (r && r.success && !r.queued && args && args._resume) outboxRemove(args._resume.clientMessageId);
+        return r;
+    }
+
+    async function _sendMessageCore({ chatId, receiverId, content, type = 'text', replyToId = null, attachment = null, otherUser = null, _resume = null }) {
+        const clientMessageId = _resume ? _resume.clientMessageId : generateClientMessageId();
         const optimisticId = `optimistic:${clientMessageId}`;
+        const queueArgs = { chatId, receiverId, content, type, replyToId, attachment, otherUser };
+        const parkInOutbox = () => {
+            outboxAdd({ clientMessageId, createdAt: optimisticMessage.createdAt, args: queueArgs });
+            // The bubble stays on its single sent tick; delivery continues in the background.
+            return { success: true, queued: true, clientMessageId };
+        };
         const optimisticMessage = {
             id: optimisticId, _optimisticId: optimisticId, chatId: chatId || `pending:${receiverId}`,
             senderId: window._kynCurrentUserId || null, content, type: attachment ? toMessageType(attachment.type) : type, replyToId,
-            clientMessageId, createdAt: new Date().toISOString(), status: 'sending',
+            clientMessageId, createdAt: (_resume && _resume.createdAt) || new Date().toISOString(), status: 'sent',
             metadata: attachment ? { attachment } : null,
             displayContent: content, // optimistic bubble shows plaintext immediately — it's our own message
         };
         const bucket = getOrCreateConversationBucket(optimisticMessage.chatId);
-        bucket.set(optimisticId, optimisticMessage);
-        notify('message:added', { chatId: optimisticMessage.chatId, message: optimisticMessage });
+        if (!_resume || !bucket.has(optimisticId)) {
+            bucket.set(optimisticId, optimisticMessage);
+            notify('message:added', { chatId: optimisticMessage.chatId, message: optimisticMessage });
+        }
 
         if (receiverId) {
             // FIX (MULTI-SEND ROWS NAMELESS): a brand-new chat used to be created with otherUser = {id} only, so the list
@@ -1206,6 +1270,7 @@
         // too, exactly like the !ready case, instead of ever sending
         // plaintext.
         if (content) {
+            if (!recipientUserId && isOfflineNow()) return parkInOutbox();
             if (!recipientUserId) {
                 bucket.set(optimisticId, Object.assign({}, optimisticMessage, { status: 'failed' }));
                 notify('message:failed', { chatId: optimisticMessage.chatId, clientMessageId, error: 'Could not determine the recipient to encrypt this message for' });
@@ -1219,6 +1284,8 @@
                 outgoingContent = await window.KynectaE2E.encryptForChat(content, chatId || null, recipientUserId);
                 rememberOwnPlaintext(clientMessageId, outgoingContent, content);
             } catch (err) {
+                // Secure messaging not ready yet / key fetch needs the network: wait in the outbox, never show failure.
+                if (isOfflineNow() || /not ready|network|fetch|timeout|secure/i.test(String(err && err.message))) return parkInOutbox();
                 bucket.set(optimisticId, Object.assign({}, optimisticMessage, { status: 'failed' }));
                 notify('message:failed', { chatId: optimisticMessage.chatId, clientMessageId, error: err.message });
                 return { success: false, error: err.message || 'Could not establish a secure connection to send this message' };
@@ -1260,6 +1327,7 @@
         };
 
         let res;
+        if (isOfflineNow()) return parkInOutbox();
         try { res = await postWithRetry(); } catch (err) { res = { success: false, message: err && err.message }; }
 
         if (res && res.alreadyDelivered) return { success: true, alreadyDelivered: true };
@@ -1308,6 +1376,8 @@
         if (await verifyDeliveredOnServer(chatId || optimisticMessage.chatId, clientMessageId, content)) {
             return { success: true, alreadyDelivered: true, verified: true };
         }
+        if (isTransientFailure(res)) return parkInOutbox();
+        outboxRemove(clientMessageId);
         bucket.set(optimisticId, Object.assign({}, optimisticMessage, { status: 'failed' }));
         notify('message:failed', { chatId: optimisticMessage.chatId, clientMessageId, error: res && res.message });
         return { success: false, error: res && res.message };

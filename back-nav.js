@@ -37,11 +37,23 @@
     // id list, means any current or future modal in those modules (or any
     // other module using the same convention) is covered without needing
     // another one-off id added here.
+    // FIX: a modal that is closed by CSS (display:none in its base rule, shown
+    // by `.open`) used to look "open" here because only the inline style was
+    // checked. Money and DUKA both use that pattern, so they would have been
+    // reported as permanently open. Ask the browser what is really on screen.
+    function _isShown(el) {
+        try {
+            if (!el || el.hidden) return false;
+            var cs = window.getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+            return true;
+        } catch (_) { return false; }
+    }
     function _visibleGenericModal() {
         var els = document.querySelectorAll('.modal:not(.hidden), .modal-overlay:not(.hidden)');
         for (var i = 0; i < els.length; i++) {
             var el = els[i];
-            if (el.style.display !== 'none') return el;
+            if (el.style.display !== 'none' && _isShown(el)) return el;
         }
         return null;
     }
@@ -62,7 +74,7 @@
         try { els = document.querySelectorAll(OPEN_SELECTOR); } catch (_) { return null; }
         for (var i = els.length - 1; i >= 0; i--) {
             var el = els[i];
-            if (el.style.display === 'none' || el.hidden) continue;
+            if (el.style.display === 'none' || el.hidden || !_isShown(el)) continue;
             return el;
         }
         return null;
@@ -117,7 +129,7 @@
             for (var i = 0; i < mutations.length; i++) {
                 var t = mutations[i].target;
                 if (!t || t.nodeType !== 1) continue;
-                if ((t.id && TRACKED_PANELS.indexOf(t.id) !== -1) || t.classList.contains('modal') || t.classList.contains('modal-overlay') || (t.matches && t.matches('.bottom-sheet,.sheet,.drawer,.side-panel,.sidebar,.sub-panel,.overlay,[role="dialog"]'))) {
+                if ((t.id && TRACKED_PANELS.indexOf(t.id) !== -1) || t.classList.contains('modal') || t.classList.contains('modal-overlay') || (t.matches && t.matches('.bottom-sheet,.sheet,.drawer,.side-panel,.sidebar,.sub-panel,.panel,.overlay,[role="dialog"]'))) {
                     _reportPanelStateToParent();
                     return;
                 }
@@ -151,6 +163,16 @@
         // 1. If there's an overlay/modal open, close it first
         var overlay = document.getElementById('groupOSOverlay');
         if (overlay && overlay.style.display !== 'none') { overlay.remove(); return; }
+
+        // 0. A module that owns its own screens (Money, DUKA) closes the
+        // top-most one itself, so its state (open page, scanner, draft) is
+        // cleaned up exactly as its own back arrow would do it.
+        try {
+            if (typeof window.__moduleBackFirst === 'function' && window.__moduleBackFirst() === true) {
+                _reportPanelStateToParent();
+                return;
+            }
+        } catch (_) {}
 
         var panels = TRACKED_PANELS;
         for (var i = 0; i < panels.length; i++) {
@@ -233,6 +255,9 @@
             '[id*="backbtn" i], [id*="back-btn" i], [class*="back-btn" i]'
         );
         if (!btn) return;
+        // Modules with their own working back arrows (Money, DUKA) set this so
+        // one tap never closes two layers.
+        if (window.__moduleOwnsBackButtons === true) return;
         e.preventDefault();
         e.stopPropagation();
         goBack();

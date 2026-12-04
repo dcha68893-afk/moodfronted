@@ -7751,7 +7751,7 @@ sendSessionDataToIframe: function(iframeWindow, iframeId, pageKey) {
       
       // Show success
       this.nativeConsole.log.call(console, 'Network online');
-      this.showErrorToUser('Back online', 'success');
+      /* silent: no connectivity messages */
       
       // Dispatch event safely
       this.dispatchErrorEvent('network-online', errorDetails);

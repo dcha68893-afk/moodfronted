@@ -2524,7 +2524,7 @@ document.addEventListener('click', function (ev) {
   else if (a === 'exRun') exRun(t, t.dataset.k, t.dataset.f);
   else if (/^(gb|ws|fn|adm)[A-Z]/.test(a)) extraAct(a, t, id);
   else if (a === 'retry') { S.loading = true; boot(); }
-  else if (a === 'tab') { S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); }
+  else if (a === 'tab') { if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
   else if (a === 'toggleLow') { S.low = !S.low; refresh(); }
   else if (a === 'addProduct') openAddProduct();
   else if (a === 'saveNewProduct') saveNewProduct(t);
@@ -2846,4 +2846,27 @@ window.__necpraDukaVoice = {
   }
 };
 boot();
+})();
+
+
+/* Hardware/device back inside DUKA: close an open dialog first (running closeModal() so a scanner or draft is cleaned up),
+   then step back through the tabs the user visited, newest first. When nothing is left the shell returns to the screen
+   the user came from. */
+(function () {
+  window.__moduleBackFirst = function () {
+    var m = document.getElementById('modal');
+    if (m && m.classList.contains('open')) { try { closeModal(); if (S.tab === 'pos') render(); } catch (_) { m.classList.remove('open'); } return true; }
+    return false;
+  };
+  window.__moduleBackDepth = function () { return (S.tabStack && S.tabStack.length) || 0; };
+  window.__moduleBackHandler = function () {
+    if (S.tabStack && S.tabStack.length) {
+      S.tab = S.tabStack.pop();
+      try { pset('necpra_duka_tab', S.tab); } catch (_) {}
+      render(); refresh();
+      try { window.__reportBackState && window.__reportBackState(); } catch (_) {}
+      return true;
+    }
+    return false;
+  };
 })();

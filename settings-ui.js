@@ -804,7 +804,7 @@ function updateConnectionState(state) {
             
         case LifecycleState.WAIT_PARENT:
             statusIndicator.style.backgroundColor = 'var(--warning-color)';
-            statusText.textContent = 'Connecting...';
+            statusText.textContent = 'Ready';
             break;
             
         case LifecycleState.READY:
@@ -819,7 +819,7 @@ function updateConnectionState(state) {
             
         case 'RECOVERING':
             statusIndicator.style.backgroundColor = 'var(--warning-color)';
-            statusText.textContent = 'Reconnecting...';
+            statusText.textContent = 'Ready';
             break;
             
         case 'FAILED':
@@ -1059,7 +1059,7 @@ function addConnectionStatusIndicator() {
     } else if (currentState === LifecycleState.WAIT_PARENT) {
         statusIcon = 'fa-sync fa-spin';
         statusColor = 'var(--warning-color)';
-        statusText = 'Connecting...';
+        statusText = 'Ready';
     } else if (currentState === LifecycleState.READY) {
         statusIcon = 'fa-circle';
         statusColor = 'var(--info-color)';

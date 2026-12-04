@@ -763,4 +763,23 @@ load(); })();
 </script>
 <script>(function(){var K='necpra.money.safety.v1',b=document.getElementById('safety'),x=document.getElementById('safetyX');if(!b)return;try{var t=Number(localStorage.getItem(K)||0);if(t&&Date.now()-t<6048e5)b.style.display='none'}catch(_){}if(x)x.addEventListener('click',function(){b.style.display='none';try{localStorage.setItem(K,String(Date.now()))}catch(_){}})})();</script>
 <script src="/js/voice/necpra-voice-engine.js"></script><script src="/js/voice/necpra-voice-ui.js"></script><script src="/js/voice/necpra-voice-bridge.js"></script><script src="/js/voice/necpra-voice-remote.js"></script><script src="/js/voice/necpra-voice-sales-nlu.js"></script><script src="/js/voice/necpra-voice-money-nlu.js"></script><script src="/js/voice/necpra-voice-money.js"></script><script src="/js/voice/necpra-voice-init.js"></script><script>try{NecpraVoiceInit.start({fab:false});NecpraVoiceMoney.init(window.__necpraMoneyVoice)}catch(e){console.error('[voice]',e)}</script><script src="/js/header-labels.js" defer></script><script src="/js/chama-management.js" defer></script>
+<script>(function(){
+/* Hardware/device back inside Money: close the top-most screen first (modal, then the open Page, then the circle panel),
+   so back returns to the exact screen the user was on instead of leaving the module. */
+window.__moduleOwnsBackButtons=true;
+function el(i){return document.getElementById(i)}
+function open_(i){var e=el(i);return !!e&&e.classList.contains('open')}
+window.__moduleBackFirst=function(){
+  if(open_('modal')){try{closeModal()}catch(_){el('modal').classList.remove('open')}return true}
+  return false};
+window.__moduleBackDepth=function(){return (open_('page')?1:0)+(open_('panel')?1:0)};
+window.__moduleBackHandler=function(){
+  try{
+    if(open_('panel')&&(!open_('page')||Number(getComputedStyle(el('panel')).zIndex)>Number(getComputedStyle(el('page')).zIndex))){
+      if(typeof P!=='undefined'&&P.view==='settings'){P.view='main';drawPanel()}else closePanel();
+      if(window.__reportBackState)window.__reportBackState();return true}
+    if(open_('page')){closePage();if(window.__reportBackState)window.__reportBackState();return true}
+  }catch(e){console.warn('[money-back]',e)}
+  return false};
+})();</script><script src="/back-nav.js"></script>
 </body></html>

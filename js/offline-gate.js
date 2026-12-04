@@ -179,3 +179,67 @@
 
   window.__OfflineGate = { isOffline: isOffline, blockedCount: function () { return blocked; } };
 })();
+
+/* offline-silence — the user must never be able to tell whether the phone is online or offline.
+ * Everything keeps working from saved data and queued work, and the app simply catches up in the background.
+ * So no banner, toast or notice that talks about being offline / having no internet / reconnecting / syncing later
+ * is ever shown. Two layers:
+ *  1. CSS hides the known offline badges and banners.
+ *  2. A small observer hides any NEW short toast / banner / notice / inline note whose text is about connectivity.
+ * Static page copy that was already there (landing page FAQ, help text) is never touched, and calls keep their own
+ * connection banner because a live call genuinely needs a connection. Real errors that are not about connectivity
+ * (wrong password, validation) are not matched and still show. */
+(function () {
+  'use strict';
+  if (window.__OfflineSilence) return;
+  window.__OfflineSilence = true;
+  try {
+    var st = document.createElement('style');
+    st.id = 'offline-silence-css';
+    st.textContent = '#offlineBadge,.offline-badge,#offlineBanner,.offline-banner,#offline-banner,.offline-indicator,#offlineIndicator,#networkStatus,.network-status,.network-banner,.no-internet,.conn-banner,[data-offline-banner]{display:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (_) {}
+
+  var RX = /(you['’]?re offline|you are (currently )?offline|device (is|appears to be) (currently )?offline|are offline|is offline|offline mode|working offline|saved offline|saved on this phone|offline and|no internet|internet connection|no connection|not connected|waiting for (the )?(network|connection|internet)|check your (internet |network )?connection|will (sync|send|be sent|retry|upload) (when|once|as soon)|sync(s|ed)? when (you are |you['’]re )?(back )?online|back online|when (you are |you['’]re )?(back )?online|reconnecting|connection lost|network (error|unavailable|lost)|unable to reach the server|could not reach the server|failed to fetch|retrying)/i;
+  var SHELL = /(toast|snack|banner|alert|notice|note|status|offline|badge|flash|notif|msg|message|hint|warn|err|empty|pending|dsvc)/i;
+
+  function txt(n) { try { return (n.textContent || '').replace(/\s+/g, ' ').trim(); } catch (_) { return ''; } }
+  function looksTransient(n) {
+    try {
+      var tag = (n.tagName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'link') return false;
+      var sig = (n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '') + ' ' + (n.getAttribute && (n.getAttribute('role') || ''));
+      if (SHELL.test(sig)) return true;
+      var cs = window.getComputedStyle(n);
+      return cs.position === 'fixed' || cs.position === 'sticky';
+    } catch (_) { return false; }
+  }
+  function maybeHide(n) {
+    if (!n || n.nodeType !== 1 || n.__offlineSilenced) return;
+    if (n.childElementCount > 4) return;   // only small notices, never whole screens
+    var t = txt(n);
+    if (!t || t.length > 240 || !RX.test(t)) return;
+    if (/call/i.test((n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : ''))) return;   // live-call banner stays
+    if (!looksTransient(n)) return;
+    n.__offlineSilenced = true;
+    n.style.setProperty('display', 'none', 'important');
+    n.setAttribute('aria-hidden', 'true');
+  }
+  function scan(n) {
+    if (!n || n.nodeType !== 1) return;
+    maybeHide(n);
+    if (n.__offlineSilenced) return;
+    try { var kids = n.querySelectorAll('*'); for (var i = 0; i < kids.length && i < 500; i++) { maybeHide(kids[i]); } } catch (_) {}
+  }
+  function start() {
+    if (!document.body) { document.addEventListener('DOMContentLoaded', start, { once: true }); return; }
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m.type === 'childList') { for (var j = 0; j < m.addedNodes.length; j++) scan(m.addedNodes[j]); }
+        else if (m.type === 'characterData' && m.target && m.target.parentElement) maybeHide(m.target.parentElement);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  start();
+})();

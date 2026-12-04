@@ -252,7 +252,7 @@ function mergeGroupMessages(incoming){
   if(changed){S.messages=merged;renderMessages(false);}return merged;
 }
 function renderMessages(scroll=true){
-  const box=$('messages');if(!box)return;box.replaceChildren();S.messages=filterHiddenForMe(S.messages);
+  const box=$('messages');if(!box)return;try{gobShowPending()}catch(_){}box.replaceChildren();S.messages=filterHiddenForMe(S.messages);
   if(!S.messages.length)box.innerHTML='<div class="empty">No messages yet.</div>';else S.messages.forEach(m=>box.append(buildRow(m)));
   if(scroll)box.scrollTop=box.scrollHeight;
   const confirmed=S.messages.filter(m=>!m._optimistic);
@@ -380,10 +380,12 @@ function buildRow(m){const id=String(m.id||m.messageId||'');const pendingDecrypt
       const rt=document.createElement('button');rt.type='button';rt.textContent='Retry';rt.style.cssText='border:0;background:rgba(255,255,255,.22);color:inherit;border-radius:8px;padding:1px 7px;cursor:pointer;font-size:10px';rt.onclick=e=>{e.stopPropagation();retryOptimistic(m.localId)};t.append(rt);
       const dc=document.createElement('button');dc.type='button';dc.textContent='Discard';dc.style.cssText='border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font-size:10px';dc.onclick=e=>{e.stopPropagation();S.messages=S.messages.filter(x=>x.localId!==m.localId);renderMessages(false)};t.append(dc);
     }else if(m.status==='waiting-key'){
-      st.textContent='🔐';st.title=m._error||'Waiting for group encryption keys…';t.append(st);
+      st.textContent='✓';st.title='';t.append(st);
+      if(false){
       const rt=document.createElement('button');rt.type='button';rt.textContent='Retry now';rt.style.cssText='border:0;background:rgba(255,255,255,.22);color:inherit;border-radius:8px;padding:1px 7px;cursor:pointer;font-size:10px';rt.onclick=e=>{e.stopPropagation();retryOptimistic(m.localId)};t.append(rt);
       const dc=document.createElement('button');dc.type='button';dc.textContent='Discard';dc.style.cssText='border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font-size:10px';dc.onclick=e=>{e.stopPropagation();clearTimeout(m._retryTimer);S.messages=S.messages.filter(x=>x.localId!==m.localId);renderMessages(false)};t.append(dc);
-    }else{st.textContent='🕓';st.title='Sending…';t.append(st)}
+      }
+    }else{st.textContent='✓';st.title='';t.append(st)}
   }
   b.append(t);
   if(m._optimistic){row.append(b);return row}
@@ -601,6 +603,7 @@ async function deliverOptimistic(cid,groupId,plain){
     const r=await apiRetry('/group-messages/'+encodeURIComponent(groupId)+'/messages',{method:'POST',body:JSON.stringify({chatId:groupId,content:encrypted,type:'text',clientMessageId:cid,metadata:{groupId}})});
     const serverMessage=r?.data?.message||r?.data;
     if(!serverMessage?.id)throw new Error('Server did not return the saved group message');
+    gobRemove(cid);
     // We know our own plaintext — remember it so this row never needs a decrypt round trip.
     groupMessageState.plaintext.set(String(serverMessage.id),plain);groupMessageState.lastCiphertext.set(String(serverMessage.id),encrypted);
     if(S.current&&String(S.current.id)===String(groupId)){
@@ -617,6 +620,14 @@ async function deliverOptimistic(cid,groupId,plain){
       /group encryption.*(waiting|synchronizing)|secure messaging is still unlocking|member key/i.test(msg);
     console.warn('[GroupMessage] send deferred',msg);
     const row=S.messages.find(m=>m._optimistic&&m.localId===cid);
+    // Connectivity problems never show as a failure: the message keeps its sent tick and is delivered in the background.
+    const netDown=(typeof navigator!=='undefined'&&navigator.onLine===false)||/failed to fetch|networkerror|network error|load failed|abort|timed? ?out|unable to reach|could not reach|offline|err_internet/i.test(msg);
+    if(row&&netDown){
+      row.status='sending';row._net=true;renderMessages(false);
+      clearTimeout(row._netTimer);
+      row._netTimer=setTimeout(()=>{if(S.messages.includes(row))queueOptimisticSend(cid,groupId,plain)},navigator.onLine===false?8000:5000);
+      return;
+    }
     if(row){
       // FIX (group messages not going through): this used to show a fixed
       // "Waiting for group encryption keys…" label no matter what actually
@@ -646,23 +657,65 @@ async function deliverOptimistic(cid,groupId,plain){
           });
         }
       }else{
-        row.status='failed';renderMessages(false);
+        row.status='failed';gobRemove(cid);renderMessages(false);
       }
     }
   }
 }
+window.addEventListener('online',()=>{try{(S.messages||[]).filter(m=>m._optimistic&&m._net).forEach(m=>queueOptimisticSend(m.localId,Number(m.chatId),m.content))}catch(_){}});
+/* DURABLE GROUP OUTBOX (why a group message is never lost, like WhatsApp): every message is written to this phone's storage
+   the moment it is sent and only removed once the server has saved it. Leaving the group, closing the app or losing the
+   connection no longer matters - it is delivered in the background from here, from any screen, and shows again (single
+   tick) when the group is reopened. */
+const GOB_KEY='necpra:group-outbox:v1';
+function gobRead(){try{return JSON.parse(localStorage.getItem(GOB_KEY)||'[]')||[]}catch(_){return[]}}
+function gobWrite(l){try{localStorage.setItem(GOB_KEY,JSON.stringify(l))}catch(_){}}
+function gobAdd(cid,groupId,plain,createdAt){const l=gobRead();if(l.some(e=>e.cid===cid))return;l.push({cid,groupId,plain,createdAt:createdAt||new Date().toISOString(),tries:0});gobWrite(l)}
+function gobRemove(cid){gobWrite(gobRead().filter(e=>e.cid!==cid))}
+const _gobInflight=new Set();
 function queueOptimisticSend(cid,groupId,plain){
-  S._sendQueue=(S._sendQueue||Promise.resolve()).then(()=>deliverOptimistic(cid,groupId,plain)).catch(()=>{});
+  S._sendQueue=(S._sendQueue||Promise.resolve()).then(async()=>{
+    if(_gobInflight.has(cid))return;_gobInflight.add(cid);
+    try{await deliverOptimistic(cid,groupId,plain)}finally{_gobInflight.delete(cid)}
+  }).catch(()=>{});
 }
+function gobDrain(){
+  try{
+    if(navigator.onLine===false)return;
+    gobRead().forEach(e=>{
+      if(_gobInflight.has(e.cid))return;
+      e.tries=(e.tries||0)+1;
+      queueOptimisticSend(e.cid,Number(e.groupId),e.plain);
+    });
+    const l=gobRead().filter(e=>(e.tries||0)<500);gobWrite(l);
+  }catch(_){}
+}
+/* put still-unsent messages of the open group back on screen (single tick) and forget the ones the server already has */
+function gobShowPending(){
+  try{
+    const gid=S.current&&S.current.id;if(!gid)return false;let added=false;
+    gobRead().forEach(e=>{
+      if(String(e.groupId)!==String(gid))return;
+      if(S.messages.some(m=>!m._optimistic&&String(m.clientMessageId||'')===String(e.cid))){gobRemove(e.cid);return}
+      if(S.messages.some(m=>m._optimistic&&String(m.localId)===String(e.cid)))return;
+      const row=makeOptimisticMessage(e.cid,e.plain,Number(e.groupId));row.createdAt=e.createdAt;row._net=true;
+      S.messages.push(row);added=true;
+    });
+    return added;
+  }catch(_){return false}
+}
+window.addEventListener('online',()=>setTimeout(gobDrain,400));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(gobDrain,400)});
+setInterval(gobDrain,15000);setTimeout(gobDrain,4000);
 function retryOptimistic(cid){
   const row=S.messages.find(m=>m._optimistic&&m.localId===cid);if(!row||!S.current?.id)return;
-  row.status='sending';row._readinessWait=false;renderMessages(false);queueOptimisticSend(cid,Number(S.current.id),row.content);
+  row.status='sending';row._readinessWait=false;gobAdd(cid,Number(S.current.id),row.content,row.createdAt);renderMessages(false);queueOptimisticSend(cid,Number(S.current.id),row.content);
 }
 async function sendMessage(){
   if(!S.current?.id)return;const input=$('input'),plain=input.value.trim();if(!plain)return;
   const groupId=Number(S.current.id),cid=makeGroupClientId();
   input.value='';$('mentionSuggest')?.classList.remove('open');
-  S.messages.push(makeOptimisticMessage(cid,plain,groupId));renderMessages(true);
+  S.messages.push(makeOptimisticMessage(cid,plain,groupId));gobAdd(cid,groupId,plain);renderMessages(true);
   queueOptimisticSend(cid,groupId,plain);
 }
 async function sendGroupPayload(plain,type='text',metadata=null){
