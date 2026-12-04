@@ -10,7 +10,8 @@
 
   var SETTINGS_KEY = 'necpra_voice_settings_v1';
   var RECOVERY_KEY = 'necpra_voice_recovery_v1';
-  var DEFAULTS = { lang: 'auto', speak: true, speakSensitive: false, readIncoming: false, instantSend: true, readHeadphonesOnly: true, rate: 1, voiceURI: '', pauseMs: 3500, handsFree: false, smart: true, logUnheard: false };
+  var DEFAULTS = { lang: 'auto', speak: true, speakSensitive: false, readIncoming: false, instantSend: true, readHeadphonesOnly: true, rate: 1, voiceURI: '', pauseMs: 3500, handsFree: false, smart: true, logUnheard: false, replyLang: 'same', voiceType: 'auto' };
+  var CORR_KEY = 'necpra_voice_corrections_v1';
   var FINISH_RE = /(?:^|[\s,.!?])(finish recording|stop recording|end recording|nimemaliza kurekodi|maliza kurekodi)[\s.!?]*$/i;
   var MAX_RESTARTS = 400, IDLE_MS_DICTATION = 60000, IDLE_MS_COMMAND = 15000, DUP_WINDOW_MS = 1500;
 
@@ -23,6 +24,7 @@
     'unsupported': ['Voice input is not supported here. You can type instead.', 'Sauti haitumiki hapa. Unaweza kuandika badala yake.'],
     'startup-timeout': ['Speech recognition did not become ready. Check microphone permission and your phone speech-recognition service, then try again. Offline voice input may require an installed on-device language pack.', 'Utambuzi wa sauti haukuanza. Angalia ruhusa ya kipaza sauti na huduma ya utambuzi wa sauti ya simu, kisha ujaribu tena. Sauti bila intaneti inaweza kuhitaji kifurushi cha lugha kilichosakinishwa.'],
     'unstable': ['The microphone keeps stopping. What I heard so far is kept.', 'Kipaza sauti kinaendelea kuzimika. Nilichosikia kimehifadhiwa.'],
+    'offline-nopack': ['You are offline and this phone or browser has no offline speech recognition ready. Type your command below. For offline voice, download the offline language in your phone speech settings (Google voice typing), then try again.', 'Huna mtandao na simu au kivinjari hiki hakina utambuzi wa sauti bila intaneti. Andika amri hapa chini. Ili kutumia sauti bila mtandao, pakua lugha ya nje ya mtandao kwenye mipangilio ya sauti ya simu, kisha ujaribu tena.'],
     'busy': ['Voice is already listening.', 'Sauti tayari inasikiliza.'],
     'generic': ['Voice recognition failed. What I heard so far is kept.', 'Utambuzi wa sauti umeshindwa. Nilichosikia kimehifadhiwa.']
   };
@@ -85,7 +87,18 @@
    * When the language is 'auto' and a spoken COMMAND was not understood by any screen, the NEXT command listen uses the other language once, then goes back. */
   var flipNext = false;
   function otherLang() { return /^sw/i.test(resolveLang('auto')) ? 'en-KE' : 'sw-KE'; }
-  function msg(code, lang) { var m = MSG[code] || MSG.generic; return /^sw/i.test(lang || resolveLang()) ? m[1] : m[0]; }
+  // The language the assistant ANSWERS in can differ from the language the person speaks. 'same' = follow the spoken language.
+  function replyLang(fallback) { var r = settings.replyLang; if (r === 'en') return 'en-KE'; if (r === 'sw' || r === 'sheng') return 'sw-KE'; return fallback || resolveLang(); }
+  // Sheng: common assistant lines only; any line not listed is given in Kiswahili. No phone ships a Sheng voice, so a Kiswahili voice reads it.
+  var SHENG = [['Samahani, sijaweza kufanya hilo', 'Sori, sijaweza kumake hiyo'], ['siwezi kufanya hilo bado', 'siwezi kudu hiyo bado'], ['Nasikiliza. Ongea sasa.', 'Niko rada. Bonga sasa.'], ['Nasikiliza. Unataka kufanya nini?', 'Niko rada. Unataka kudu nini?'],
+    ['Bado nafanya kazi', 'Bado nashughulika'], ['Subiri kidogo', 'Ngoja kiasi'], ['Imeghairiwa', 'Poa, nimecancel'], ['Inafungua', 'Nafungua'], ['Inasikiliza', 'Niko rada'], ['Inajiandaa', 'Najipanga'], ['Inachakata', 'Nacheki'],
+    ['Nimesikia', 'Nimeshika'], ['Jaribu tena', 'Try tena'], ['Sema unachotaka kufanya', 'Bonga unataka kudu nini'], ['Unamaanisha', 'Unamaanisha aje']];
+  function localize(en, sw) {
+    if (!/^sw/i.test(replyLang())) return en;
+    if (settings.replyLang !== 'sheng') return sw;
+    return SHENG.reduce(function (t, p) { return String(t).split(p[0]).join(p[1]); }, sw);
+  }
+  function msg(code, lang) { var m = MSG[code] || MSG.generic; return /^sw/i.test(replyLang(lang)) ? m[1] : m[0]; }
 
   /* ───────── providers ───────── */
   function BrowserProvider() {
@@ -94,9 +107,18 @@
       name: 'browser-webspeech',
       available: function () { return Promise.resolve(!!Ctor); },
       ensurePermission: function () { return Promise.resolve(true); }, // the browser prompts on start()
+      // 'available' = on-device pack ready, 'unavailable' = cannot work offline, 'unknown' = this browser cannot tell us.
+      offlineStatus: function (lang) {
+        if (!Ctor || typeof Ctor.available !== 'function') return Promise.resolve('unknown');
+        return new Promise(function (res) {
+          var t = root.setTimeout(function () { res('unknown'); }, 2000);
+          function end(v) { root.clearTimeout(t); res(v); }
+          try { Promise.resolve(Ctor.available({ langs: [lang], processLocally: true })).then(function (v) { end(v === 'available' ? 'available' : (v ? 'unavailable' : 'unknown')); }, function () { end('unknown'); }); } catch (_) { end('unknown'); }
+        });
+      },
       createRun: function (cfg, cb) {
         var rec = new Ctor(), seen = {};
-        try { if (root.navigator && root.navigator.onLine === false && 'processLocally' in rec) rec.processLocally = true; } catch (_) {}   // offline: use on-device recognition where the browser offers it
+        try { if (cfg.local && 'processLocally' in rec) rec.processLocally = true; } catch (_) {}   // only when the browser CONFIRMED an on-device language pack
         rec.lang = cfg.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5; // the recogniser's runner-up guesses let a command still match when the top guess mishears one word
         rec.onaudiostart = function () { cb.audio(); };
         rec.onspeechstart = function () { cb.activity(); };
@@ -192,7 +214,8 @@
     sess.promise = new Promise(function (res) { sess.resolve = res; });
     setState('requesting');
     // Provider discovery / Android permission prompts can stall in WebView. Never leave the assistant stuck on “Getting ready…”.
-    sess.timers.startup = root.setTimeout(function () { if (!sess.closed && sess.state === 'requesting') close(fail('startup-timeout', sess, true)); }, 10000);
+    var offline = !!(root.navigator && root.navigator.onLine === false);
+    sess.timers.startup = root.setTimeout(function () { if (!sess.closed && sess.state === 'requesting') close(fail(offline ? 'offline-nopack' : 'startup-timeout', sess, true)); }, offline ? 7000 : 10000);
     pickProvider().then(function (p) {
       if (sess.closed) return;
       if (!p) return close(fail('unsupported', sess, false));
@@ -200,8 +223,13 @@
       return Promise.resolve(p.ensurePermission()).then(function (ok) {
         if (sess.closed) return;
         if (!ok) return close(fail('not-allowed', sess, false));
-        startRun(sess);
-        sess.timers.idle = root.setInterval(function () { idleCheck(sess); }, 1000);
+        function go() { startRun(sess); if (!sess.closed) sess.timers.idle = root.setInterval(function () { idleCheck(sess); }, 1000); }
+        if (!offline || !p.offlineStatus) return go();
+        return p.offlineStatus(sess.lang).then(function (st) {
+          if (sess.closed) return;
+          if (st === 'unavailable') return close(fail('offline-nopack', sess, true));   // say so at once instead of hanging on "Getting ready"
+          sess.local = st === 'available'; go();
+        });
       });
     }).catch(function () { if (!sess.closed) close(fail('generic', sess, false)); });
     return sess.promise;
@@ -236,6 +264,7 @@
         if (sess.finishing) return close(done(sess));
         if (code === 'aborted') return close(done(sess, 'cancelled'));
         if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') return close(fail(code, sess, false));
+        if (code === 'language-not-supported') return close(fail(root.navigator && root.navigator.onLine === false ? 'offline-nopack' : 'unsupported', sess, true));
         if (code === 'network') {
           var offline = root.navigator && root.navigator.onLine === false;
           if (offline || ++sess.netRetries > 2) return close(fail(offline ? 'offline' : 'network', sess, true));
@@ -245,7 +274,7 @@
         root.setTimeout(function () { startRun(sess); }, code === 'network' ? 800 : 150); // seamless continuation: earlier words stay in sess.segments
       }
     };
-    try { run = sess.run = sess.provider.createRun({ lang: sess.lang }, cb); run.start(); }
+    try { run = sess.run = sess.provider.createRun({ lang: sess.lang, local: !!sess.local }, cb); run.start(); }
     catch (e) { sess.run = null; close(fail('generic', sess, true)); }
   }
 
@@ -311,11 +340,23 @@
     return out;
   }
   function getVoices() { return (root.speechSynthesis && root.speechSynthesis.getVoices && root.speechSynthesis.getVoices()) || []; }
+  // Browsers do not report a voice's gender, so it is recognised from the voice name where possible; otherwise pitch is adjusted.
+  var FEMALE_RE = /female|woman|zira|samantha|victoria|karen|moira|susan|hazel|zuri|rehema|aria|jenny|sonia/i, MALE_RE = /\bmale\b|\bman\b|david|\bmark\b|daniel|\balex\b|george|james|rafiki|daudi|\bguy\b|ryan/i;
+  function voicesFor(lang) { var base = String(lang || replyLang()).slice(0, 2).toLowerCase(); return getVoices().filter(function (x) { return x.lang && x.lang.slice(0, 2).toLowerCase() === base; }); }
   function pickVoice(lang) {
-    var v = getVoices(); if (!v.length) return null;
-    if (settings.voiceURI) { var m = v.filter(function (x) { return x.voiceURI === settings.voiceURI; })[0]; if (m) return m; }
-    var base = lang.slice(0, 2).toLowerCase();
-    return v.filter(function (x) { return x.lang && x.lang.toLowerCase() === lang.toLowerCase(); })[0] || v.filter(function (x) { return x.lang && x.lang.slice(0, 2).toLowerCase() === base; })[0] || null;
+    var list = voicesFor(lang); if (!list.length) return null;
+    if (settings.voiceURI) { var m = list.filter(function (x) { return x.voiceURI === settings.voiceURI; })[0]; if (m) return m; }
+    var exact = list.filter(function (x) { return x.lang.toLowerCase().replace('_', '-') === lang.toLowerCase(); });
+    var ordered = exact.concat(list.filter(function (x) { return exact.indexOf(x) < 0; }));
+    var re = settings.voiceType === 'male' ? MALE_RE : (settings.voiceType === 'female' || settings.voiceType === 'child') ? FEMALE_RE : null;
+    return (re && ordered.filter(function (x) { return re.test(x.name || ''); })[0]) || ordered[0];
+  }
+  function pitchFor(voice) {
+    var t = settings.voiceType, name = (voice && voice.name) || '';
+    if (t === 'child') return 1.6;
+    if (t === 'female') return FEMALE_RE.test(name) ? 1 : 1.2;
+    if (t === 'male') return MALE_RE.test(name) ? 1 : 0.7;
+    return 1;
   }
   // opts: {force, sensitive, lang}. Sensitive text (balances, private messages) is spoken only if the user allowed it.
   function speak(text, opts) {
@@ -325,13 +366,13 @@
     if (!opts.force && !settings.speak) return Promise.resolve(false);
     if (opts.sensitive && !settings.speakSensitive && !opts.force) return Promise.resolve(false);
     cancelSpeech();
-    var lang = resolveLang(opts.lang), voice = pickVoice(lang), token = speaking = {};
+    var lang = opts.lang ? resolveLang(opts.lang) : replyLang(), voice = pickVoice(lang), token = speaking = {};
     emit('speaking', { speaking: true });
     return new Promise(function (resolve) {
       var parts = chunk(text), i = 0;
       (function next() {
         if (speaking !== token || i >= parts.length) { if (speaking === token) { speaking = null; emit('speaking', { speaking: false }); } return resolve(true); }
-        var piece = parts[i++], u = new root.SpeechSynthesisUtterance(piece); u.lang = lang; u.rate = settings.rate; if (voice) u.voice = voice;
+        var piece = parts[i++], u = new root.SpeechSynthesisUtterance(piece); u.lang = lang; u.rate = settings.rate; u.pitch = pitchFor(voice); if (voice) u.voice = voice;
         // FIX (VOICE NEVER RESPONDS - SPEECH OUTPUT HANG): some Android WebViews / PWAs / browsers with no installed voice accept speak() but never fire
         // 'end' or 'error'. This promise then never resolved, and everything awaiting it hung silently: the spoken prompt before the mic opens
         // (capture() waits for it), and the shell's spoken answers. A watchdog now moves on after a generous estimate of how long the chunk takes to say.
@@ -362,6 +403,72 @@
   function repeatLast() { return lastSpoken ? speak(lastSpoken, { force: true }) : Promise.resolve(false); }
   function isSpeaking() { return !!speaking; }
 
+  /* ───────── misheard words ─────────
+   * Applies to spoken COMMANDS only, never to dictated messages, and never to the text after "saying / that / kwamba".
+   * (1) corrections the person taught, (2) a short list of known mishearings that only fire in an unambiguous command shape. */
+  var BUILTIN = [
+    [/^((?:(?:open|show|go to|record|add|log|fungua|onyesha|nionyeshe)\s+)?(?:(?:the|my|a)\s+)?)west(?=$|\s+(?:tab|page|report|records?|list|today)\b)/i, '$1waste'],
+    [/\b(today'?s|my|open|show|record|view)\s+(?:sails|cells|sells)\b/i, '$1 sales'],
+    [/\blow\s+(?:stalk|stock's|stork)\b/i, 'low stock'],
+    [/\b(open|show|go to|fungua)(\s+(?:the|my))?\s+(?:walet|wallit|wall it)\b/i, '$1$2 wallet'],
+    [/\b(open|show|go to|fungua)(\s+(?:the|my))?\s+(?:dukka|duker|doker)\b/i, '$1$2 duka'],
+    [/\b(open|show|go to|fungua)(\s+(?:the|my))?\s+(?:shama|charmer)\b/i, '$1$2 chama']
+  ];
+  var VOCAB = ['open', 'show', 'record', 'waste', 'sales', 'sell', 'sold', 'stock', 'wallet', 'money', 'products', 'dashboard', 'expenses', 'debts', 'profit', 'friends', 'groups', 'status', 'settings', 'games', 'chama', 'duka', 'airtime', 'data', 'balance', 'messages', 'savings', 'requests', 'today'];
+  function escRe(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function getCorrections() { var l = readJSON('localStorage', CORR_KEY); return Array.isArray(l) ? l.filter(function (c) { return c && c.heard && c.meant; }) : []; }
+  function addCorrection(heard, meant, whole) {
+    heard = clean(heard).toLowerCase().replace(/[.!?,]+$/, ''); meant = clean(meant).replace(/[.!?,]+$/, '');
+    if (heard.length < 3 || !meant || heard === meant.toLowerCase() || /\d/.test(heard + meant)) return false;   // never rewrite amounts or numbers
+    var l = getCorrections().filter(function (c) { return c.heard !== heard; }); l.unshift({ heard: heard, meant: meant, whole: !!whole || heard.indexOf(' ') >= 0 });
+    writeJSON('localStorage', CORR_KEY, l.slice(0, 100)); return true;
+  }
+  function removeCorrection(heard) { writeJSON('localStorage', CORR_KEY, getCorrections().filter(function (c) { return c.heard !== heard; })); }
+  function correct(text) {
+    var t = clean(text); if (!t) return t;
+    var cut = /\s(?:saying|that|kwamba)\s/i.exec(t), head = cut ? t.slice(0, cut.index) : t, tail = cut ? t.slice(cut.index) : '';
+    var bare = head.toLowerCase().replace(/[.!?,]+$/, ''), list = getCorrections();
+    var full = list.filter(function (c) { return c.whole && c.heard === bare; })[0];
+    if (full) return full.meant + tail;
+    list.forEach(function (c) { if (!c.whole) head = head.replace(new RegExp('(^|\\s)' + escRe(c.heard) + '(?=$|[\\s.!?,])', 'gi'), function (m, p) { return p + c.meant; }); });
+    BUILTIN.forEach(function (r) { head = head.replace(r[0], r[1]); });
+    return head + tail;
+  }
+  function distance(a, b) {
+    var row = [], i, j; for (j = 0; j <= b.length; j++) row[j] = j;
+    for (i = 1; i <= a.length; i++) { var prev = row[0]; row[0] = i; for (j = 1; j <= b.length; j++) { var keep = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = keep; } }
+    return row[b.length];
+  }
+  // A GUESS only: it is shown to the person to confirm, never run by itself.
+  function suggest(text) {
+    var fixed = correct(text), out = fixed.split(' ').map(function (w) {
+      var n = w.toLowerCase().replace(/[^a-z]/g, ''); if (n.length < 4 || VOCAB.indexOf(n) >= 0) return w;
+      return VOCAB.filter(function (v) { return v.length >= 4 && distance(n, v) === 1; })[0] || w;
+    }).join(' ');
+    return out !== clean(text) ? out : '';
+  }
+  // Remember what the person says they meant: one word replaces the closest-sounding word, a phrase replaces the whole command.
+  function learn(heard, meant) {
+    var h = clean(heard).toLowerCase().replace(/[.!?,]+$/, ''), m = clean(meant).replace(/[.!?,]+$/, ''); if (!h || !m) return false;
+    var hw = h.split(' '), mw = m.split(' ');
+    if (hw.length === mw.length) { var diff = hw.map(function (w, i) { return w !== mw[i].toLowerCase() ? i : -1; }).filter(function (i) { return i >= 0; }); if (diff.length === 1 && hw[diff[0]].length >= 3) return addCorrection(hw[diff[0]], mw[diff[0]]); }
+    if (mw.length === 1 && hw.length > 1) { var best = null; hw.forEach(function (w) { var d = distance(w, m.toLowerCase()); if (w.length >= 3 && d > 0 && d <= 2 && (!best || d < best.d)) best = { w: w, d: d }; }); return best ? addCorrection(best.w, m) : false; }
+    return addCorrection(h, m, true);
+  }
+  var REPAIR_RE = /^(?:no[,.]?\s+(?:i\s+)?(?:meant|mean|said)|i\s+meant|nilimaanisha|hapana[,.]?\s+nilisema)\s+(.+)$/i, lastCommand = '';
+  function prepare(result) {
+    if (!result || result.mode !== 'command' || result.usedAlternative || !result.transcript) return result;
+    var heard = clean(result.transcript), m = REPAIR_RE.exec(heard), fixed;
+    if (m && lastCommand) {
+      var said = clean(m[1]).replace(/[.!?]+$/, ''), prev = lastCommand.split(' ');
+      learn(lastCommand, said);
+      fixed = correct(lastCommand); if (said.indexOf(' ') >= 0 || prev.length === 1 || fixed === lastCommand) fixed = said;
+    } else { lastCommand = heard; fixed = correct(heard); }
+    if (fixed === heard) return result;
+    emit('corrected', { heard: heard, used: fixed });
+    return Object.assign({}, result, { transcript: fixed, alternatives: m ? [] : [heard].concat(result.alternatives || []) });
+  }
+
   /* ───────── handler registry (modules consume the engine; Phase 2+ registers real handlers here) ───────── */
   var handlers = [];
   function registerHandler(id, fn) { handlers = handlers.filter(function (h) { return h.id !== id; }); handlers.unshift({ id: id, fn: fn }); return function () { handlers = handlers.filter(function (h) { return h.id !== id; }); }; }
@@ -376,6 +483,7 @@
   }
   // If no screen understood the top guess, try the recogniser's other guesses ("open shama" / "open chama") before giving up.
   function dispatch(result) {
+    result = prepare(result);
     return dispatchOne(result).then(function (d) {
       var alts = (d.handled || !result || !result.alternatives) ? [] : result.alternatives.slice(0, 4), k = 0;
       return (function again() {
@@ -403,7 +511,10 @@
     } catch (_) { return Promise.resolve(false); }
   }
 
+  try { root.addEventListener('storage', function (e) { if (e && e.key === SETTINGS_KEY) { settings = Object.assign({}, DEFAULTS, readJSON('localStorage', SETTINGS_KEY) || {}); } }); } catch (_) {}
+
   var api = {
+    replyLang: replyLang, localize: localize, voicesFor: voicesFor, correct: correct, suggest: suggest, learn: learn, getCorrections: getCorrections, addCorrection: addCorrection, removeCorrection: removeCorrection,
     version: '1.0.0', start: start, finish: finish, cancel: cancel, state: state, isListening: isListening, isSupported: isSupported,
     on: on, off: off, getSettings: getSettings, setSettings: setSettings, privateAudio: privateAudio, resolveLang: resolveLang, message: msg,
     getRecovery: getRecovery, clearRecovery: clearRecovery, speak: speak, cancelSpeech: cancelSpeech, repeatLast: repeatLast, isSpeaking: isSpeaking, getVoices: getVoices,

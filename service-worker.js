@@ -24,7 +24,7 @@
 // this gap for future edits to these two files (it only forces one clean
 // break right now); adding them to NETWORK_FIRST_PATTERNS is what stops it
 // from recurring on every future deploy.
-const SW_VERSION = '19.72.0';
+const SW_VERSION = '19.73.0';
 // FIX: bumped so activate() drops every existing cache immediately on this
 // deploy — anyone with a stale pre-rebuild group.html (or the old, now-
 // deleted group-core-*/group-os-* files, or the misspelled necpra-* icons
@@ -135,7 +135,8 @@ const SW_VERSION = '19.72.0';
 // v155: voice understands bare words and short questions (DUKA: sell/products/money/expenses..., Friends: sent/suggestion/number of requests...); features/duka/duka.js + js/voice/necpra-voice-nlu.js + necpra-voice-friends.js changed. duka.js is saved-copy-first, so the bump makes phones drop the old copy on next launch.
 // v157: voice could not reach any module screen: js/config.js replaced window.postMessage, losing event.source.
 // v158: extra voice phrases (necpra-voice-shell.js, necpra-voice-games.js).
-const CACHE_NAME = 'necpra-static-v158';
+// v159: Airtime & Data works offline; voice offline fix, misheard-word corrections, reply language and voice type.
+const CACHE_NAME = 'necpra-static-v159';
 // v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.
@@ -157,7 +158,7 @@ const CORE_STATIC_ASSETS = [
   '/js/app.core.bootstrap.js','/js/app.core.session.js','/js/app.core.ui.js','/js/app.ui.auth.js',
   '/js/app.cache.js','/js/app.cache.unified.js','/js/authStorage.js','/js/app.offline.queue.js','/js/auth.session.manager.js',
   '/js/app.runtime.authority.js','/js/auth.account.limit.js','/js/google-auth.js','/js/app.offline.bootstrap.js',
-  '/app-protect.js','/session-restore.js','/report-problem.js','/js/runtime-config.js','/js/config.js','/js/offline-gate.js','/js/header-labels.js','/js/necpra-messenger-ai.js','/js/necpra-reminders.js','/js/voice/necpra-voice-engine.js','/js/voice/necpra-voice-knowledge.js','/js/voice/necpra-voice-ui.js','/js/voice/necpra-voice-bridge.js','/js/voice/necpra-voice-handsfree.js','/js/voice/necpra-voice-init.js','/js/voice/necpra-voice-intents.js','/js/voice/necpra-voice-remote.js','/js/voice/necpra-voice-shell.js','/js/voice/necpra-voice-nlu.js','/js/voice/necpra-voice-understand.js','/js/voice/necpra-voice-messenger.js','/js/voice/necpra-voice-composer.js','/js/voice/necpra-voice-sales-nlu.js','/js/voice/necpra-voice-sales.js','/js/voice/necpra-voice-money-nlu.js','/js/voice/necpra-voice-money.js','/js/voice/necpra-voice-friends.js','/js/voice/necpra-voice-status.js','/js/voice/necpra-voice-settings.js','/js/voice/necpra-voice-games.js','/js/voice/necpra-voice-admin.js','/js/voice/necpra-voice-groups.js','/js/offline-first.js','/js/theme.engine.js','/js/theme-contrast-guard.js','/js/settings-broadcast-listener.js','/js/necpa-session-resilience.js','/js/services.friend.js'
+  '/app-protect.js','/session-restore.js','/report-problem.js','/js/runtime-config.js','/js/config.js','/js/offline-gate.js','/marketplace-digital-services.js','/js/header-labels.js','/js/necpra-messenger-ai.js','/js/necpra-reminders.js','/js/voice/necpra-voice-engine.js','/js/voice/necpra-voice-knowledge.js','/js/voice/necpra-voice-ui.js','/js/voice/necpra-voice-bridge.js','/js/voice/necpra-voice-handsfree.js','/js/voice/necpra-voice-init.js','/js/voice/necpra-voice-intents.js','/js/voice/necpra-voice-remote.js','/js/voice/necpra-voice-shell.js','/js/voice/necpra-voice-nlu.js','/js/voice/necpra-voice-understand.js','/js/voice/necpra-voice-messenger.js','/js/voice/necpra-voice-composer.js','/js/voice/necpra-voice-sales-nlu.js','/js/voice/necpra-voice-sales.js','/js/voice/necpra-voice-money-nlu.js','/js/voice/necpra-voice-money.js','/js/voice/necpra-voice-friends.js','/js/voice/necpra-voice-status.js','/js/voice/necpra-voice-settings.js','/js/voice/necpra-voice-games.js','/js/voice/necpra-voice-admin.js','/js/voice/necpra-voice-groups.js','/js/offline-first.js','/js/theme.engine.js','/js/theme-contrast-guard.js','/js/settings-broadcast-listener.js','/js/necpa-session-resilience.js','/js/services.friend.js'
   // v100: games + wallet precached so the first open after a deploy paints from cache instead of waiting on the
   // network for ~330KB of game scripts. URLs include the ?v= query because the cache key does.
   ,'/game-v3.html','/money.html','/games-crossword-v4.js?v=8.2','/games-chess-v1.js?v=2.6','/games-chess-3d.js?v=1','/games-commercial-v5.js?v=5.4','/games-v4-enhancements.js?v=4.4','/js/settings-broadcast-listener.js','/js/chama-management.js','/css/chama-management.css'
@@ -165,6 +166,7 @@ const CORE_STATIC_ASSETS = [
 ];
 
 const NETWORK_FIRST_PATTERNS = [
+  /\/marketplace-digital-services\.js/i,/\/js\/voice\//i,
   // FIX: config.js (global brand/config layer every page runs) and the group send path were served stale-while-
   // revalidate, so a fix could sit on the server for a full session before an installed app ran it.
   /\/js\/chama-management\.js/i,/\/css\/chama-management\.css/i,

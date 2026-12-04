@@ -40,12 +40,60 @@ const AIRTIME_AMOUNTS=[10,20,50,100,200,500,1000,2000,5000];
 let selectedAirtime=null,selectedData=null;
 // FIX: loadConfig() was called by renderBody() but never defined anywhere, so every tab (Overview, Airtime,
 // Data, History) threw a ReferenceError and rendered nothing. Failures are NOT cached so "Try again" works.
+// OFFLINE: the catalogue must stay visible without a connection. The last server settings are saved on the phone; with none saved yet the
+// built-in catalogue is shown. Payment is never possible offline (M-Pesa needs the server), so orders are only SAVED and paid by a tap later.
+const CFG_KEY='necpra_dsvc_cfg_v1';
+const uid=()=>{try{const p=JSON.parse(atob(readToken().split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return String(p.userId||p.id||p.sub||'me')}catch(_){return 'me'}};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}}};
+const noNet=e=>navigator.onLine===false||!!(e&&(e.offlineBlocked||e.name==='AbortError'||e.name==='TypeError'||/failed to fetch|offline|network|\((502|503|504)\)/i.test(e.message||'')));
+const ordersKey=()=>'necpra_dsvc_orders_v1_'+uid(),histKey=()=>'necpra_dsvc_history_v1_'+uid();
+const orders=()=>{const l=store.get(ordersKey(),[]);return Array.isArray(l)?l:[]};
 async function loadConfig(force){
-  if(cfg&&!force)return cfg;
-  const r=await api('GET','/airtime/config');
-  const c=(r&&r.data)||r||{};
-  cfg=c;
+  if(cfg&&!cfg.offline&&!force)return cfg;
+  try{
+    if(navigator.onLine===false)throw Object.assign(new Error('Offline'),{offlineBlocked:true});
+    const r=await api('GET','/airtime/config');
+    cfg=(r&&r.data)||r||{};store.set(CFG_KEY,cfg);
+  }catch(e){
+    if(!noNet(e))throw e;
+    const s=store.get(CFG_KEY,null);
+    cfg=s?{...s,offline:true,saved:true}:{airtime:{enabled:true},data:{},offline:true,saved:false};
+  }
   return cfg;
+}
+const ussd=kind=>'<div class="dsvc-alert"><b>Need it right now without internet?</b><br>Use Safaricom\'s own menu (not processed by Necpra): <a href="tel:'+(kind==='data'?'*544%23':'*334%23')+'"><b>Dial '+(kind==='data'?'*544# for data bundles':'*334# for M-PESA airtime')+'</b></a></div>';
+const offlineBanner=c=>'<div class="dsvc-alert"><b>You are offline.</b><br>'+(c.saved?'Showing the packages and settings saved on this phone.':'Showing the built-in catalogue. Final price is confirmed when you reconnect.')+' You can save an order now and pay when you are back online. Nothing is charged until you tap Pay.</div>';
+function saveOrder(container,p){
+  const body=container.querySelector('#dsvcBody'),msg=body.querySelector('#dsvcMsg');
+  const ph=String(p.phone||'').replace(/[\s-]/g,''),ok=v=>/^(?:\+?254|0)[17]\d{8}$/.test(v);
+  const say=t=>{if(msg)msg.textContent=t};
+  if(!ok(ph))return say('Enter a valid Kenyan mobile number.');
+  if(p.payerPhone&&!ok(String(p.payerPhone).replace(/[\s-]/g,'')))return say('Enter a valid M-Pesa number to pay from.');
+  if(p.serviceType==='airtime'&&!(p.amount>=10&&p.amount<=10000))return say('Airtime amount must be between KES 10 and KES 10,000.');
+  const list=orders();list.unshift({...p,idempotencyKey:crypto.randomUUID(),savedAt:Date.now()});
+  if(!store.set(ordersKey(),list.slice(0,20)))return say('Could not save on this phone.');
+  renderBody(container);
+}
+function savedOrdersCard(container){
+  const body=container.querySelector('#dsvcBody'),list=orders();if(!body||!list.length)return;
+  const off=navigator.onLine===false||!!cfg?.offline,card=document.createElement('div');card.className='dsvc-card';
+  card.innerHTML='<div class="dsvc-section-title">Saved orders (not paid)</div>'+list.map(o=>'<div class="dsvc-hrow"><div><b>'+esc(o.serviceType==='airtime'?'Airtime KES '+o.amount:o.bundleName)+'</b><br><span>'+esc(o.phone)+'</span></div><div><button data-pay="'+esc(o.idempotencyKey)+'" '+(off?'disabled':'')+'>'+(off?'Pay when online':'Pay now')+'</button> <button data-drop="'+esc(o.idempotencyKey)+'">Remove</button></div></div>').join('')+'<div class="dsvc-note" data-omsg></div>';
+  body.appendChild(card);
+  const drop=k=>store.set(ordersKey(),orders().filter(o=>o.idempotencyKey!==k));
+  card.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{drop(b.dataset.drop);renderBody(container)});
+  card.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{
+    const o=orders().find(x=>x.idempotencyKey===b.dataset.pay),m=card.querySelector('[data-omsg]');if(!o)return;
+    b.disabled=true;m.textContent='Starting M-Pesa…';
+    try{const {savedAt,...p}=o,r=await api('POST','/airtime/purchase',p);drop(o.idempotencyKey);prompted(container,r);}
+    catch(e){b.disabled=false;m.textContent=e.message||'Unable to start payment.';
+      // a network failure keeps the same key (safe to retry, never charged twice); a definite refusal gets a fresh one
+      if(!noNet(e))store.set(ordersKey(),orders().map(x=>x.idempotencyKey===o.idempotencyKey?{...x,idempotencyKey:crypto.randomUUID()}:x)),setTimeout(()=>renderBody(container),2500);}
+  });
+}
+function prompted(container,r){
+  const body=container.querySelector('#dsvcBody'),tx=r.data.transaction;
+  body.innerHTML='<div class="dsvc-card dsvc-status"><div class="dsvc-spin">📲</div><b>M-Pesa prompt sent</b><p class="dsvc-note">'+esc(r.data.customerMessage||'Enter your M-Pesa PIN on your phone.')+'</p><p class="dsvc-note">Transaction: '+esc(tx.id)+'</p><div id="dsvcPoll">Waiting for payment…</div></div>';
+  poll(container,tx.id);
 }
 const markupPercent=()=>Math.max(0,Number(cfg?.airtime?.markupPercent||0));
 const customerPrice=n=>Math.round(Number(n)*(1+markupPercent()/100)*100)/100;
@@ -54,6 +102,8 @@ function shell(container,opts){
   opts=opts||{};tab=(opts.tab==='airtime'||opts.tab==='data'||opts.tab==='history')?opts.tab:'home';css();
   container.innerHTML='<div class="dsvc"><div class="dsvc-hero"><div class="dsvc-kicker">NECPRA Wallet</div><div class="dsvc-title">Airtime &amp; Data</div><div class="dsvc-sub">Choose a product, enter the recipient and pay securely with M-Pesa.</div></div><div class="dsvc-nav"><button data-tab="home">Overview</button><button data-tab="airtime">Airtime</button><button data-tab="data">Data</button><button data-tab="history">History</button></div><div id="dsvcBody"></div></div>';
   container.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderBody(container)});renderBody(container);
+  const net=()=>{if(!container.isConnected){window.removeEventListener('online',net);window.removeEventListener('offline',net);return}cfg=null;if(!container.querySelector('#dsvcPoll'))renderBody(container)};
+  window.addEventListener('online',net);window.addEventListener('offline',net);
 }
 let _renderSeq=0;
 function markActive(container){container.querySelectorAll('.dsvc-nav [data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
@@ -76,10 +126,11 @@ async function renderBody(container){
     body.innerHTML='<div class="dsvc-card"><div class="dsvc-section-title">Buy digital products</div><div class="dsvc-section-sub">A bundle-store experience like the catalogue style you requested.</div><div class="dsvc-grid"><button class="dsvc-product" data-go="airtime"><strong>📱 Airtime</strong><small>KES 10 to KES 10,000</small><b>Buy now →</b></button><button class="dsvc-product" data-go="data"><strong>📶 Data bundles</strong><small>Kenya provider catalogue</small><b>Browse →</b></button><button class="dsvc-product dsvc-soon" disabled><strong>💬 SMS</strong><small>Bundle provider not connected</small><b>Coming soon</b></button><button class="dsvc-product dsvc-soon" disabled><strong>☎️ Minutes</strong><small>Bundle provider not connected</small><b>Coming soon</b></button></div></div>'
       +(c.airtime?.enabled?'<div class="dsvc-card"><b>✓ Airtime ready</b><div class="dsvc-note">Africa\'s Talking production airtime is configured.</div></div>':'<div class="dsvc-alert">Airtime is not configured on the backend yet.</div>')
       +(c.data?.enabled?'<div class="dsvc-card"><b>✓ Data ready</b><div class="dsvc-note">Provider data delivery is enabled.</div></div>':'<div class="dsvc-alert"><b>Data catalogue ready, delivery locked.</b><br>Africa\'s Talking mobile data must be activated before customers can pay for bundles.</div>');
-    body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;renderBody(container)});return;
+    if(c.offline)body.innerHTML=body.innerHTML.split('<div class="dsvc-alert">')[0].replace(/<div class="dsvc-card"><b>✓[\s\S]*$/,'')+offlineBanner(c);
+    body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;renderBody(container)});savedOrdersCard(container);return;
   }
-  if(tab==='airtime')return await airtimeView(container,c);
-  if(tab==='data')return await dataView(container,c);
+  if(tab==='airtime'){await airtimeView(container,c);return savedOrdersCard(container);}
+  if(tab==='data'){await dataView(container,c);return savedOrdersCard(container);}
   }catch(e){
     console.error('[DigitalServices] render failed',e);
     body.innerHTML='<div class="dsvc-card dsvc-status"><b>Something went wrong.</b><div class="dsvc-note">'+esc(e&&e.message||'')+'</div><button class="dsvc-btn" id="dsvcRetry">Try again</button></div>';
@@ -91,20 +142,33 @@ document.addEventListener('change',function(e){if(e.target&&e.target.id==='dsvcP
 async function airtimeView(container,c){
   const body=container.querySelector('#dsvcBody');if(!c.airtime?.enabled){body.innerHTML='<div class="dsvc-card dsvc-status"><b>Airtime is unavailable.</b><div class="dsvc-note">The provider credentials are not configured on the backend.</div></div>';return}
   selectedAirtime=null;
-  body.innerHTML='<div class="dsvc-card"><div class="dsvc-section-title">📱 Airtime</div><div class="dsvc-section-sub">Send airtime directly to a Kenyan mobile number.</div>'+phoneField()+'<label class="dsvc-label">Choose airtime</label><div class="dsvc-grid">'+AIRTIME_AMOUNTS.map(x=>'<button class="dsvc-product" data-amount="'+x+'"><strong>KES '+x+'</strong><small>Receive airtime</small><b>'+priceLabel(x)+'</b></button>').join('')+'</div><label class="dsvc-label">Custom amount</label><input id="dsvcAmount" class="dsvc-input" inputmode="decimal" placeholder="KES 10 – KES 10,000"><div class="dsvc-note">Kenya Airtime API limit: KES 10 minimum, KES 10,000 maximum.'+(markupPercent()?' Marketplace markup: '+markupPercent()+'%.':'')+'</div><button id="dsvcBuy" class="dsvc-btn">Continue with M-Pesa</button><div id="dsvcMsg" class="dsvc-note"></div></div>';
+  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📱 Airtime</div><div class="dsvc-section-sub">Send airtime directly to a Kenyan mobile number.</div>'+phoneField()+'<label class="dsvc-label">Choose airtime</label><div class="dsvc-grid">'+AIRTIME_AMOUNTS.map(x=>'<button class="dsvc-product" data-amount="'+x+'"><strong>KES '+x+'</strong><small>Receive airtime</small><b>'+priceLabel(x)+'</b></button>').join('')+'</div><label class="dsvc-label">Custom amount</label><input id="dsvcAmount" class="dsvc-input" inputmode="decimal" placeholder="KES 10 – KES 10,000"><div class="dsvc-note">Kenya Airtime API limit: KES 10 minimum, KES 10,000 maximum.'+(markupPercent()?' Marketplace markup: '+markupPercent()+'%.':'')+'</div><button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button><div id="dsvcMsg" class="dsvc-note"></div></div>'+(c.offline?ussd('airtime'):'');
   body.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{selectedAirtime=Number(b.dataset.amount);body.querySelector('#dsvcAmount').value=selectedAirtime;body.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('sel',x===b))});
   body.querySelector('#dsvcAmount').oninput=e=>{selectedAirtime=Number(e.target.value);body.querySelectorAll('[data-amount]').forEach(x=>x.classList.remove('sel'))};
   body.querySelector('#dsvcBuy').onclick=()=>purchase(container,{serviceType:'airtime',amount:selectedAirtime,phone:body.querySelector('#dsvcPhone').value});
 }
 async function dataView(container,c){
   const body=container.querySelector('#dsvcBody');selectedData=null;
-  const cards=DATA_CATALOG.map(p=>'<button class="dsvc-product '+(c.data?.enabled?'':'dsvc-soon')+'" data-data-id="'+p.id+'" '+(c.data?.enabled?'':'disabled')+'><span class="dsvc-badge">'+p.badge+'</span><strong>'+p.label+'</strong><small>'+p.validity+' · Safaricom</small><b>Pay KES '+customerPrice(p.cost).toFixed(2)+'</b></button>').join('');
-  body.innerHTML='<div class="dsvc-card"><div class="dsvc-section-title">📶 Data bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+(c.data?.enabled?'<button id="dsvcBuy" class="dsvc-btn">Continue with M-Pesa</button>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Africa\'s Talking mobile data is activated.</div>')+'<div class="dsvc-note">Provider package availability and cost are controlled by Africa\'s Talking. Necpra marks delivery successful only after the provider callback.</div></div><div class="dsvc-source">Catalogue source: Africa\'s Talking Kenya Mobile Data</div>';
-  if(!c.data?.enabled)return;
+  // Offline with nothing saved we do not know whether delivery is on: allow saving, the server decides at payment time.
+  const on=!!c.data?.enabled||(c.offline&&!c.saved),pick=on||c.offline;
+  const cards=DATA_CATALOG.map(p=>'<button class="dsvc-product '+(pick?'':'dsvc-soon')+'" data-data-id="'+p.id+'" '+(pick?'':'disabled')+'><span class="dsvc-badge">'+p.badge+'</span><strong>'+p.label+'</strong><small>'+p.validity+' · Safaricom</small><b>'+(c.offline&&!c.saved?'About KES ':'Pay KES ')+customerPrice(p.cost).toFixed(2)+'</b></button>').join('');
+  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Data bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+(on?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Africa\'s Talking mobile data is activated.</div>')+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Provider package availability and cost are controlled by Africa\'s Talking. Necpra marks delivery successful only after the provider callback.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: Africa\'s Talking Kenya Mobile Data</div>';
   body.querySelectorAll('[data-data-id]').forEach(b=>b.onclick=()=>{selectedData=DATA_CATALOG.find(x=>x.id===b.dataset.dataId)||null;body.querySelectorAll('[data-data-id]').forEach(x=>x.classList.toggle('sel',x===b))});
-  body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData)return;purchase(container,{serviceType:'data',amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value,bundleName:'Safaricom '+selectedData.label+' '+selectedData.validity,quantity:selectedData.quantity,unit:selectedData.unit,validity:selectedData.validity==='7 days'?'Week':'Day'});};
-}async function purchase(container,p){const body=container.querySelector('#dsvcBody'),btn=body.querySelector('#dsvcBuy'),msg=body.querySelector('#dsvcMsg');if(!p.amount||p.amount<=0||!p.phone){if(msg)msg.textContent='Enter the recipient number and amount.';return}{const pc=body.querySelector('#dsvcPayDiff'),pf=body.querySelector('#dsvcPayer');if(pc&&pc.checked){if(!pf||!String(pf.value).trim()){if(msg)msg.textContent='Enter the M-Pesa number to pay from.';return}p={...p,payerPhone:pf.value}}}btn.disabled=true;btn.textContent='Starting M-Pesa…';try{const r=await api('POST','/airtime/purchase',{...p,idempotencyKey:crypto.randomUUID()});const tx=r.data.transaction;body.innerHTML='<div class="dsvc-card dsvc-status"><div class="dsvc-spin">📲</div><b>M-Pesa prompt sent</b><p class="dsvc-note">'+esc(r.data.customerMessage||'Enter your M-Pesa PIN on your phone.')+'</p><p class="dsvc-note">Transaction: '+esc(tx.id)+'</p><div id="dsvcPoll">Waiting for payment…</div></div>';poll(container,tx.id);}catch(e){btn.disabled=false;btn.textContent='Buy with M-Pesa';if(msg)msg.textContent=e.message||'Unable to start payment.'}}
+  if(!on)return;
+  body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData){body.querySelector('#dsvcMsg').textContent='Choose a package first.';return}purchase(container,{serviceType:'data',amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value,bundleName:'Safaricom '+selectedData.label+' '+selectedData.validity,quantity:selectedData.quantity,unit:selectedData.unit,validity:selectedData.validity==='7 days'?'Week':'Day'});};
+}
+async function purchase(container,p){
+  const body=container.querySelector('#dsvcBody'),btn=body.querySelector('#dsvcBuy'),msg=body.querySelector('#dsvcMsg');
+  if(!p.amount||p.amount<=0||!p.phone){if(msg)msg.textContent='Enter the recipient number and amount.';return}
+  const pc=body.querySelector('#dsvcPayDiff'),pf=body.querySelector('#dsvcPayer');
+  if(pc&&pc.checked){if(!pf||!String(pf.value).trim()){if(msg)msg.textContent='Enter the M-Pesa number to pay from.';return}p={...p,payerPhone:pf.value}}
+  if(cfg?.offline||navigator.onLine===false)return saveOrder(container,p);
+  const label=btn.textContent;btn.disabled=true;btn.textContent='Starting M-Pesa…';
+  const key=crypto.randomUUID();
+  try{prompted(container,await api('POST','/airtime/purchase',{...p,idempotencyKey:key}));}
+  catch(e){btn.disabled=false;btn.textContent=label;if(msg)msg.textContent=noNet(e)?'Connection lost. Check your M-Pesa messages and History before trying again.':(e.message||'Unable to start payment.')}
+}
 async function poll(container,id){let tries=0;const tick=async()=>{tries++;try{const r=await api('GET','/airtime/transactions/'+encodeURIComponent(id));const t=r.data.transaction;const el=container.querySelector('#dsvcPoll');if(['success'].includes(t.status)){el.innerHTML='<span class="dsvc-success">✓ '+(t.serviceType==='airtime'?'Airtime delivered':'Data order completed')+'</span>';return}if(['failed','refund_required','refunded','reversed'].includes(t.status)){const why=esc(t.failureReason||r.data.failureReason||t.status);el.innerHTML='<span class="dsvc-fail">'+(t.status==='failed'?'M-Pesa payment failed — you were not charged: ':t.status==='refunded'||t.status==='reversed'?'Delivery failed — your payment was refunded: ':'Payment received but delivery failed — a refund is pending: ')+why+'</span>';return}el.textContent=t.status==='fulfilling'?'Payment confirmed — delivering now…':'Waiting for payment…';}catch(_){}if(tries<40)setTimeout(tick,3000)};tick()}
-async function historyView(container){const body=container.querySelector('#dsvcBody');body.innerHTML='<div class="dsvc-card dsvc-status">Loading history…</div>';try{const r=await api('GET','/airtime/history'),rows=r.data?.transactions||[];body.innerHTML='<div class="dsvc-card dsvc-history"><h3>Digital service history</h3>'+(rows.length?rows.map(t=>'<div class="dsvc-hrow"><div><b>'+esc(t.serviceType==='airtime'?'Airtime':'Mobile Data')+'</b><br><span>'+esc(t.recipientPhone)+'</span></div><div style="text-align:right"><b>KES '+esc(t.sellPrice)+'</b><br><span class="'+(t.status==='success'?'dsvc-success':['failed','refund_required'].includes(t.status)?'dsvc-fail':'dsvc-pending')+'">'+esc(t.status)+'</span></div></div>').join(''):'No digital-service purchases yet.')+'</div>';}catch(e){body.innerHTML='<div class="dsvc-card">Unable to load history.</div>'}}
+async function historyView(container){const body=container.querySelector('#dsvcBody');body.innerHTML='<div class="dsvc-card dsvc-status">Loading history…</div>';try{let rows,old=false;try{const r=await api('GET','/airtime/history');rows=r.data?.transactions||[];store.set(histKey(),rows)}catch(e){if(!noNet(e))throw e;rows=store.get(histKey(),[]);old=true}body.innerHTML=(old?'<div class="dsvc-alert">Offline: showing history saved on this phone.</div>':'')+'<div class="dsvc-card dsvc-history"><h3>Digital service history</h3>'+(rows.length?rows.map(t=>'<div class="dsvc-hrow"><div><b>'+esc(t.serviceType==='airtime'?'Airtime':'Mobile Data')+'</b><br><span>'+esc(t.recipientPhone)+'</span></div><div style="text-align:right"><b>KES '+esc(t.sellPrice)+'</b><br><span class="'+(t.status==='success'?'dsvc-success':['failed','refund_required'].includes(t.status)?'dsvc-fail':'dsvc-pending')+'">'+esc(t.status)+'</span></div></div>').join(''):'No digital-service purchases yet.')+'</div>';savedOrdersCard(container);}catch(e){body.innerHTML='<div class="dsvc-card">Unable to load history.</div>'}}
 window.__renderDigitalServices=shell;
 })();

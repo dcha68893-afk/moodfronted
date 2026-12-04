@@ -47,7 +47,7 @@
         var tk = token(); if (!tk) return null;
         var alts = (result.alternatives || []).filter(function (a) { return typeof a === 'string' && a.trim() && a.trim() !== text; }).slice(0, 3);
         return withTimeout(base() + '/api/intelligence/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
-          body: JSON.stringify({ text: text, page: page || null, lang: result.lang || null }) }, opts.timeoutMs || CLIENT_TIMEOUT_MS)
+          body: JSON.stringify({ text: text, page: page || null, lang: (V.replyLang ? V.replyLang(result.lang) : result.lang) || null }) }, opts.timeoutMs || CLIENT_TIMEOUT_MS)
           .then(function (r) {
             if (r.status === 429) { pausedUntil = Date.now() + 60000; return null; }
             if (r.status === 503) { flags = { checkedAt: Date.now(), on: false }; return null; }

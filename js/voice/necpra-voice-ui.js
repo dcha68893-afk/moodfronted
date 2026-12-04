@@ -40,8 +40,7 @@
   ].join('');
   var style = doc.createElement('style'); style.textContent = CSS; (doc.head || doc.documentElement).appendChild(style);
 
-  function sw() { return /^sw/i.test(V.resolveLang()); }
-  function T(en, s) { return sw() ? s : en; }
+  function T(en, s) { return V.localize(en, s); }
   function el(tag, attrs, text) { var e = doc.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
   function liveRegion() { var r = doc.getElementById('nv-live'); if (!r) { r = el('div', { id: 'nv-live', 'aria-live': 'polite', role: 'status', style: 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden' }); doc.body.appendChild(r); } return r; }
   // An answer must never depend on the phone being able to speak: the live region above is invisible (screen readers only), so every announcement is ALSO
@@ -141,7 +140,15 @@
         function sel(label, val, opts, fn) { var l = lab(label), x = el('select'); opts.forEach(function (p) { var op = el('option', { value: p[0] }, p[1]); if (String(p[0]) === String(val)) op.selected = true; x.appendChild(op); }); x.onchange = function () { fn(x.value); }; l.appendChild(x); }
         function tog(label, sub, on, fn) { var l = lab(label, sub), c = el('input', { type: 'checkbox' }); c.checked = !!on; c.onchange = function () { fn(c.checked, c); }; l.appendChild(c); return c; }
         grp(T('Voice', 'Sauti'));
-        sel(T('Language', 'Lugha'), s.lang, [['auto', T('Automatic (device)', 'Otomatiki (kifaa)')], ['en', 'English'], ['sw', 'Kiswahili']], function (v) { V.setSettings({ lang: v }); });
+        sel(T('Language you speak', 'Lugha unayoongea'), s.lang, [['auto', T('Automatic (device)', 'Otomatiki (kifaa)')], ['en', 'English'], ['sw', 'Kiswahili']], function (v) { V.setSettings({ lang: v }); });
+        sel(T('Assistant replies in', 'Msaidizi ajibu kwa'), s.replyLang, [['same', T('Same as I speak', 'Lugha ninayoongea')], ['en', 'English'], ['sw', 'Kiswahili'], ['sheng', 'Sheng']], function (v) { V.setSettings({ replyLang: v, voiceURI: '' }); buildSettings(); });
+        sel(T('Voice type', 'Aina ya sauti'), s.voiceType, [['auto', T('Default', 'Kawaida')], ['female', T('Woman', 'Mwanamke')], ['male', T('Man', 'Mwanaume')], ['child', T('Child', 'Mtoto')]], function (v) { V.setSettings({ voiceType: v, voiceURI: '' }); buildSettings(); sample(); });
+        var installed = V.voicesFor(V.replyLang());
+        if (installed.length) sel(T('Exact voice on this phone', 'Sauti mahususi kwenye simu hii'), s.voiceURI, [['', T('Automatic', 'Otomatiki')]].concat(installed.map(function (v) { return [v.voiceURI, v.name]; })), function (v) { V.setSettings({ voiceURI: v }); sample(); });
+        else setBox.appendChild(el('div', { class: 'nv-msg' }, /^sw/i.test(V.replyLang()) ? T('No Kiswahili voice was found on this phone. Install one in your phone text-to-speech settings.', 'Hakuna sauti ya Kiswahili kwenye simu hii. Isakinishe kwenye mipangilio ya maandishi-kuwa-sauti ya simu.') : T('No installed voice was found on this device.', 'Hakuna sauti iliyosakinishwa kwenye kifaa hiki.')));
+        if (s.replyLang === 'sheng') setBox.appendChild(el('small', { class: 'nv-sub' }, 'Sheng: common replies are in Sheng and the rest in Kiswahili, read by a Kiswahili voice.'));
+        if (s.voiceType !== 'auto') setBox.appendChild(el('small', { class: 'nv-sub' }, T('If your phone has no matching voice, the pitch is changed to sound like your choice.', 'Kama simu haina sauti inayolingana, toni hubadilishwa ifanane na chaguo lako.')));
+        var test = el('button', { class: 'nv-btn', type: 'button', style: 'width:100%;margin:8px 0' }, T('Play sample', 'Sikiliza mfano')); test.onclick = sample; setBox.appendChild(test);
         sel(T('Wait for pauses', 'Subiri kimya'), s.pauseMs, [[2000, T('Short', 'Fupi')], [3500, T('Normal', 'Kawaida')], [6000, T('Long', 'Ndefu')], [10000, T('Very long', 'Ndefu sana')]], function (v) { V.setSettings({ pauseMs: +v }); });
         sel(T('Speaking speed', 'Kasi ya kusema'), s.rate, [[0.75, T('Slow', 'Polepole')], [1, T('Normal', 'Kawaida')], [1.25, T('Fast', 'Haraka')]], function (v) { V.setSettings({ rate: +v }); });
         tog(T('Speak replies', 'Sema majibu'), '', s.speak, function (v) { V.setSettings({ speak: v }); });
@@ -153,6 +160,12 @@
         grp(T('Privacy & understanding', 'Faragha na uelewa'));
         tog(T('Understand any wording', 'Elewa maneno yoyote'), T('What you say is sent to an AI service to work out the command', 'Ulichosema hutumwa kwa huduma ya AI kuelewa amri'), s.smart !== false, function (v) { V.setSettings({ smart: v }); });
         tog(T('Help improve', 'Saidia kuboresha'), T('Remember phrases the assistant did not understand (stays on this phone)', 'Kumbuka maneno ambayo msaidizi hakuelewa (yanabaki kwenye simu hii)'), s.logUnheard, function (v) { V.setSettings({ logUnheard: v }); });
+        grp(T('Words I correct', 'Maneno ninayosahihisha'));
+        var form = el('div', { class: 'nv-row' }), css = 'flex:1;min-width:0;padding:10px;font:inherit;border-radius:10px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)';
+        var h = el('input', { type: 'text', style: css, placeholder: T('Voice hears…', 'Sauti husikia…') }), mm = el('input', { type: 'text', style: css, placeholder: T('I mean…', 'Namaanisha…') }), add = el('button', { class: 'nv-btn', type: 'button', style: 'flex:0 0 auto;min-width:70px' }, T('Add', 'Ongeza'));
+        add.onclick = function () { if (V.addCorrection(h.value, mm.value)) buildSettings(); };
+        form.appendChild(h); form.appendChild(mm); form.appendChild(add); setBox.appendChild(form);
+        V.getCorrections().forEach(function (c) { var l = lab(c.heard + ' → ' + c.meant), x = el('button', { class: 'nv-chip', type: 'button' }, T('Remove', 'Ondoa')); x.onclick = function (ev) { ev.preventDefault(); V.removeCorrection(c.heard); buildSettings(); }; l.appendChild(x); });
         if (debugOn()) {
           grp(T('Developer', 'Msanidi'));
           var cp = el('button', { class: 'nv-btn', type: 'button', style: 'width:100%;margin-top:6px' }, T('Copy not-understood phrases', 'Nakili maneno yasiyoeleweka'));
@@ -160,6 +173,7 @@
           setBox.appendChild(cp);
         }
       }
+      function sample() { V.speak(T('Hello, I am your NECPRA assistant.', 'Habari, mimi ni msaidizi wako wa NECPRA.'), { force: true }); }
       gear.onclick = function () {
         var open = setBox.hasAttribute('hidden');
         if (open) { buildSettings(); setBox.removeAttribute('hidden'); mainBox.setAttribute('hidden', 'hidden'); gear.textContent = '✕'; gear.setAttribute('aria-label', T('Close settings', 'Funga mipangilio')); }
@@ -215,7 +229,7 @@
         // failure: keep the sheet open so nothing is lost, explain, and offer retry or use of the partial text
         closed = false; message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
         st.setAttribute('data-s', 'error'); sh.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf); bRepeat.hidden = false; bRepeat.removeAttribute('hidden');
-        if (mode === 'command' || r.error === 'offline' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
+        if (mode === 'command' || r.error === 'offline' || r.error === 'offline-nopack' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
           var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button', style: 'flex:0 0 auto;min-width:72px' }, T('Go', 'Nenda'));
           var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, typedResult(v))); };
           tGo.onclick = goTyped; tIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goTyped(); } };
@@ -286,6 +300,26 @@
     });
   }
 
+  /* ───────── not understood: let the person fix the words, run them, and remember the fix ───────── */
+  function askMeant(heard) {
+    return new Promise(function (resolve) {
+      var ov = el('div', { class: 'nv-ov', role: 'presentation' }), sh = el('div', { class: 'nv-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nv-fx' });
+      var guess = V.suggest(heard);
+      sh.appendChild(el('h2', { class: 'nv-title', id: 'nv-fx' }, T('Did I hear you wrong?', 'Je, nilisikia vibaya?')));
+      sh.appendChild(el('p', { class: 'nv-prompt' }, T('I heard “', 'Nimesikia “') + heard + '”. ' + (guess ? T('Did you mean this? Edit if needed.', 'Ulimaanisha hivi? Hariri ikihitajika.') : T('Correct the words and run again.', 'Sahihisha maneno kisha uendeshe tena.'))));
+      var ta = el('textarea', { class: 'nv-text', rows: '2', 'aria-label': T('What you meant', 'Ulichomaanisha'), style: 'margin-top:10px;font:inherit' }); ta.value = guess || heard; sh.appendChild(ta);
+      var l = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600' }), c = el('input', { type: 'checkbox' }); c.checked = true; l.appendChild(c); l.appendChild(el('span', {}, T('Remember this correction', 'Kumbuka sahihisho hili'))); sh.appendChild(l);
+      var row = el('div', { class: 'nv-row' }), no = el('button', { class: 'nv-btn', type: 'button' }, T('Cancel', 'Ghairi')), yes = el('button', { class: 'nv-btn pri', type: 'button' }, T('Run', 'Endesha'));
+      row.appendChild(no); row.appendChild(yes); sh.appendChild(row); ov.appendChild(sh); doc.body.appendChild(ov);
+      function end(v) { doc.removeEventListener('keydown', key, true); ov.remove(); resolve(v); }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); end(null); } }
+      doc.addEventListener('keydown', key, true); no.onclick = function () { end(null); };
+      yes.onclick = function () { var v = ta.value.trim(); if (!v || v === heard) return end(null); if (c.checked) V.learn(heard, v); end(v); };
+      ta.focus();
+    });
+  }
+  V.on('corrected', function (e) { announce(T('I heard “' + e.heard + '”. Using “' + e.used + '”.', 'Nimesikia “' + e.heard + '”. Natumia “' + e.used + '”.')); });
+
   /* ───────── global entry point: one mic for the whole app ───────── */
   var fab = null;
   // After the first spoken command works, offer Hands-Free ONCE so the user never has to tap the mic again (it shows its own consent dialog).
@@ -317,8 +351,13 @@
             V.audit('voice.unmatched', { module: pageKey() || 'global', outcome: 'unmatched', lang: r.lang });
             announce(m); V.speak(T('Sorry, I could not do that. Try: ' + hs.join(', ') + '.', 'Samahani, sijaweza kufanya hilo. Jaribu: ' + hs.join(', ') + '.'));
           }
+          if (!d.handled && !V.getSettings().handsFree) {
+            return askMeant(String(r.transcript)).then(function (fixed) {
+              if (!fixed) return Object.assign({}, r, { handled: false });
+              return V.dispatch(Object.assign({}, r, { transcript: fixed, alternatives: [] })).then(function (d2) { if (!d2.handled) announce(T('I still cannot do that.', 'Bado siwezi kufanya hilo.')); return Object.assign({}, r, { transcript: fixed, handled: d2.handled }); });
+            });
+          }
           offerHandsFree();
-          if (d.handled) offerHandsFree();
           return Object.assign({}, r, { handled: d.handled });
         });
       });

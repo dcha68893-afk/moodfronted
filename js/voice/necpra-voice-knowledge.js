@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var V = root.NecpraVoice, UI = root.NecpraVoiceUI;
-  function sw() { try { return /^sw/i.test(V.resolveLang()); } catch (_) { return false; } }
+  function sw() { try { return /^sw/i.test((V.replyLang || V.resolveLang)()); } catch (_) { return false; } }
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function norm(t) { return clean(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
 

@@ -3,8 +3,8 @@
   'use strict';
   var V = root.NecpraVoice, I = root.NecpraVoiceIntents; if (!V || !I) return;
   var doc = root.document, cfg = null;
-  function sw() { return /^sw/i.test(V.resolveLang()); }
-  function T(en, s) { return sw() ? s : en; }
+  function sw() { return /^sw/i.test((V.replyLang || V.resolveLang)()); }
+  function T(en, s) { return V.localize ? V.localize(en, s) : (sw() ? s : en); }
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function frameFor(page) { return doc.getElementById(page + 'Iframe'); }
   // Words that name one of DUKA's OWN tabs. While DUKA is open these belong to DUKA ("open money" = its Money tab, "open settings" = My shop), not to module navigation.
