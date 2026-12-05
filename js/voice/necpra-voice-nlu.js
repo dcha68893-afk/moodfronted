@@ -38,7 +38,7 @@
     READV: ['sikia', 'nisikie', 'kusikia', 'nisikilize', 'read', 'list', 'tell me', 'who are', 'soma', 'nisomee', 'taja', 'niambie', 'orodhesha', 'nitajie'],
     WHO: ['whose', 'which person', 'who', 'nani', 'wapi'],
     ASKISH: ['is there', 'are there', 'do i have', 'have i got', 'have i', 'any', 'anyone', 'someone', 'somebody', 'kuna', 'je kuna', 'nimepata', 'nina', 'mtu', 'yeyote', 'new', 'mpya', 'check', 'angalia', 'kagua', 'tell me'],
-    COUNTQ: ['total of', 'total number of', 'mangapi', 'how many', 'number of', 'count', 'idadi', 'idadi ya', 'ngapi', 'wangapi', 'zangapi', 'kiasi'],
+    COUNTQ: ['total of', 'total number of', 'mangapi', 'how many', 'number of', 'count', 'idadi', 'idadi ya', 'ngapi', 'wangapi', 'zangapi', 'vingapi', 'kiasi'],
     DISCOVER: ['discover', 'gundua', 'suggestions', 'suggested', 'people you may know', 'find people', 'new people'],
     NEARBY: ['nearby', 'near me', 'karibu nami', 'wa karibu', 'karibu'],
     GROUPW: ['group', 'groups', 'kikundi', 'vikundi'],
@@ -121,6 +121,8 @@
     QUESTIONW: ['question', 'swali'],
     ARCADE: ['arcade', 'game list', 'main menu', 'orodha ya michezo', 'game menu'],
     LISTQ: ['which', 'what', 'can i play', 'gani', 'zipi', 'orodha', 'list', 'available'],
+
+    CHATTER: ['thinking about', 'in life', 'work life', 'story about'],
 
     // generic
     BACKW: ['back', 'rudi', 'nyuma', 'return', 'go back'],
@@ -347,7 +349,7 @@
     R('friends.open_tab', ['NEARBY'], { boost: ['SHOWV', 'FRIEND'], fixed: { tab: 'nearby' }, w: 1.4 }),
 
     // ── Money ──
-    R('money.balance', ['BAL'], { cue: true, not: ['SPENT', 'RECV', 'CHAMA', 'DEBT', 'OWE', 'PRODUCTW', 'REPORTW', 'CUST'], boost: ['MONEYQ', 'WALLET', 'SHOWV', 'ASKISH'], w: 1.6 }),
+    R('money.balance', ['BAL'], { cue: true, not: ['CHATTER', 'SPENT', 'RECV', 'CHAMA', 'DEBT', 'OWE', 'PRODUCTW', 'REPORTW', 'CUST'], boost: ['MONEYQ', 'WALLET', 'SHOWV', 'ASKISH'], w: 1.6 }),
     R('money.transactions', ['TXN'], { cue: true, not: ['CHAMA', 'ORD'], boost: ['SHOWV', 'READV', 'WALLET'], w: 1.7 }),
     R('money.received', ['RECV'], { cue: true, not: ['REQLIKE', 'SALEV', 'CUST', 'ADDV'], boost: ['MONEYQ', 'WALLET'], w: 1.6 }),
     R('money.spent', ['SPENT', 'MONEYQ'], { not: ['PAST', 'REPORTW', 'PRODUCTW', 'STOCKW', 'CUST', 'SENDV'], slots: function (t) { return { period: period(t, 'today') }; }, w: 2.4 }),
@@ -385,8 +387,8 @@
     R('groups.open', ['SHOWV', 'GROUPW'], { not: ['DISCOVER', 'MEMBERS', 'COUNTQ', 'CREATEV', 'FRIEND', 'STATUSW', 'SEARCHV', 'READV', 'REFRESHV', 'CLOSEW', 'SENDV', 'SETTINGSW'], w: 2, slots: withName('name', ['SHOWV']) }),
     R('groups.create', ['CREATEV', 'GROUPW'], { not: ['MEMBERS', 'COUNTQ', 'STATUSW', 'DISCOVER'], w: 2.2, slots: withName('name', ['CREATEV']) }),
     R('groups.read', ['READV', 'MSGW', 'GROUPW'], { w: 2.6 }),
-    R('groups.members', ['MEMBERS'], { cue: true, not: ['COUNTQ'], boost: ['SHOWV', 'READV', 'WHO', 'GROUPW'], w: 1.6 }),
-    R('groups.member_count', ['MEMBERS', 'COUNTQ'], { w: 2.3 }),
+    R('groups.members', ['MEMBERS'], { cue: true, not: ['COUNTQ', 'CHAMA'], boost: ['SHOWV', 'READV', 'WHO', 'GROUPW'], w: 1.6 }),
+    R('groups.member_count', ['MEMBERS', 'COUNTQ'], { not: ['CHAMA'], w: 2.3 }),
     R('groups.count', ['COUNTQ', 'GROUPW'], { not: ['MEMBERS', 'CREATEV', 'FRIEND'], w: 2.1 }),
     R('groups.refresh', ['REFRESHV', 'GROUPW'], { w: 2 }),
     R('groups.close', ['CLOSEW', 'GROUPW'], { not: ['CREATEV', 'STATUSW'], w: 2 }),
@@ -546,9 +548,244 @@
   }
   var MIN = 1.0, MARGIN = 0.25;
 
+  /* ───────── tolerant wording (misspellings, Sheng, sound-alikes). MUST stay identical in necpra-voice-nlu.js and services/intelligence/nlp.js.
+   * Used ONLY as a second try when the exact words were not understood. Numbers and capitalised words after the first (names) are never changed. */
+  var ALIAS = { hw: 'how', hau: 'how', haw: 'how', mny: 'many', meny: 'many', mani: 'many', mch: 'much', mach: 'much', muc: 'much', frend: 'friend', frends: 'friends', freind: 'friend', freinds: 'friends', frnd: 'friend', frnds: 'friends', fren: 'friend', frens: 'friends',
+    hav: 'have', av: 'have', sel: 'sell', seld: 'sold', sael: 'sale', saels: 'sales', todey: 'today', tuday: 'today', tdy: 'today', yestaday: 'yesterday', yesterdy: 'yesterday', ystdy: 'yesterday', balanc: 'balance', balans: 'balance', ballance: 'balance', mesage: 'message', mesages: 'messages', msg: 'message', msgs: 'messages', stok: 'stock', customa: 'customer', custamas: 'customers', grup: 'group', grups: 'groups',
+    beshte: 'rafiki', mabeshte: 'marafiki', mabeste: 'marafiki', beste: 'rafiki', msee: 'rafiki', wasee: 'marafiki', ganji: 'pesa', doo: 'pesa', munde: 'pesa', chapaa: 'pesa', mkwanja: 'pesa', dooh: 'pesa' };
+  var SOUND_WORDS = ['friends', 'friend', 'marafiki', 'balance', 'yesterday', 'today', 'messages', 'message', 'customers', 'products', 'expenses', 'transactions', 'suggestions', 'requests', 'members', 'groups', 'profit', 'stock', 'wallet', 'settings', 'status'];
+  function soundKey(w) { return w.replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/(.)\1+/g, '$1').replace(/(?!^)[aeiouy]/g, ''); }
+  var SOUNDS = {}; SOUND_WORDS.forEach(function (w) { var k = soundKey(w); SOUNDS[k] = k in SOUNDS ? null : w; });
+  function loosen(text) {
+    var out = String(text == null ? '' : text).split(/\s+/).map(function (raw, i) {
+      if (/\d/.test(raw) || (i > 0 && /^[A-Z]/.test(raw))) return raw;
+      var w = raw.toLowerCase().replace(/[^a-z]/g, ''); if (!w) return raw;
+      if (Object.prototype.hasOwnProperty.call(ALIAS, w)) return ALIAS[w];
+      if (w.length >= 6 && SOUND_WORDS.indexOf(w) < 0) { var hit = SOUNDS[soundKey(w)]; if (hit && Math.abs(hit.length - w.length) <= 2) return hit; }
+      return raw;
+    }).join(' ');
+    return out.replace(/\bi got\b/i, 'do i have').replace(/\bdid i sell\b.*\bleo\b/i, 'did i sell today').replace(/\bniko na\b/i, 'nina');
+  }
+
+  /* ───────── example bank: the same question asked many ways, per feature. Read-only features only: nothing here can change data.
+   * Look-alike questions live under different ids (wallet balance vs shop takings vs money received), so the closest EXAMPLE decides,
+   * and a near tie between two features is asked back, never guessed. To teach a wording: add it to the feature's line. */
+  var EXAMPLES = {
+    "friends.count_friends": "how many friends do i have;total friends;size of my friend list;number of people who are my friends;my friends are how many;nina marafiki wangapi;marafiki zangu ni wangapi;jumla ya marafiki wangu;niko na maboy wangapi;mabeshte wangu ni wangapi;friend count;number of friends i have;how large is my friends list;idadi ya marafiki;marafiki wamefika wangapi;nina mabeshte wangapi;count my buddies;how many contacts are my friends",
+    "friends.read_friends": "who are my friends;name my friends;list the people i am friends with;marafiki wangu ni akina nani;nitajie marafiki wangu;mabeshte wangu ni kina nani;list my friends;show me the names in my friends list;orodhesha marafiki;taja majina ya marafiki wangu;nipe list ya mabeshte",
+    "friends.check_requests": "is anybody asking to be my friend;has anyone sent me a friend request;is somebody waiting for me to accept;did anyone add me;kuna mtu ameniomba urafiki;kuna msee ameniadd;any friend requests waiting;any new people asking to connect;kuna ombi jipya la urafiki;kuna request mpya ya urafiki",
+    "friends.count_requests": "how many people want to be my friend;number of pending friend requests;watu wangapi wanataka urafiki wangu;how many friend requests are pending;count incoming requests;maombi ya urafiki ni mangapi",
+    "friends.count_sent": "how many requests are still waiting on others;number of invitations i sent;maombi mangapi nimetuma;how many requests did i send out;count my outgoing requests;nimetuma maombi mangapi",
+    "friends.count_suggestions": "how many people are suggested to me;number of friend recommendations;nimependekezewa watu wangapi;how many suggestions do i have;count people you may know;mapendekezo ya marafiki ni mangapi",
+    "money.balance": "what funds remain in my pochi;wallet yangu imebaki na ngapi;how much is in my wallet;how much cash do i have left;what money remains in my account;check my funds;pochi yangu iko na ngapi;nimebaki na pesa ngapi;pesa yangu imebaki ngapi;wallet iko na how much;niko na pesa ngapi kwa wallet;wallet balance;show my balance;available funds;salio la pochi;nionyeshe salio;angalia pesa yangu;mfuko wangu uko na ngapi",
+    "money.transactions": "my payment history;list of payments i have made and received;where has my money been moving;historia ya malipo yangu;nionyeshe pesa zilivyotembea;recent transactions;wallet statement;last payments;miamala ya hivi karibuni;nionyeshe historia ya pesa",
+    "money.spent": "how much money went out today;what have i used today;today my spending;leo nimetumia kiasi gani;leo pesa gani imetoka;nimelipa pesa ngapi leo;what have i spent today;money used today;matumizi yangu ya leo;leo nimetoa pesa ngapi",
+    "money.received": "what money has come into my account;how much money came in;what have people sent me;nimetumiwa pesa ngapi;pesa ngapi imeingia;incoming money;how much did people send me;pesa nilizopokea;nimeingiziwa pesa ngapi",
+    "money.chama_outstanding": "which members have not yet contributed to the chama;which chama members are behind;who is yet to contribute;nani bado hajachanga;wasee gani hawajaleta mchango wa chama;unpaid chama contributions;chama defaulters;michango ambayo haijalipwa;nani ako na deni ya chama",
+    "money.chama_month": "how much is my chama contribution this month;mchango wa mwezi huu ni ngapi;chama dues this month;what must i contribute this month;michango ya mwezi huu",
+    "duka.report": "duka imefanya aje leo;how has the shop performed;today's takings;how is business today;how much has the shop made today;what did the till collect today;mauzo yameendaje leo;biashara iko aje leo;leo duka imeingiza ngapi;todays sales;sales summary for today;shop income today;mauzo ya leo;tumepata pesa ngapi dukani leo;leo biashara imeleta ngapi",
+    "duka.low_stock": "what do i need to restock;which items are nearly over;what is about to run out;ni bidhaa gani zimekaribia kuisha;vitu gani vinaisha dukani;low stock items;products running out;what is finishing in the shop;bidhaa zinazoisha;nini inaisha kwa duka",
+    "duka.products_count": "how many items does my shop sell;size of my product list;aina ngapi za bidhaa ziko dukani;how many products are in my shop;count my products;idadi ya bidhaa;bidhaa ni ngapi",
+    "duka.customers_count": "how big is my customer list;number of people who buy from my shop;wateja wa duka ni wangapi;how many customers do i have;count my customers;idadi ya wateja;nina wateja wangapi",
+    "duka.debts": "who has not cleared their balance at my shop;who still has an unpaid balance at my shop;which customers have not cleared their balance;who has taken goods on credit;nani amechukua vitu kwa deni;wasee gani wana deni ya duka;who owes the shop;list of debtors;customer debts;nani ana deni;orodha ya wadeni",
+    "messages.unread_check": "has somebody written to me;did someone text me;is there anything new in my inbox;am i having messages waiting;kuna mtu ameniandikia;kuna text mpya;msee amenitext;any unread messages;do i have new texts;how many messages have i not read;nina meseji ambazo sijasoma;kuna ujumbe mpya",
+    "messages.read_new": "what do my new messages say;tell me what people wrote to me;nisomee walichoniandikia;read my latest messages;read out my inbox;soma meseji zangu mpya;nisomee inbox",
+    "groups.count": "number of groups i have joined;how many groups am i a member of;vikundi nilivyojiunga ni vingapi;how many groups am i in;count my groups;nina vikundi vingapi;niko kwa group ngapi",
+    "groups.member_count": "how many people does this group have;how many people are in this group;size of this group;hii group iko na watu wangapi;how many members are here;count group members;wanachama ni wangapi hapa",
+    "groups.members": "who belongs to this group;list the people in this group;nani wako kwa hii group;show group members;who is in this group;onyesha wanachama",
+    "status.who": "whose stories are new;who has shared an update;nani amepost story;nani ameweka hali mpya;who has posted;who updated their status;nani ameweka status leo",
+    "status.count": "are there fresh updates to watch;how many new stories are there;kuna story mpya;any new statuses;how many statuses are there;hali mpya ni ngapi",
+    "status.viewers": "how many have watched my status;who has seen my status;how many people watched my story;nani ameona status yangu;who viewed my status;how many views does my status have;status yangu imeonwa na nani",
+    "status.mine": "open the update i posted;nionyeshe status yangu;show my status;my own story;hali yangu",
+    "games.coins": "what is my coin balance;sarafu zangu za game ni ngapi;how many coins do i have;my game coins;nina coins ngapi",
+    "friends.online": "who is active;who is active right now;which of my friends are online;who is active right now;marafiki gani wako online;nani ako online;beshte gani ako mtandaoni",
+    "friends.offline": "which friends are offline;who is not active;marafiki gani hawako mtandaoni",
+    "friends.followers": "who follows me;people following me;nani ananifuata;wafuasi wangu ni akina nani",
+    "friends.followers_count": "number of followers;count my followers;nina wafuasi wangapi",
+    "friends.following": "people i follow;accounts i am following;nafuata nani",
+    "friends.following_count": "number of accounts i follow;ninafuata watu wangapi",
+    "friends.blocked": "who have i blocked;list of blocked people;nimeblock nani;watu niliowazuia",
+    "friends.profile_views": "who has been checking my profile;profile visitors;nani ameangalia profile yangu",
+    "friends.open_requests": "open the requests tab;take me to friend requests;fungua maombi ya urafiki",
+    "friends.open_discover": "find new people;suggested people page;gundua watu wapya;nitafutie watu wapya",
+    "friends.open_nearby": "people close to me;who is around me;watu walio karibu nami;wasee walio karibu",
+    "friends.open_sent": "open requests i sent;fungua maombi niliyotuma",
+    "money.orders": "my pending orders;orders waiting for payment;oda zangu zinazosubiri",
+    "money.tab_wallet": "take me to my wallet;fungua pochi;nipeleke kwa wallet",
+    "money.tab_chama": "take me to my chama;show money circles;fungua chama yangu",
+    "money.tab_goals": "show my savings;my saving targets;malengo yangu ya akiba",
+    "money.tab_requests": "show money requests;who is asking me to pay;maombi ya malipo",
+    "money.tab_airtime": "buy credit for my phone;nunua bundles",
+    "money.tab_activity": "wallet activity page;shughuli za pochi",
+    "duka.suppliers": "list my suppliers;who supplies my shop;wasambazaji wangu;nani huniletea mzigo",
+    "duka.waste": "expired goods;spoilt stock;bidhaa zilizoharibika;mali iliyooza",
+    "duka.group_buy": "join a group order;buy stock together;ununuzi wa pamoja;tununue pamoja",
+    "groups.read": "read group messages;what are they saying in the group;soma ujumbe wa kikundi;group inasema nini",
+    "groups.info": "group details;about this group;maelezo ya kikundi",
+    "groups.pinned": "pinned messages;what is pinned here;ujumbe uliobandikwa",
+    "groups.media": "group photos and files;shared media in this group;picha za kikundi",
+    "groups.refresh": "reload my groups;update the group list;sasisha vikundi",
+    "groups.close": "exit this group chat;shut this group;funga kikundi hiki",
+    "status.post_open": "create a status;i want to share a story;nataka kuweka status;chapisha hali mpya",
+    "status.next": "skip to the following status;move to next story;status inayofuata",
+    "status.prev": "go back one status;show the earlier story;status iliyopita",
+    "status.close": "stop watching status;exit the story;funga status",
+    "status.vibes": "open the video feed;show me vibes;nionyeshe vibes",
+    "games.best": "my best score;my highest points;alama yangu ya juu",
+    "games.list": "what games are there;list available games;kuna games gani",
+    "games.home": "back to the game menu;show the arcade;rudi kwa orodha ya michezo",
+    "games.chess": "start a chess game;i want chess;tucheze chess",
+    "games.trivia": "start a quiz;quiz me;tucheze maswali",
+    "games.crossword": "start a word puzzle;tucheze mseto wa maneno",
+    "games.block": "start the blocks game;tucheze vitalu",
+    "settings.profile": "edit my profile;my profile page settings;mipangilio ya wasifu",
+    "settings.privacy": "control who sees my information;mipangilio ya faragha",
+    "settings.security": "protect my account;mipangilio ya usalama",
+    "settings.notifications": "manage my alerts;mipangilio ya arifa",
+    "settings.appearance": "change how the app looks;mipangilio ya mwonekano",
+    "settings.storage": "manage app storage;mipangilio ya hifadhi"
+  };
+  var FILL = {}; 'please pls tafadhali the a an my me i do does did is are am to of in on for can you yangu wangu zangu ni ya wa za hey ok'.split(' ').forEach(function (w) { FILL[w] = 1; });
+  function feats(t) {
+    var w = norm(t).trim().split(' ').filter(function (x) { return x && !FILL[x]; }), f = {};
+    w.forEach(function (x) { f['w:' + x] = 2; var p = '^' + x + '$'; for (var i = 0; i + 3 <= p.length; i++) f[p.slice(i, i + 3)] = 1; });
+    return f;
+  }
+  var BANK = null, IDF = {};
+  function build() {
+    BANK = []; var df = {}, n = 0;
+    Object.keys(EXAMPLES).forEach(function (id) { EXAMPLES[id].split(';').forEach(function (p) { var f = feats(p); BANK.push({ id: id, f: f, key: Object.keys(f).sort().join() }); n++; Object.keys(f).forEach(function (k) { df[k] = (df[k] || 0) + 1; }); }); });
+    IDF.n = n; IDF.df = df;
+  }
+  function weight(f) { var out = {}, len = 0; Object.keys(f).forEach(function (k) { var v = f[k] * Math.log(1 + IDF.n / (1 + (IDF.df[k] || 0))); out[k] = v; len += v * v; }); len = Math.sqrt(len) || 1; Object.keys(out).forEach(function (k) { out[k] /= len; }); return out; }
+  /* returns {id, score, second:{id,score}, exact} or null */
+  function nearest(text) {
+    if (!BANK) build();
+    var f = feats(text), key = Object.keys(f).sort().join(); if (!key) return null;
+    var q = weight(f), by = {}, exact = null;
+    BANK.forEach(function (e) { if (e.key === key) exact = e.id; var ew = e.w || (e.w = weight(e.f)), s = 0; Object.keys(q).forEach(function (k) { if (ew[k]) s += q[k] * ew[k]; }); if (!(by[e.id] >= s)) by[e.id] = s; });
+    var r = Object.keys(by).map(function (id) { return { id: id, score: by[id] }; }).sort(function (a, b) { return b.score - a.score; });
+    return { id: exact || r[0].id, score: exact ? 1 : r[0].score, second: r[1], exact: !!exact };
+  }
+  var SLOTS = { 'money.spent': { period: 'today' }, 'duka.report': { period: 'today' }, 'duka.debts': {} };
+  function fromExample(id) {
+    var x = EXTRA_PHRASE[id]; if (x) return { kind: 'action', id: id, module: x[0], phrase: x[1], confidence: 0.8, example: true };
+    var p = PHRASE[id] && PHRASE[id](SLOTS[id] || {}); return p ? { kind: 'action', id: id, module: MODMAP[id.split('.')[0]] || 'shell', phrase: p, confidence: 0.8, example: true } : null;
+  }
+  var EXTRA_PHRASE = {"friends.online": ["friends", "show online friends"], "friends.offline": ["friends", "show offline friends"], "friends.followers": ["friends", "show my followers"], "friends.followers_count": ["friends", "how many followers do i have"], "friends.following": ["friends", "who am i following"], "friends.following_count": ["friends", "how many people i follow"], "friends.blocked": ["friends", "show my blocked users"], "friends.profile_views": ["friends", "who viewed my profile"], "friends.open_requests": ["friends", "show requests"], "friends.open_discover": ["friends", "show discover"], "friends.open_nearby": ["friends", "show nearby"], "friends.open_sent": ["friends", "show sent requests"], "money.tab_wallet": ["money", "open wallet"], "money.tab_chama": ["money", "open chama"], "money.tab_goals": ["money", "open savings goals"], "money.tab_requests": ["money", "open payment requests"], "money.tab_airtime": ["money", "open airtime"], "money.tab_activity": ["money", "open activity"], "games.chess": ["games", "play chess"], "games.trivia": ["games", "play trivia"], "games.crossword": ["games", "play crossword"], "games.block": ["games", "play block puzzle"], "settings.profile": ["settings", "open profile settings"], "settings.privacy": ["settings", "open privacy settings"], "settings.security": ["settings", "open security settings"], "settings.notifications": ["settings", "open notifications settings"], "settings.appearance": ["settings", "open appearance settings"], "settings.storage": ["settings", "open storage settings"], "status.viewers": ["status", "who viewed my status"], "status.mine": ["status", "show my status"], "money.orders": ["money", "show my pending orders"], "groups.info": ["group", "show group info"], "groups.pinned": ["group", "show pinned messages"], "groups.media": ["group", "show group media"]};
+  var EXTRA_LABEL = function (id) { return LABEL[id] ? LABEL[id][0] : EXTRA_PHRASE[id] ? EXTRA_PHRASE[id][1] : null; };
+  /* the same question wrapped in different sentence formats: the wrapper is removed before matching */
+  var OPEN = /^(?:(?:hey|hi|ok|okay|so|now|sasa|please|pls|tafadhali|kindly|necpra|bro|boss)\s+|(?:can|could|would|will) you (?:please )?|(?:i (?:want|need|would like) to (?:know|see|check) )|(?:i wanna (?:know|see|check) )|(?:let me know )|(?:tell me )|(?:help me (?:know|see|check) )|(?:do you know )|(?:may i know )|(?:naomba (?:kujua |kuona )?)|(?:nataka (?:kujua |kuona ))|(?:niambie )|(?:hebu )|(?:unaweza (?:kuniambia )?)|(?:nisaidie (?:kujua )?))+/;
+  var TAIL = /(?:\s+(?:please|pls|tafadhali|now|sasa|for me|thanks|thank you|asante|bro|boss|right now|kindly))+$/;
+  function unwrap(t) { return t.trim().replace(OPEN, '').replace(TAIL, '').trim(); }
+  /* other periods and named actions are left to the rules, which read those details */
+  var DETAIL = /\b(?:yesterday|jana|week|wiki|month|mwezi|send|tuma|accept|kubali|decline|kataa|remove|ondoa|futa|delete|unfriend|add|ongeza|sold|nimeuza|\d+)\b/;
+  function byExample(texts, strictOnly) {
+    var t = ' ' + unwrap(norm(texts)) + ' ', m = nearest(t);
+    if (!m || !m.exact) { var t2 = ' ' + unwrap(norm(loosen(texts))) + ' ', m2 = nearest(t2); if (m2 && (!m || m2.score > m.score)) { t = t2; m = m2; } }
+    if (!m) return null;
+    if (m.exact) return fromExample(m.id);
+    if (strictOnly || DETAIL.test(t) || m.score < 0.5) return null;
+    if (m.second && m.score - m.second.score < 0.08) { var a = EXTRA_LABEL(m.id), b = EXTRA_LABEL(m.second.id); return a && b ? { kind: 'ambiguous', options: [{ id: m.id, label: a }, { id: m.second.id, label: b }] } : null; }
+    return fromExample(m.id);
+  }
+
+  /* ───────── command sentences (they carry a name or a value). Whole-sentence only, 
+   * Long distinct sentences (3+ fixed words) are tried before the keyword rules; short ones only after them. {n} = a name, {a} = an amount. Delete / block / archive are confirmed by the screen. */
+  var COMMANDS = [
+    ['friends.accept', 'friends', 'accept {n}', 'approve {n} request;confirm {n} as my friend;accept the request from {n};kubali ombi la {n};mkubali {n}'],
+    ['friends.decline', 'friends', 'decline {n}', 'turn down {n} request;refuse the request from {n};kataa ombi la {n};mkatae {n}'],
+    ['friends.cancel', 'friends', 'cancel my request to {n}', 'withdraw my request to {n};take back the request i sent {n};futa ombi nililotuma kwa {n}'],
+    ['friends.add', 'friends', 'add {n} as a friend', 'send {n} a friend request;i want to be friends with {n};tumia {n} ombi la urafiki;niongezee {n} kama rafiki;add {n} kama beshte'],
+    ['friends.remove', 'friends', 'remove {n} from my friends', 'delete {n} from my friends;stop being friends with {n};ondoa {n} kwa marafiki wangu;toa {n} kwa mabeshte'],
+    ['friends.search', 'friends', 'search for {n}', 'find a friend called {n};look up my friend {n};mtafute rafiki {n}'],
+    ['friends.read_requests', 'friends', 'read my requests', 'who sent me friend requests;tell me who wants to be my friend;nani ameniomba urafiki'],
+    ['friends.refresh', 'friends', 'refresh friends', 'reload my friends list;update the friends list;onyesha upya marafiki'],
+    ['messages.open_chat', 'messages', 'open chat with {n}', 'take me to my chat with {n};i want to chat with {n};show my conversation with {n};nipeleke kwa chat ya {n};fungulia chat ya {n}'],
+    ['messages.read_from', 'messages', 'read my messages from {n}', 'what did {n} send me;what has {n} written to me;nisomee ujumbe wa {n};{n} ameniandikia nini'],
+    ['messages.search_chat', 'messages', 'search chat with {n}', 'find my chat with {n};look for the conversation with {n};tafuta mazungumzo na {n}'],
+    ['messages.archive_chat', 'messages', 'archive chat with {n}', 'archive my conversation with {n};move the chat with {n} to archive;weka chat ya {n} kwenye kumbukumbu'],
+    ['messages.mute_chat', 'messages', 'mute chat with {n}', 'silence the chat with {n};stop notifications from {n};nyamazisha chat ya {n}'],
+    ['messages.unmute_chat', 'messages', 'unmute chat with {n}', 'turn notifications back on for {n};unsilence the chat with {n};rudisha sauti ya chat ya {n}'],
+    ['messages.favourite_chat', 'messages', 'add {n} to favourites', 'make {n} a favourite chat;favourite the chat with {n};weka {n} kwenye vipendwa'],
+    ['messages.unfavourite_chat', 'messages', 'remove {n} from favourites', 'unfavourite {n};take {n} out of my favourites;ondoa {n} kwenye vipendwa'],
+    ['messages.mark_unread', 'messages', 'mark chat with {n} as unread', 'make the chat with {n} unread;weka chat ya {n} kama haijasomwa'],
+    ['messages.delete_chat', 'messages', 'delete chat with {n}', 'erase my conversation with {n};remove the chat with {n};futa chat ya {n};futa mazungumzo na {n}'],
+    ['messages.block_user', 'messages', 'block {n}', 'stop {n} from messaging me;mblock {n};mzuie {n}'],
+    ['groups.open', 'group', 'open group {n}', 'take me to the {n} group;go into the {n} group;nipeleke kwa kikundi cha {n}'],
+    ['groups.create', 'group', 'create group {n}', 'make a new group named {n};start a group called {n};tengeneza kikundi kiitwacho {n};unda group inaitwa {n}'],
+    ['groups.add_member', 'group', 'add {n} to this group', 'put {n} in this group;include {n} in this group;ongeza {n} kwenye kikundi hiki;weka {n} kwa hii group'],
+    ['groups.leave', 'group', 'leave this group', 'i want to leave this group;exit from this group permanently;take me out of this group;nataka kutoka kwenye kikundi hiki'],
+    ['money.prepare_transfer', 'money', 'send {a} to {n}', 'transfer {a} shillings to {n};i want to send {n} {a};mtumie {n} {a};tumia {n} {a} bob'],
+    ['status.view', 'status', 'show {n} status', 'let me see the story of {n};watch status of {n};nionyeshe status ya {n}'],
+    ['status.love', 'status', 'love this status', 'like this story;put a heart on this status;penda status hii'],
+    ['settings.theme#dark', 'settings', 'turn on dark mode', 'switch to dark theme;make the app dark;use night mode;weka mandhari ya giza'],
+    ['settings.theme#light', 'settings', 'turn off dark mode', 'switch to light theme;make the app bright;use light mode;weka mandhari ya mwanga'],
+    ['settings.toggle#roff', 'settings', 'turn off read receipts', 'hide my read receipts;disable blue ticks;zima risiti za kusoma'],
+    ['settings.toggle#ron', 'settings', 'turn on read receipts', 'show my read receipts;enable blue ticks;washa risiti za kusoma'],
+    ['settings.toggle#noff', 'settings', 'turn off notifications', 'disable all notifications;stop app notifications;zima arifa zote'],
+    ['settings.toggle#non', 'settings', 'turn on notifications', 'enable notifications again;washa arifa'],
+    ['games.sound#off', 'games', 'mute', 'turn off the game sound;silence the game;zima sauti ya game'],
+    ['games.sound#on', 'games', 'unmute', 'turn on the game sound;bring back game audio;washa sauti ya game'],
+    ['games.question', 'games', 'read the question', 'repeat the question;say that quiz question again;rudia swali'],
+    ['nav.open#settings', 'shell', 'open settings', 'take me to settings;nipeleke kwa mipangilio'],
+    ['nav.open#status', 'shell', 'open status', 'take me to the status page;nipeleke kwa hali'],
+    ['nav.open#games', 'shell', 'open games', 'take me to the games page;nipeleke kwa michezo'],
+    ['nav.back', 'shell', 'go back', 'return to the previous page;take me back;rudi nyuma']
+  ];
+  var NOT_NAME = /^(?:the|a|an|my|me|it|this|that|all|everyone|everything|them|him|her|us|you|message|messages|chat|group|status|request|friend|friends|money|settings|puzzle|info|members|media|purpose|requests|page|notifications|sound|yote|wote|hii|hiyo)\b/i;
+  var COMPILED = null;
+  function compileCommands() {
+    COMPILED = [];
+    COMMANDS.forEach(function (c) {
+      c[3].split(';').forEach(function (w) {
+        var order = [], re = w.replace(/\{(n|a)\}/g, function (_, k) { order.push(k); return k === 'n' ? '([A-Za-z][A-Za-z\'\\-]*(?: [A-Za-z][A-Za-z\'\\-]*){0,2}?)' : '(\\d[\\d,]*)'; });
+        var literal = w.replace(/\{(n|a)\}/g, '').trim().split(/\s+/).length;
+        COMPILED.push({ specific: literal >= 3, id: c[0].split('#')[0], module: c[1], phrase: c[2], order: order, re: new RegExp('^' + re + '$', 'i') });
+      });
+    });
+  }
+  function byCommand(text, specificOnly) {
+    if (!COMPILED) compileCommands();
+    var t = String(text || '').replace(/[.?!,]+(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+    var bare = t.replace(/^(?:(?:please|pls|tafadhali|kindly|hey|ok|okay|sasa)\s+|(?:can|could) you (?:please )?)+/i, '').replace(/(?:\s+(?:please|pls|tafadhali|asante|thanks))+$/i, '');
+    for (var i = 0; i < COMPILED.length; i++) {
+      var c = COMPILED[i]; if (specificOnly && !c.specific) continue;
+      var m = c.re.exec(bare); if (!m) continue;
+      var phrase = c.phrase, ok = true;
+      c.order.forEach(function (k, j) { var v = m[j + 1]; if (k === 'n' && NOT_NAME.test(v)) ok = false; phrase = phrase.replace('{' + k + '}', v); });
+      if (ok) return { kind: 'action', id: c.id, module: c.module, phrase: phrase, confidence: 0.9, command: true };
+    }
+    return null;
+  }
+
+  /* Actions that change something: never run them from corrected words. */
+  var CHANGES = /^(?:friends\.(?:accept|accept_all|decline|cancel|add|remove)|money\.prepare_transfer|duka\.(?:sale|expense|add_product|refund)|groups\.create|settings\.(?:toggle|theme)|status\.(?:love|follow)|games\.resign)$/;
+  /* NECPRA stores no gender or age group for friends, so those counts must not be answered with the total. */
+  var PEOPLE_FILTER = /\b(?:wom[ae]n|man|men|male|female|ladies|girls?|boys?|child(?:ren)?|kids?|wanawake|mwanamke|wanaume|mwanaume|watoto|mtoto|madem|dem|machali|chali)\b/i;
+  function understand(result, page) {
+    if (!result || !result.transcript) return null;
+    var lang = /^sw/i.test(result.lang || '') ? 1 : 0, all = loosen(result.transcript);
+    if (PEOPLE_FILTER.test(result.transcript) && /\b(?:friends?|marafiki|rafiki)\b/i.test(all) && /\b(?:how many|number of|count|ngapi|wangapi)\b/i.test(all))
+      return { kind: 'need', id: 'friends.filtered_count', say: ['I cannot count friends by gender or age because NECPRA does not record that. Ask "how many friends do I have" for the total.', 'Siwezi kuhesabu marafiki kwa jinsia au umri kwa sababu NECPRA haihifadhi taarifa hiyo. Uliza "nina marafiki wangapi" upate jumla.'][lang] };
+    var known = byExample(result.transcript, true); if (known) return known;
+    var sentence = byCommand(result.transcript, true); if (sentence) return sentence;
+    var first = understandExact(result, page); if (first) return first;
+    var short = byCommand(result.transcript, false); if (short) return short;
+    var texts = [result.transcript].concat((result.alternatives || []).slice(0, 3));
+    for (var i = 0; i < texts.length; i++) {
+      var fixed = loosen(texts[i]); if (fixed === texts[i]) continue;
+      var r = understandExact({ transcript: fixed, alternatives: [], lang: result.lang }, page);
+      if (!r) continue;
+      if (r.kind === 'action' && CHANGES.test(r.id)) return { kind: 'need', id: r.id, say: ['I am not sure I heard that correctly, so I changed nothing. Please say it again clearly.', 'Sina uhakika nimekusikia vizuri, kwa hivyo sijabadilisha chochote. Tafadhali rudia waziwazi.'][lang] };
+      return r;
+    }
+    return byExample(result.transcript, false);
+  }
+
   /* result = engine capture result ({transcript, alternatives, lang}). Returns
    *   {kind:'action', id, module, phrase, confidence}  |  {kind:'ambiguous', options:[{id,label}]}  |  {kind:'need', id, say}  |  null */
-  function understand(result, page) {
+  function understandExact(result, page) {
     if (!result || !result.transcript) return null;
     var I2 = root.NecpraVoiceIntents;
     if (I2 && I2.isSalesQuestion && I2.isSalesQuestion(result.transcript)) { var per = /\b(week|wiki)\b/i.test(result.transcript) ? 'this week' : /\b(month|mwezi)\b/i.test(result.transcript) ? 'this month' : 'today'; return { kind: 'action', id: 'duka.report', module: 'tools', phrase: 'how many sales have we made ' + per, confidence: 0.9 }; }
@@ -639,6 +876,6 @@
   function getUnheard() { try { return JSON.parse(root.localStorage.getItem(KEY) || '[]'); } catch (_) { return []; } }
   function clearUnheard() { try { root.localStorage.removeItem(KEY); } catch (_) {} }
 
-  var api = { matchAdmin: matchAdmin, setPhrases: setPhrases, syncPhrases: syncPhrases, normPhrase: normPhrase, phraseInfo: function () { return { count: Object.keys(phExact).length + phEntries.length, version: phVersion }; }, understand: understand, norm: norm, repair: repair, PHRASE: PHRASE, LABEL: LABEL, GROUPS: GROUPS, logUnheard: logUnheard, getUnheard: getUnheard, clearUnheard: clearUnheard, _best: best };
+  var api = { commands: COMMANDS, examples: EXAMPLES, loosen: loosen, matchAdmin: matchAdmin, setPhrases: setPhrases, syncPhrases: syncPhrases, normPhrase: normPhrase, phraseInfo: function () { return { count: Object.keys(phExact).length + phEntries.length, version: phVersion }; }, understand: understand, norm: norm, repair: repair, PHRASE: PHRASE, LABEL: LABEL, GROUPS: GROUPS, logUnheard: logUnheard, getUnheard: getUnheard, clearUnheard: clearUnheard, _best: best };
   root.NecpraVoiceNLU = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

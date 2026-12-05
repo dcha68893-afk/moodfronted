@@ -54,7 +54,7 @@
    * Tier 2 (see handle): any other question that belongs to another screen is first sent to the NECPRA Intelligence Engine with a short timeout (DUKA sales, profit, stock...).
    * Tier 3: the owning screen is opened and handed the words (as before, but with short waits). Nothing here ever changes data. */
   var QUESTION = /\b(how many|how much|what is|what s|whats|number of|count|do i have|have i got|am i in|are there|any|show|idadi|ngapi|kiasi|nina|kuna|je kuna)\b/;
-  var cache = {};
+  var cache = {}, lastQuestion = null;
   function apiGet(path, ms) {
     var hit = cache[path]; if (hit && Date.now() - hit.at < 15000) return Promise.resolve(hit.j);   // repeat questions are instant
     var c = (V._cfg && V._cfg()) || {}, base = typeof c.apiBase === 'function' ? c.apiBase() : c.apiBase, tk = ''; try { tk = c.getToken ? c.getToken() : ''; } catch (_) {}
@@ -73,7 +73,7 @@
     { id: 'friend-requests', page: 'friends', path: '/api/friends/requests/incoming', test: function (n) { return /\b(requests?|maombi)\b/.test(n) && /\b(friends?|urafiki|marafiki)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(payment|pay|money|pesa|malipo|chama|circle)\b/.test(n); },
       say: function (j) { var l = j.requests || j.data || j.items || [], c = l.length, who = l.slice(0, 5).map(nm).filter(Boolean).join(', ');
         return c ? ['You have ' + pl(c, 'pending friend request', 'pending friend requests') + (who ? ': ' + who : '') + '.', 'Una maombi ' + c + ' ya urafiki yanayosubiri' + (who ? ': ' + who : '') + '.'] : ['You have no pending friend requests.', 'Huna maombi ya urafiki yanayosubiri.']; } },
-    { id: 'friend-count', page: 'friends', path: '/api/friends?limit=1', test: function (n) { return /\b(friends?|marafiki|rafiki)\b/.test(n) && /\b(how many|number of|count|idadi|ngapi|nina)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(suggest|suggested|suggestions|people you may know|discover|online|offline|followers|following|requests?|mutual|blocked|verified|nearby|group|pendekezo|mapendekezo|wafuasi|maombi|mtandaoni)\b/.test(n); },
+    { id: 'friend-count', page: 'friends', path: '/api/friends?limit=1', test: function (n) { return !/\b(wom[ae]n|man|men|male|female|ladies|girls?|boys?|child(ren)?|kids?|wanawake|wanaume|watoto|madem|machali)\b/.test(n) && /\b(friends?|marafiki|rafiki)\b/.test(n) && /\b(how many|number of|count|idadi|ngapi|nina)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(suggest|suggested|suggestions|people you may know|discover|online|offline|followers|following|requests?|mutual|blocked|verified|nearby|group|pendekezo|mapendekezo|wafuasi|maombi|mtandaoni)\b/.test(n); },
       say: function (j) { var c = j.pagination && j.pagination.total != null ? Number(j.pagination.total) : (j.friends || []).length;
         return [c ? 'You have ' + pl(c, 'friend', 'friends') + '.' : 'You have no friends yet.', c ? 'Una marafiki ' + c + '.' : 'Bado huna marafiki.']; } },
     { id: 'unread', page: 'messages', path: '/api/messages/unread-counts', test: function (n) { return /\b(unread|new messages?|ujumbe mpya|meseji mpya)\b/.test(n) && !NOT_ACTION.test(n); },
@@ -97,17 +97,41 @@
     { id: 'games-progress', page: 'games', path: '/api/games/progress', test: function (n) { return /\b(coins?|gems?|level|streak|xp|sarafu)\b/.test(n) && /\b(how many|how much|what is|what s|my|ngapi|kiasi|nina)\b/.test(n) && !NOT_ACTION.test(n); },
       say: function (j) { var p = j.progress || j.data || j; return ['You have ' + Number(p.coins || 0) + ' coins and ' + Number(p.gems || 0) + ' gems. You are level ' + Number(p.level || 1) + ' with a ' + Number(p.streak || 0) + ' day streak.', 'Una sarafu ' + Number(p.coins || 0) + ' na vito ' + Number(p.gems || 0) + '. Uko ngazi ya ' + Number(p.level || 1) + ', mfululizo wa siku ' + Number(p.streak || 0) + '.']; } }
   ];
+  /* Saved answers for offline use. Private money answers are never written to storage; entries are tied to the signed-in token. */
+  function owner() { var c = (V._cfg && V._cfg()) || {}, t = ''; try { t = c.getToken ? c.getToken() : ''; } catch (_) {} if (!t) return ''; var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); }
+  function saveAnswer(id, a) { try { var o = owner(); if (o) root.localStorage.setItem('necpra_voice_ans_' + id, JSON.stringify({ o: o, a: a, at: Date.now() })); } catch (_) {} }
+  function savedAnswer(id) { try { var v = JSON.parse(root.localStorage.getItem('necpra_voice_ans_' + id) || 'null'); return v && v.o === owner() ? v : null; } catch (_) { return null; } }
+  /* A reply without the expected data is "unavailable", never "zero". */
+  var SHAPE = { 'friend-requests': ['requests', 'data', 'items'], 'friend-count': ['pagination', 'friends'], 'unread': ['data', 'counts'], 'wallet-balance': ['balance'], 'wallet-spent': ['spentThisMonth'], 'wallet-received': ['receivedThisMonth'], 'chama-count': ['circles'], 'payment-requests': ['requests'], 'games-progress': ['coins'] };
+  function usable(id, j) {
+    if (!j || j.success === false || j.ok === false) return false;
+    var keys = SHAPE[id]; if (!keys) return true;
+    var inner = j.data || j.progress || {};
+    return keys.some(function (k) { return j[k] !== undefined || (k !== 'data' && inner[k] !== undefined) || (k === 'data' && Array.isArray(j.data)); });
+  }
   async function directAnswer(text, result) {
     var n = I.norm(text);
     for (var i = 0; i < DIRECT.length; i++) {
       var d = DIRECT[i]; if (cfg.getPage() === d.page || !d.test(n)) continue;   // on its own screen, that screen answers (and shows the list)
       try {
-        var j = await apiGet(d.path, 4000), a = d.say(j || {}), m = T(a[0], a[1]);
+        var j = await apiGet(d.path, 4000);
+        if (!usable(d.id, j)) throw new Error('unavailable');
+        var a = d.say(j), m = T(a[0], a[1]);
+        if (!d.sensitive) saveAnswer(d.id, a);
         try { if (root.NecpraVoiceUI && root.NecpraVoiceUI.announce) root.NecpraVoiceUI.announce(m); } catch (_) {}   // always shown on screen
         var spoken = await V.speak(m, d.sensitive ? { sensitive: true } : { force: true });
         if (d.sensitive && !spoken) V.speak(T('It is shown on your screen. To hear private amounts read aloud, turn on “Read private info aloud” in voice settings.', 'Imeonyeshwa kwenye skrini. Ili kusikia taarifa za siri zikisomwa, washa “Soma taarifa za siri kwa sauti” kwenye mipangilio ya sauti.'));
         V.audit('voice.query', { module: d.page, outcome: 'answered-direct', lang: result.lang }); return true;
-      } catch (_) { /* offline / no token / slow: fall through to the next tier */ }
+      } catch (_) {
+        var old = root.navigator && root.navigator.onLine === false && !d.sensitive ? savedAnswer(d.id) : null;
+        if (old) {
+          var when = new Date(old.at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' });
+          var om = T('You are offline. Saved on ' + when + ': ' + old.a[0], 'Huna mtandao. Iliyohifadhiwa ' + when + ': ' + old.a[1]);
+          try { if (root.NecpraVoiceUI) root.NecpraVoiceUI.announce(om); } catch (_e) {}
+          V.speak(om, { force: true }); return true;
+        }
+        /* otherwise fall through to the next tier */
+      }
     }
     return false;
   }
@@ -170,6 +194,15 @@
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
     if (I.normalizeUtterance) { text = I.normalizeUtterance(text) || text; result = Object.assign({}, result, { transcript: text }); } // "please open the shama screen" / bare "chama" -> "open chama"
+    // FOLLOW-UP: "what about yesterday?" repeats the last shop question for another period.
+    if (!result.__understood && !result.usedAlternative) {
+      var follow = /^(?:and|what about|how about|na|vipi|je)\b.*\b(?:today|yesterday|week|month|leo|jana|wiki|mwezi)\b/i.test(text);
+      if (follow && lastQuestion && Date.now() - lastQuestion.at < 300000 && root.NecpraVoiceUnderstand) {
+        var fu = await root.NecpraVoiceUnderstand.rewrite(result, cfg.getPage(), { previous: lastQuestion.text });
+        if (fu && fu.spoken) return true;
+        if (fu && fu.phrase && (await runUnderstood(fu, result, cfg.getPage()))) return true;
+      } else if (!follow) lastQuestion = { text: text, at: Date.now() };
+    }
     if (!result.__understood) { var ex = await extraPhrase(result); if (ex !== null) return ex; }
     // Let Money's detailed built-in FAQ run before the broad guide. Both are local and work without a backend.
     // Otherwise questions such as "how does an M-PESA deposit work?" are swallowed by the generic Money overview.

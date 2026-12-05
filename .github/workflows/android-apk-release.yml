@@ -38,7 +38,7 @@ jobs:
         run: node --test tests/duka-smart-regression.test.js tests/friends-voice.test.js
 
       - name: Run Group voice regression tests
-        run: node --test tests/groups-voice.test.js
+        run: node --test tests/groups-voice.test.js tests/voice-language.test.js
 
       - name: Run Messenger voice regression tests
         run: node --test tests/messenger-voice.test.js

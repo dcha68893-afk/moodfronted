@@ -1303,7 +1303,7 @@ function vMatch(query, list) {
   return scored.map(function (x) { return x.p; });
 }
 var STOCK_STOP = /\b(we|our|ours|us|any|there|kuna|tunayo|available|products?|items?|goods|bidhaa|tunazo|zipo|how|much|many|of|is|are|left|remaining|remain|do|i|have|check|stock|stocks|the|in|my|what|for|me|show|tell|about|nina|ngapi|kiasi|cha|ya|kilichobaki|imebaki|zimebaki|baki|angalia|stoku|je|la|kwa|bado|iliyobaki|nimebakiwa|na|shop|duka|inventory|level|quantity)\b/g;
-function vParse(raw, fallbackLang) {
+function vParseCore(raw, fallbackLang) {
   var lang = vLang(raw, fallbackLang || 'en'), s = vNorm(raw), num = /(^| )\d+(\.\d+)?( |$)/.test(s), out = { lang: lang, text: s };
   if (/^(yes|yeah|yep|confirm|confirmed|ok|okay|ndio|sawa|thibitisha|haya|fanya)$/.test(s)) return Object.assign(out, { intent: 'confirmWord' });
   if (/^(no|cancel|stop|hapana|acha|ghairi|sitaki)$/.test(s)) return Object.assign(out, { intent: 'cancelWord' });
@@ -1383,6 +1383,12 @@ function vParse(raw, fallbackLang) {
     return Object.assign(out, { intent: 'stock', query: s.replace(STOCK_STOP, ' ').replace(/\s+/g, ' ').trim() });
   }
   return Object.assign(out, { intent: 'unknown' });
+}
+/* "yesterday"/"jana" reports cover that one day only (they used to be answered with today's figures). */
+function vParse(raw, lang) {
+  var c = vParseCore(raw, lang);
+  if (c.intent === 'report' && /\b(yesterday|jana)\b/i.test(raw) && !/\b(week|wiki|month|mwezi)\b/i.test(raw)) { c.days = 1; c.ago = 1; }
+  return c;
 }
 /* ── assistant UI and actions ── */
 S.va = { lang: (navigator.language || '').toLowerCase().indexOf('sw') === 0 ? 'sw' : 'en', speak: true, log: [], pending: null, listening: false };
@@ -1545,7 +1551,7 @@ async function vDebts(cmd) {
     'Wateja wanakudai ' + KSH(c.total) + (c.customers.length ? ': ' + c.customers.slice(0, 3).map(function (x) { return x.name + ' ' + KSH(x.owed); }).join(', ') : '') + '. Wewe unadaiwa na wasambazaji ' + KSH(s.total) + '.'));
 }
 async function vReport(cmd) {
-  var d = await api('GET', '/shops/' + S.shopId + '/reports?period=daily&from=' + ymd(cmd.days - 1) + '&to=' + ymd(0)), t = d.totals;
+  var d = await api('GET', '/shops/' + S.shopId + '/reports?period=daily&from=' + ymd(cmd.days - 1 + (cmd.ago || 0)) + '&to=' + ymd(cmd.ago || 0)), t = d.totals;
   var label = cmd.days === 1 ? T('today', 'leo') : cmd.days === 7 ? T('the last 7 days', 'siku 7 zilizopita') : T('the last 30 days', 'siku 30 zilizopita');
   if (cmd.count) return vSay(T('You have made ' + t.salesCount + (Number(t.salesCount) === 1 ? ' sale ' : ' sales ') + (cmd.days === 1 ? '' : 'in ') + label + ', worth ' + KSH(t.revenue) + '.', 'Umefanya mauzo ' + t.salesCount + ' ' + label + ', yenye thamani ya ' + KSH(t.revenue) + '.'));
   vSay(T('For ' + label + ': sales ' + KSH(t.revenue) + ' (' + t.salesCount + '), expenses ' + KSH(t.expenses) + ', net profit ' + KSH(t.netProfit) + '. Cash received ' + KSH(t.totalCashReceived) + ', credit given ' + KSH(t.creditGiven) + '.',
