@@ -2810,6 +2810,15 @@ window.__necpraDukaVoice = {
       saveCart(); return { merged: merged };
     },
     closeAssistant: function () { closeModal(); },
+    // Opens the normal Add product form with the spoken name filled in, and resolves once that form is closed (saved or cancelled).
+    addProduct: function (name) {
+      return new Promise(function (resolve) {
+        var nm = String(name || '').trim(); nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+        try { openAddProduct(); } catch (e) { resolve(false); return; }
+        setTimeout(function () { var e = $('pName'); if (e && !e.value) e.value = nm; }, 120);
+        var tries = 0, t = setInterval(function () { var m = $('modal'); if (++tries > 3 && (!m || !m.classList.contains('open'))) { clearInterval(t); resolve(true); } else if (tries > 900) { clearInterval(t); resolve(false); } }, 400);
+      });
+    },
     checkout: async function (o) {
       render(); await openCheckout();
       try {

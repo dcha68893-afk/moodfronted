@@ -116,7 +116,26 @@
     if (busy) return true; busy = true;
     try {
       var products = await A.getProducts(); if (!products || !products.length) return false;
-      var r = N.parseSale(text, products); if (!r.lines.length || (!r.isSale && !opts.force)) return false;
+      var r = N.parseSale(text, products);
+      // FIX: stock the trader BOUGHT must never be recorded as a sale (it would wrongly reduce stock and add income).
+      if (r.mixed) { await say('You mentioned buying and selling together. Please say only the things you sold. Nothing was recorded.', 'Umetaja kununua na kuuza pamoja. Sema tu ulichouza. Hakuna kilichorekodiwa.'); return true; }
+      if (r.purchase) { await say('That sounds like stock you bought, not a sale, so I did not record it. Add bought stock in Products. Nothing was changed.', 'Hiyo inaonekana ni bidhaa ulizonunua, si mauzo, kwa hivyo sijarekodi. Ongeza stoku uliyonunua kwenye Bidhaa. Hakuna kilichobadilishwa.'); return true; }
+      // FIX: say WHICH products were not found instead of silently dropping them.
+      var notFound = (r.unmatched || []).map(function (u) { return u.heard; });
+      // Offer to ADD each missing product (the trader fills price/unit/stock in DUKA's normal Add product form), then read the same sentence again.
+      if (notFound.length && A.addProduct) {
+        var addedAny = false;
+        for (var u = 0; u < r.unmatched.length; u++) {
+          var nm = r.unmatched[u].heard, ax = await UI.choose({ title: T('“' + nm + '” is not in your products. Add it now?', '“' + nm + '” haipo kwenye bidhaa zako. Iongeze sasa?'), options: [{ label: T('Yes, add it', 'Ndiyo, iongeze') }, { label: T('No, skip it', 'Hapana, ruka') }], voiceAnswer: answerFn(T('Say first or second.', 'Sema ya kwanza au ya pili.')) });
+          if (ax === 0) { await A.addProduct(nm); addedAny = true; }
+        }
+        if (addedAny) {
+          var fresh = await A.getProducts();
+          if (fresh && fresh.length) { products = fresh; r = N.parseSale(text, products); notFound = (r.unmatched || []).map(function (x) { return x.heard; }); }
+        }
+      }
+      if (!r.lines.length && r.saleVerb && notFound.length) { await say('I did not find ' + notFound.join(', ') + ' in your products. Add ' + (notFound.length > 1 ? 'them' : 'it') + ' in Products first. Nothing was changed.', 'Sikupata ' + notFound.join(', ') + ' kwenye bidhaa zako. Ziongeze kwenye Bidhaa kwanza. Hakuna kilichobadilishwa.'); return true; }
+      if (!r.lines.length || (!r.isSale && !opts.force)) return false;
       var byId = {}; products.forEach(function (p) { byId[p.id] = p; });
       for (var i = 0; i < r.lines.length; i++) await clarify(r.lines[i], byId);
       var lines = r.lines.filter(function (l) { return !l.removed; });
@@ -131,7 +150,8 @@
           if (!cust) cust = { name: r.customerName, note: T('I could not match “' + r.customerName + '” to one of your customers. Choose or add the customer at checkout.', 'Sikumpata “' + r.customerName + '” kati ya wateja wako. Chagua au ongeza mteja kwenye malipo.') };
         }
       }
-      var st = { lines: lines, discount: r.discount, payment: r.payment, customer: cust, id: uid(), notice: r.orphanNumbers.length ? T('I heard a number I could not connect to any of your products (' + r.orphanNumbers.join(', ') + '). It was not added.', 'Nimesikia namba ambayo sikuweza kuiunganisha na bidhaa zako (' + r.orphanNumbers.join(', ') + '). Haikuongezwa.') : '' };
+      var unnamed = r.orphanNumbers.length - (r.unmatched || []).length;
+      var st = { lines: lines, discount: r.discount, payment: r.payment, customer: cust, id: uid(), notice: notFound.length ? T('Not found in your products, so NOT added: ' + notFound.join(', ') + '. Add ' + (notFound.length > 1 ? 'them' : 'it') + ' in Products if you sell ' + (notFound.length > 1 ? 'them' : 'it') + '.', 'Hazikupatikana kwenye bidhaa zako, kwa hivyo HAZIKUONGEZWA: ' + notFound.join(', ') + '. Ziongeze kwenye Bidhaa kama unazouza.') : (unnamed > 0 || !r.unmatched) && r.orphanNumbers.length ? T('I heard a number I could not connect to any of your products (' + r.orphanNumbers.join(', ') + '). It was not added.', 'Nimesikia namba ambayo sikuweza kuiunganisha na bidhaa zako (' + r.orphanNumbers.join(', ') + '). Haikuongezwa.') : '' };
       var res = await (opts.review || reviewCard)(st);
       if (!res || res.action !== 'apply') { V.audit('duka.voice.sale', { module: 'duka', outcome: 'cancelled' }); await say('Cancelled. Nothing was changed.', 'Imeghairiwa. Hakuna kilichobadilishwa.'); return true; }
       if (A.wasApplied && A.wasApplied(st.id)) { await say('That sale was already added to your cart.', 'Mauzo hayo tayari yamewekwa kikapuni.'); return true; }

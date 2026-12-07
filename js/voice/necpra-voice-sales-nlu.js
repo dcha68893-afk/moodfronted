@@ -24,6 +24,12 @@
   function canonUnit(u) { u = String(u || '').toLowerCase().trim(); return UNIT_SYN[u] || u; }
 
   var SALE_VERB = /\b(sold|sell|nimeuza|nimeuzia|ameuza|tumeuza|uza|uzia|imeuzwa|alinunua|amenunua|bought|customer bought|sale of|nimemuuzia)\b/;
+  /* FIX (trader's own purchases were recorded as sales): "I bought 5 kg sugar" is STOCK the trader bought, not a sale. Only "customer bought" /
+   * "alinunua" (a customer buying) counts as a sale. A sentence that mixes both is never recorded: the trader is asked to say them separately. */
+  var PURCHASE_SAID = /\b(?:nimenunua|tumenunua|ninunue|nimeagiza|tumeagiza|restocked|(?:i|we)(?:\s+have)?\s+(?:bought|purchased))\b/;
+  var EXPLICIT_SALE = /\b(sold|sell|nimeuza|nimeuzia|ameuza|tumeuza|uza|uzia|imeuzwa|nimemuuzia|alinunua|amenunua|customer bought|sale of)\b/;
+  /* words that are part of payment / customer / filler wording, never a product name */
+  var FUNC_WORDS = /^(cash|taslimu|mpesa|credit|deni|mkopo|discount|punguzo|off|percent|asilimia|customer|mteja|client|paid|pays|pay|amelipa|alilipa|atalipa|later|baadaye|kesho|leo|today|yesterday|jana|owes|anadaiwa|hajalipa|not|hasn|will|who|ambaye|then|pia|wangu|was|ni|is|na|and|per|each|kila|kwa|at|total|jumla|only|tu|just|hello|hey|okay|ok|please|tafadhali|sasa|now)$/;
   function normalise(text) {
     var s = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     s = s.replace(/m[\s-]?pesa/g, 'mpesa').replace(/(\d),(\d{3})/g, '$1$2').replace(/(ksh|kes|sh)\.?\s*(\d)/g, 'ksh $2').replace(/(\d)\s*(\/=|\/-)/g, '$1 ksh').replace(/@/g, ' at ');
@@ -109,6 +115,30 @@
     return out && out.length ? out.join(' ') : null;
   }
 
+  /* Words that look like a product name but matched nothing in the catalogue. Customer names, payment/discount words, units, numbers and
+   * filler are never counted. Used only to keep a number away from the wrong product and to tell the trader what was not found. */
+  function findUnknown(t, inMention) {
+    var at = {}, known = {}, first = 1e9, k, j, n;
+    for (k = 0; k < t.length; k++) {
+      if (!/^(customer|mteja|client)$/.test(t[k])) continue;
+      known[k] = 1;
+      for (j = k + 1, n = 0; j < t.length && n < 3; j++) {
+        if (t[j] === '|') break;
+        if (/^(is|ni|was|wangu)$/.test(t[j])) { known[j] = 1; continue; }
+        if (NAME_STOP.test(t[j]) || STOP[t[j]]) break;
+        known[j] = 1; n++;
+      }
+    }
+    for (k = 0; k < t.length; k++) {
+      var w = t[k];
+      if (!/^[a-z]{3,}$/.test(w) || known[k] || inMention(k) || STOP[w] || PREP[w] || CUR[w] || UNIT_SYN[w] || FUNC_WORDS.test(w)) continue;
+      if (w in EN_U || w in EN_T || w in SW_U || w in SW_T) continue;
+      if (/^(hundred|thousand|mia|elfu|nusu|half|robo|quarter|kumi|sale|mauzo|nimenunua|tumenunua|ninunue|nimeagiza|tumeagiza|restocked|purchased|imeuzwa|nimemuuzia)$/.test(w)) continue;
+      at[k] = 1; if (k < first) first = k;
+    }
+    return { at: at, firstStart: first, run: function (idx) { var a = idx, b = idx; while (a > 0 && at[a - 1]) a--; while (at[b + 1]) b++; return t.slice(a, b + 1).join(' '); } };
+  }
+
   /* Main entry. products: [{id,name,unit,sellingPrice,stockQty}] from the AUTHENTICATED trader's catalogue. */
   function parseSale(text, products) {
     var raw = String(text || ''), s = normalise(raw), pay = parsePayment(s), dd = extractDiscount(s);
@@ -130,14 +160,29 @@
     }
     var FILL = function (a, b, extra) { for (var k = a; k < b; k++) { var w = t[k]; if (!(PREP[w] || CUR[w] || w === 'at' || w === 'kwa' || (extra && extra[w]))) return false; } return true; };
     var lines = mentions.map(function (m) { return { m: m, qty: null, unit: null, amount: null, spokenPrice: null, issues: [] }; });
-    var style = groups.length && mentions.length && groups[0].start < mentions[0].start ? 'qty-first' : 'product-first', orphans = [];
+    // FIX (products the trader does not have were silently dropped, and their number stuck to the WRONG product): words that look like a
+    // product name but match nothing in the catalogue are found here, so their quantity is kept away from real lines and reported by name.
+    var unk = findUnknown(t, inMention), unmatched = [], orphans = [];
+    var firstItem = Math.min(mentions.length ? mentions[0].start : 1e9, unk.firstStart);
+    var style = groups.length && firstItem < 1e9 && groups[0].start < firstItem ? 'qty-first' : 'product-first';
+    var wordBefore = function (k) { var j = k - 1; while (j >= 0 && (PREP[t[j]] || t[j] === 'at' || t[j] === 'kwa')) j--; return j < 0 || t[j] === '|' ? -1 : j; };
+    var wordAfter = function (k) { var j = k; while (j < t.length && (PREP[t[j]] || t[j] === 'at' || t[j] === 'kwa')) j++; return j >= t.length || t[j] === '|' ? -1 : j; };
     groups.forEach(function (g) {
+      var oi = style === 'product-first' ? wordBefore(g.start) : wordAfter(g.end);
+      if (oi >= 0 && unk.at[oi]) { orphans.push(g.value); unmatched.push({ heard: unk.run(oi), value: g.value }); return; }
       var bi = -1, fi = -1, k;
       for (k = 0; k < mentions.length; k++) { if (mentions[k].end <= g.start) bi = k; if (mentions[k].start >= g.end && fi < 0) fi = k; }
       var back = bi >= 0 && FILL(mentions[bi].end, g.start), fwd = fi >= 0 && FILL(g.end, mentions[fi].start, { 'ya': 1 });
       var between = bi >= 0 ? t.slice(mentions[bi].end, g.start) : [], isPrice = bi >= 0 && back && (between.indexOf('at') >= 0 || (between.indexOf('kwa') >= 0 && g.cur === false && lines[bi].qty != null) || g.pricePer);
       var target = -1, kind = null;
       if (isPrice) { target = bi; kind = 'price'; }
+      else if (back && fwd && between.length === 0 && g.end === mentions[fi].start) {
+        // FIX (quantity jumped to the NEXT product when no "na"/"and" was said): "sukari kilo mbili unga kilo moja" / "sugar 2 kg flour 1 kg".
+        // The number sits between two products with nothing in between; the way the sentence started says which side it belongs to,
+        // and a product that already has its quantity never takes a second one.
+        var bFilled = lines[bi].qty != null || lines[bi].amount != null, fFilled = lines[fi].qty != null || lines[fi].amount != null;
+        target = style === 'product-first' ? (bFilled ? fi : bi) : (fFilled ? bi : fi); kind = g.cur ? 'amount' : 'qty';
+      }
       else if ((g.unit || g.cur) && fwd) { target = fi; kind = g.unit ? 'qty' : 'amount'; }
       else if (back && (g.unit || g.cur || between.some(function (w) { return PREP[w]; }))) { target = bi; kind = g.unit ? 'qty' : (g.cur || between.some(function (w) { return PREP[w] && w !== 'of'; })) ? 'amount' : 'qty'; }
       else if (back && fwd) { target = style === 'product-first' ? bi : fi; kind = 'qty'; }
@@ -160,7 +205,9 @@
       if (!f) { seen[l.productId] = l; return true; }
       f.qty = Math.round((f.qty + l.qty) * 1000) / 1000; f.lineCents = lineTotalCents(f.qty, f.price); f.notes.push('Mentioned twice, combined into ' + trimN(f.qty) + ' ' + f.unit + '.'); if (f.qty > f.stock) { f.status = 'insufficient_stock'; f.notes.push('Only ' + trimN(f.stock) + ' in stock.'); } return false;
     });
-    return { isSale: SALE_VERB.test(s) && out.length > 0, text: raw, lines: out, payment: pay, discount: dd.discount, customerName: extractCustomer(raw), orphanNumbers: orphans, style: style };
+    var boughtByTrader = PURCHASE_SAID.test(s), saidSale = EXPLICIT_SALE.test(s), seenName = {}, named = unmatched.filter(function (u) { if (seenName[u.heard]) return false; seenName[u.heard] = 1; return true; });
+    return { isSale: !boughtByTrader && SALE_VERB.test(s) && out.length > 0, saleVerb: SALE_VERB.test(s), purchase: boughtByTrader && !saidSale, mixed: boughtByTrader && saidSale,
+      text: raw, lines: out, payment: pay, discount: dd.discount, customerName: extractCustomer(raw), orphanNumbers: orphans, unmatched: named, style: style };
   }
 
   // Fill a line from a chosen catalogue product (also used after the trader resolves "which product?")

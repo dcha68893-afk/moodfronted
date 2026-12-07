@@ -288,14 +288,14 @@
       var inventoryPreviousPage = cfg.getPage();
       if (inventoryPreviousPage !== 'tools') cfg.navigate('tools');
       if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'answered-inventory', lang: result.lang }); return true; }
-      if (inventoryPreviousPage && inventoryPreviousPage !== 'tools') cfg.navigate(inventoryPreviousPage);
+      if (inventoryPreviousPage && inventoryPreviousPage !== 'tools') cfg.navigate(inventoryPreviousPage, { returning: true });
     }
     // "How many sales have I sold today?" is a QUESTION about the shop's records: DUKA answers it, from any screen.
     if (I.isSalesQuestion && I.isSalesQuestion(text) && cfg.allowedPages.indexOf('tools') >= 0) {
       var salesPreviousPage = cfg.getPage();
       if (salesPreviousPage !== 'tools') cfg.navigate('tools');
       if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'answered-sales', lang: result.lang }); return true; }
-      if (salesPreviousPage && salesPreviousPage !== 'tools') cfg.navigate(salesPreviousPage);
+      if (salesPreviousPage && salesPreviousPage !== 'tools') cfg.navigate(salesPreviousPage, { returning: true });
     }
     // DUKA operations are routed to the shop module with the original words intact. The module opens a form or screen;
     // the universal assistant remains the only microphone and money/stock changes still need on-screen confirmation.
@@ -304,7 +304,7 @@
       var previousPage = cfg.getPage();
       if (previousPage !== 'tools') cfg.navigate('tools');
       if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'executed', lang: result.lang }); return true; }
-      if (previousPage && previousPage !== 'tools') cfg.navigate(previousPage);
+      if (previousPage && previousPage !== 'tools') cfg.navigate(previousPage, { returning: true });
     }
     // IN-MODULE FIRST: the screen the user is looking at gets the first chance at words naming its own tabs, before module navigation can swallow them.
     if (cfg.getPage() === 'tools' && DUKA_OWN.test(clean(text)) && cfg.allowedPages.indexOf('tools') >= 0) {
@@ -327,7 +327,7 @@
       if (known === true || known === null) {                          // null: Messenger not loaded yet, so try it and come back if it is not a person
         if (here !== 'messages') cfg.navigate('messages');
         if (await forward('messages', result)) return true;
-        if (here && here !== 'messages') cfg.navigate(here);
+        if (here && here !== 'messages') cfg.navigate(here, { returning: true });
       }
     }
     if (I.parseMessengerIntent(text, [])) { // Messenger claims it: go there, then hand it over so the right conversation opens
@@ -355,7 +355,7 @@
       var questionPreviousPage = page;
       cfg.navigate(topic);
       if (await forward(topic, result)) { V.audit('voice.nav', { module: topic, outcome: 'answered-natural-question', lang: result.lang }); return true; }
-      if (questionPreviousPage && cfg.getPage() !== questionPreviousPage) cfg.navigate(questionPreviousPage);
+      if (questionPreviousPage && cfg.getPage() !== questionPreviousPage) cfg.navigate(questionPreviousPage, { returning: true });
     }
     // The owning screen gets first chance to answer its detailed built-in FAQ. Only then use the broad offline guide.
     // This prevents general topic summaries from swallowing feature-specific questions in any module.
