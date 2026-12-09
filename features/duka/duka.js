@@ -1302,7 +1302,7 @@ function vMatch(query, list) {
   if (scored[0].s === 3) return [scored[0].p];
   return scored.map(function (x) { return x.p; });
 }
-var STOCK_STOP = /\b(we|our|ours|us|any|there|kuna|tunayo|available|products?|items?|goods|bidhaa|tunazo|zipo|how|much|many|of|is|are|left|remaining|remain|do|i|have|check|stock|stocks|the|in|my|what|for|me|show|tell|about|nina|ngapi|kiasi|cha|ya|kilichobaki|imebaki|zimebaki|baki|angalia|stoku|je|la|kwa|bado|iliyobaki|nimebakiwa|na|shop|duka|inventory|level|quantity)\b/g;
+var STOCK_STOP = /\b(please|quantity|qty|tafadhali|still|remains|kilos?|kgs?|kg|iko|umebaki|gani|did|spend|spent|leo|pesa|nimetumia|yangu|zangu|damaged|we|our|ours|us|any|there|kuna|tunayo|available|products?|items?|goods|bidhaa|tunazo|zipo|how|much|many|of|is|are|left|remaining|remain|do|i|have|check|stock|stocks|the|in|my|what|for|me|show|tell|about|nina|ngapi|kiasi|cha|ya|kilichobaki|imebaki|zimebaki|baki|angalia|stoku|je|la|kwa|bado|iliyobaki|nimebakiwa|na|shop|duka|inventory|level|quantity)\b/g;
 function vParseCore(raw, fallbackLang) {
   var lang = vLang(raw, fallbackLang || 'en'), s = vNorm(raw), num = /(^| )\d+(\.\d+)?( |$)/.test(s), out = { lang: lang, text: s };
   if (/^(yes|yeah|yep|confirm|confirmed|ok|okay|ndio|sawa|thibitisha|haya|fanya)$/.test(s)) return Object.assign(out, { intent: 'confirmWord' });
@@ -1318,6 +1318,7 @@ function vParseCore(raw, fallbackLang) {
     });
     if (res.buy == null && res.sell == null && res.stock == null) { var nums = rest.match(/(?:^| )(\d+(?:\.\d+)?)(?= |$)/g); if (nums && nums.length) { firstIdx = rest.search(/(?:^| )\d+(?:\.\d+)?(?= |$)/); nums = nums.map(function (x) { return Number(x); }); res.buy = nums[0]; res.sell = nums[1] != null ? nums[1] : null; res.stock = nums[2] != null ? nums[2] : null; } }
     name = rest.slice(0, firstIdx).replace(/\b(called|named|inaitwa|jina|la|ya|a|an|new|mpya)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    name = name.replace(/(^|\s)([a-z])/g, function (_, sp, ch) { return sp + ch.toUpperCase(); });   // the heard words are lower-cased: show "Test Candles", not "test candles"
     return Object.assign(out, { intent: 'addProduct', name: name, buy: res.buy, sell: res.sell, stock: res.stock });
   }
   // DUKA screens, suppliers, waste, group buying, refunds: read-only answers or navigation. Nothing here changes money or stock.
@@ -1329,9 +1330,9 @@ function vParseCore(raw, fallbackLang) {
    * Those used to fall through to 'unknown' (or, for "how much money", to a stock lookup) and the assistant answered "I heard you but could not find anything to match it".
    * Every pattern below is anchored to the WHOLE utterance, so longer sentences still reach the exact rules above and below unchanged. Words that already have a
    * spoken answer (sales, waste, debts, suppliers, stock, profit) are deliberately left to those answers. */
-  var LS = s.replace(/^(?:please|tafadhali)\s+/, '').replace(/^(?:open|show me|show|view|see|check|go to|take me to|fungua|nionyeshe|onyesha|angalia|tazama|nenda kwa|nipeleke)\s+/, '').replace(/^(?:the|a|duka|shop)\s+(?=\S)/, '').replace(/\s+(?:tab|screen|page|section|kichupo|ukurasa)$/, '').trim();
+  var LS = s.replace(/^(?:please|tafadhali)\s+/, '').replace(/^(?:open|show me|show|view|see|check|go to|take me to|fungua|nionyeshe|onyesha|angalia|tazama|nenda kwa|nipeleke)\s+/, '').replace(/^(?:the|a|duka(?! langu)|shop)\s+(?=\S)/, '').replace(/\s+(?:tab|screen|page|section|kichupo|ukurasa)$/, '').trim();
   var BARE = [
-    ['pos', null, 'Sell', /^(?:sell|selling|sell screen|selling screen|pos|point of sale|new sale|till|cashier|checkout|counter|kaunta|uza|kuuza|kuuza bidhaa)$/],
+    ['pos', null, 'Sell', /^(?:(?:start|begin) (?:a )?(?:new )?(?:sale|selling)|sell|selling|sell screen|selling screen|pos|point of sale|new sale|till|cashier|checkout|counter|kaunta|uza|kuuza|kuuza bidhaa)$/],
     ['products', null, 'Products', /^(?:products?|product list|products list|items|item list|catalogue|catalog|bidhaa|bidhaa zangu|orodha ya bidhaa)$/],
     ['money', null, 'Money', /^(?:money|my money|duka money|finance|finances|fedha|pesa|pesa za duka|fedha za duka|how much money(?: do (?:we|i) have)?(?: in (?:the |my )?(?:shop|duka|till))?|nina pesa ngapi|pesa ngapi)$/],
     ['money', 'expenses', 'Expenses', /^(?:expenses?|my expenses|expense list|gharama|matumizi|gharama zangu)$/],
@@ -1342,12 +1343,14 @@ function vParseCore(raw, fallbackLang) {
   ];
   for (var bi = 0; bi < BARE.length; bi++) if (BARE[bi][3].test(LS)) return Object.assign(out, { intent: 'openTab', tab: BARE[bi][0], fin: BARE[bi][1], label: BARE[bi][2] });
   if (/^(?:customers?|my customers|customer list|wateja|wateja wangu|mteja|orodha ya wateja)$/.test(LS)) return Object.assign(out, { intent: 'customers' });
-  if (/^(?:today|leo|hivi leo|todays? sales|todays? report|this week|wiki hii|this month|mwezi huu|what did (?:i|we) sell(?: today| this week| this month)?|what have (?:i|we) sold(?: today| this week| this month)?|nimeuza nini(?: leo)?|tumeuza nini(?: leo)?)$/.test(LS)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(LS) ? 7 : /\b(month|mwezi)\b/.test(LS) ? 30 : 1 });
+  if (/^(?:today|leo|hivi leo|todays? sales|todays? report|this week|wiki hii|this month|mwezi huu|what did (?:i|we) sell(?: today| yesterday| this week| this month)?|what have (?:i|we) sold(?: today| yesterday| this week| this month)?|nimeuza nini(?: leo)?|tumeuza nini(?: leo)?)$/.test(LS)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(LS) ? 7 : /\b(month|mwezi)\b/.test(LS) ? 30 : 1 });
   if (/\b(refund|refunds|void|cancel (?:a |the |that |this )?sale|undo (?:a |the |that )?sale|rudisha pesa|rejesha pesa|kurejesha pesa|futa mauzo|ghairi mauzo)\b/.test(s)) return Object.assign(out, { intent: 'refund' });
   if (/\b(group buy|group buying|group orders?|buy together|buying together|ununuzi wa pamoja|nunua pamoja|oda za pamoja|oda ya pamoja)\b/.test(s)) return Object.assign(out, { intent: 'groupbuy' });
   if (/\b(waste|wastage|spoil|spoiled|spoilt|spoilage|expiry|expiring|expire|expired|perishables?|at risk|upotevu|kuharibika|imeharibika|zinaharibika)\b/.test(s)) return Object.assign(out, { intent: 'waste', record: /\b(record|add|rekodi|weka|ongeza|received?|pokea)\b/.test(s) });
   if (/\b(suppliers?|wasambazaji|msambazaji|wauzaji wangu)\b/.test(s)) return Object.assign(out, { intent: 'suppliers', manage: /\b(add|new|pay|paid|bill|record|ongeza|lipa|nimelipa|rekodi)\b/.test(s) });
-  var expTrig = /\b(expense|expenses|spent|spend|gharama|matumizi|nimetumia|nimelipa|nilitumia|nililipa)\b/.test(s);
+  var expTrig = /\b(expense|expenses|spent|spend|gharama|matumizi|nimetumia|nimelipa|nilitumia|nililipa)\b/.test(s) || (num && /\b(used|paid|nimelipia)\b/.test(s) && /\b(for|on|kwa)\b/.test(s) && !/\b(supplier|customer|mteja|msambazaji|bill|credit|deni|debt|owe|owes)\b/.test(s));
+  if (expTrig && !num && !/\b(add|record|log|new|weka|ongeza|rekodi)\b/.test(s) && /\b(how much|what|total|ngapi|jumla|za leo|my|yangu|zangu|show|list|nionyeshe|today|leo|week|wiki|month|mwezi)\b/.test(s) && !/^(?:expenses?|my expenses|expense list|gharama|matumizi|gharama zangu)$/.test(LS))
+    return Object.assign(out, { intent: 'report', expOnly: true, days: /\b(week|weekly|wiki)\b/.test(s) ? 7 : /\b(month|monthly|mwezi)\b/.test(s) ? 30 : 1 });
   if (expTrig && (num || !/\b(report|ripoti|summary|muhtasari|today|leo|week|wiki|month|mwezi)\b/.test(s))) {
     var amt = (/(^| )(\d+(?:\.\d+)?)( |$)/.exec(s) || [])[2], cat = 'other';
     for (var c in VCATS) if (VCATS[c].some(function (w) { return new RegExp('\\b' + w + '\\b').test(s); })) { cat = c; break; }
@@ -1369,17 +1372,18 @@ function vParseCore(raw, fallbackLang) {
   if (/\b(how many|number of|count|total|idadi ya|ngapi)\b/.test(s) && /\b(customers?|wateja|mteja)\b/.test(s) && !/\b(owe|owes|debt|debts|deni|madeni|anadaiwa|ananidai)\b/.test(s)) return Object.assign(out, { intent: 'customers' });
   if ((/\b(how many|number of|count|total|idadi ya|bidhaa ngapi|ngapi)\b/.test(s) && /\b(products?|items?|goods|bidhaa)\b/.test(s)) || (/\b(products?|items?|bidhaa)\b/.test(s) && /\b(do (we|i) have|have we|have i|nina|tunazo|are there|in (the |my |our )?(duka|shop|store|inventory|catalogue|catalog)|available)\b/.test(s) && !/\b(low|out of|finished|imeisha|zinakwisha|sell|sold|add|new)\b/.test(s))) return Object.assign(out, { intent: 'stock', query: '' });
   if ((/\bhow many\b.*\b(sales?|sell|sells|sold)\b/.test(s) && !/\b(left|remaining|stock|customers?|products?)\b/.test(s)) || /^(?:have|did) (?:i|we) (?:sell|sold|made)\b/.test(s)) return Object.assign(out, { intent: 'report', count: true, days: /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1 });
-  if (/\b(how much|kiasi gani|ngapi|total)\b/.test(s) && /\b(sold|sell|made|earned|nimeuza|tumeuza|niliuza|tuliuza|mapato)\b/.test(s) && !/\b(sell|sold|uza|nimeuza)\s+\d/.test(s)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1 });
-  if (/\b(owe|owes|owed|debt|debts|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|wanaodaiwa|credit customers)\b/.test(s)) {
-    var who = s.replace(/\b(who|how|much|does|do|owe|owes|owed|me|my|debt|debts|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|check|show|kiasi|gani|nani|angalia|the|customer|customers|wateja|mteja|is|are|what|kwa|ya|la|credit|total|jumla)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/\b(how much|kiasi gani|ngapi|total)\b/.test(s) && /\b(sold|sell|made|make|earned|nimeuza|tumeuza|niliuza|tuliuza|mapato)\b/.test(s) && !/\b(sell|sold|uza|nimeuza)\s+\d/.test(s)) return Object.assign(out, { intent: 'report', days: /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1 });
+  if (/\b(owe|owes|owed|owing|debt|debts|debtors?|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|wanaodaiwa|credit customers|unpaid|hajalipa|hawajalipa|hajalipia|wasiolipa|balances?|bakaa|salio)\b/.test(s) && !/\b(wallet|chama|mpesa|m pesa|savings?)\b/.test(s)) {
+    var who = s.replace(/\b(who|whom|how|much|many|money|amount|does|do|did|owe|owes|owed|owing|me|my|mine|am|i|to|from|in|on|has|have|had|not|paid|unpaid|balance|balances|bakaa|salio|hajalipa|hawajalipa|hajalipia|wasiolipa|habari|hello|hi|hey|please|tafadhali|sasa|debt|debts|debtors?|deni|madeni|anadaiwa|ananidai|wanadaiwa|wadeni|check|show|list|all|which|kiasi|gani|nani|angalia|the|a|of|customer|customers|wateja|mteja|wangu|wote|yangu|zangu|orodha|is|are|what|kwa|ya|la|na|credit|total|jumla|any|anyone|still|bado)\b/g, ' ').replace(/\bs\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/[’']s\b/.test(String(raw))) who = who.replace(/s$/, '');
     return Object.assign(out, { intent: 'debts', who: who });
   }
   if (/\b(report|ripoti|summary|muhtasari|profit|faida|mauzo|sales|takings|income|revenue|mapato|expenses|gharama)\b/.test(s) && !/^(sell|sold|uza|nimeuza)\b/.test(s)) {
-    var days = /\b(week|wiki)\b/.test(s) ? 7 : /\b(month|mwezi)\b/.test(s) ? 30 : 1;
+    var days = /\b(week|weekly|wiki|wiki hii)\b/.test(s) ? 7 : /\b(month|monthly|mwezi)\b/.test(s) ? 30 : 1;
     return Object.assign(out, { intent: 'report', days: days });
   }
   if (/\b(low|running out|zinazoisha|zinakwisha|ndogo|finished|imeisha|zimeisha|out of)\b/.test(s) && /\b(stock|stoku|bidhaa|items|products)\b|running out|zinazoisha|zinakwisha/.test(s)) return Object.assign(out, { intent: 'lowstock' });
-  if (/\b(stock|stoku|left|remaining|baki|imebaki|zimebaki|kilichobaki|iliyobaki|ngapi|do i have|do we have|have we|is there|are there|kuna|tunayo|how much|how many|inventory|nina|angalia|check)\b/.test(s)) {
+  if (/\b(stock|stoku|left|remaining|baki|imebaki|zimebaki|kilichobaki|iliyobaki|ngapi|quantity|qty|do i have|do i still have|do we have|do we still have|remains?|iko|have we|is there|are there|kuna|tunayo|how much|how many|inventory|nina|angalia|check)\b/.test(s)) {
     return Object.assign(out, { intent: 'stock', query: s.replace(STOCK_STOP, ' ').replace(/\s+/g, ' ').trim() });
   }
   return Object.assign(out, { intent: 'unknown' });
@@ -1387,7 +1391,7 @@ function vParseCore(raw, fallbackLang) {
 /* "yesterday"/"jana" reports cover that one day only (they used to be answered with today's figures). */
 function vParse(raw, lang) {
   var c = vParseCore(raw, lang);
-  if (c.intent === 'report' && /\b(yesterday|jana)\b/i.test(raw) && !/\b(week|wiki|month|mwezi)\b/i.test(raw)) { c.days = 1; c.ago = 1; }
+  if (c.intent === 'report' && /\b(yesterday|jana)\b/i.test(raw) && !/\b(week|weekly|wiki|month|monthly|mwezi)\b/i.test(raw)) { c.days = 1; c.ago = 1; }
   return c;
 }
 /* ── assistant UI and actions ── */
@@ -1450,7 +1454,7 @@ async function vHandle(raw, fromIntelligence) {
   if (S.va.pending && !S.va.pending.done) { S.va.pending = null; vSay(T('Earlier request cancelled — nothing was changed.', 'Ombi la awali limeghairiwa — hakuna kilichobadilishwa.')); }
   // Natural questions are offered to the shared NECPRA engine before the narrow local phrase handlers.
   // It returns caller-scoped database answers, a clarification, or a canonical phrase for existing confirmed UI flows.
-  if (!fromIntelligence && V_QUESTION.test(raw) && !(cmd.intent === 'report' && cmd.count) && !/^(?:how do i|how can i|nawezaje|ninawezaje)\\b/i.test(raw)) {
+  if (!fromIntelligence && V_QUESTION.test(raw) && ['report', 'debts', 'lowstock', 'customers', 'openTab'].indexOf(cmd.intent) < 0 && !(cmd.intent === 'stock' && cmd.query) && !/^(?:how do i|how can i|nawezaje|ninawezaje)\\b/i.test(raw)) {
     var understood = await vAskIntelligence(raw);
     if (understood && understood.spoken) { vSay(understood.say); vRender(); return; }
     if (understood && understood.phrase) {
@@ -1552,7 +1556,8 @@ async function vDebts(cmd) {
 }
 async function vReport(cmd) {
   var d = await api('GET', '/shops/' + S.shopId + '/reports?period=daily&from=' + ymd(cmd.days - 1 + (cmd.ago || 0)) + '&to=' + ymd(cmd.ago || 0)), t = d.totals;
-  var label = cmd.days === 1 ? T('today', 'leo') : cmd.days === 7 ? T('the last 7 days', 'siku 7 zilizopita') : T('the last 30 days', 'siku 30 zilizopita');
+  var label = cmd.days === 1 ? (cmd.ago ? T('yesterday', 'jana') : T('today', 'leo')) : cmd.days === 7 ? T('the last 7 days', 'siku 7 zilizopita') : T('the last 30 days', 'siku 30 zilizopita');
+  if (cmd.expOnly) return vSay(T('Your expenses ' + label + ' are ' + KSH(t.expenses) + '.', 'Gharama zako ' + label + ' ni ' + KSH(t.expenses) + '.'));
   if (cmd.count) return vSay(T('You have made ' + t.salesCount + (Number(t.salesCount) === 1 ? ' sale ' : ' sales ') + (cmd.days === 1 ? '' : 'in ') + label + ', worth ' + KSH(t.revenue) + '.', 'Umefanya mauzo ' + t.salesCount + ' ' + label + ', yenye thamani ya ' + KSH(t.revenue) + '.'));
   vSay(T('For ' + label + ': sales ' + KSH(t.revenue) + ' (' + t.salesCount + '), expenses ' + KSH(t.expenses) + ', net profit ' + KSH(t.netProfit) + '. Cash received ' + KSH(t.totalCashReceived) + ', credit given ' + KSH(t.creditGiven) + '.',
     'Kwa ' + label + ': mauzo ' + KSH(t.revenue) + ' (' + t.salesCount + '), gharama ' + KSH(t.expenses) + ', faida halisi ' + KSH(t.netProfit) + '. Pesa taslimu iliyopokelewa ' + KSH(t.totalCashReceived) + ', mkopo uliotolewa ' + KSH(t.creditGiven) + '.'));
@@ -2617,29 +2622,43 @@ async function vExtra(text) {
     try { pset('necpra_duka_tab', tab); if (fin) pset('necpra_duka_fin', fin); } catch (_) {}
     await refresh();
   }
+  // NEGATION: "do not sell sugar", "don't add expense", "usiuze sukari" must never start an action.
+  if (/^(?:please\s+|tafadhali\s+)?(?:do not|don'?t|dont|never|no need to|usi(?:uze|weke|ongeze|fanye|rekodi|futa|lipe|tume|ondoe)|sitaki|siitaji)\b/.test(n)) {
+    S.va.pending = null; try { vRender(); } catch (_) {}
+    return say('Okay, I will not do that. Nothing was changed.', 'Sawa, sitafanya hivyo. Hakuna kilichobadilishwa.');
+  }
+  // BEST SELLER: worked out from the real sale lines of the last 30 days (voided sales excluded).
+  if (/^(?:what is |what's |which is |show |tell me )?(?:my |our |the )?(?:best[- ]selling|top[- ]selling|most sold|most popular|fastest selling)(?: product| item| products)?$/.test(n) || /^(?:which|what) (?:product|item|products|items)?\s*(?:sells|sell|is sold|are sold)\s+(?:the )?most$/.test(n) || /^what sells (?:the )?most$/.test(n) || /^(?:bidhaa|kitu) (?:inayouzwa|inayouzika|iliyouzwa) zaidi$/.test(n) || /^bidhaa (?:zinazouzwa|zinazouzika) zaidi$/.test(n)) {
+    var sl = await api('GET', '/shops/' + S.shopId + '/sales?limit=100&from=' + ymd(29)), list = ((sl && sl.sales) || []).filter(function (x) { return x.status !== 'voided' && x.status !== 'void'; }).slice(0, 40), tally = {};
+    var dets = await Promise.all(list.map(function (x) { return api('GET', '/shops/' + S.shopId + '/sales/' + x.id).catch(function () { return null; }); }));
+    dets.forEach(function (dd) { ((dd && dd.items) || []).forEach(function (it) { tally[it.name] = (tally[it.name] || 0) + Number(it.qty || 0); }); });
+    var top = Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; });
+    if (!top.length) return say('There are no sales in the last 30 days yet, so there is no best seller.', 'Hakuna mauzo ya siku 30 zilizopita, kwa hiyo hakuna bidhaa inayouzwa zaidi.');
+    return say('Your best seller in the last 30 days is ' + top[0] + ', with ' + tally[top[0]] + ' sold.' + (top[1] ? ' Next is ' + top[1] + ' with ' + tally[top[1]] + '.' : ''), 'Bidhaa inayouzwa zaidi kwa siku 30 zilizopita ni ' + top[0] + ', ' + tally[top[0]] + ' zimeuzwa.' + (top[1] ? ' Inayofuata ni ' + top[1] + ', ' + tally[top[1]] + '.' : ''));
+  }
   // Help and feature explanations: answer from features that actually exist in Duka.
-  if (/^(?:what can i do in duka|what do you understand|what can you do|what features do you have|unaelewa nini|naweza kufanya nini dukani|naweza kuongea kiswahili|can i speak (?:kiswahili|swahili|sheng)|do you understand sheng)$/.test(n)) {
+  if (/^(?:help me with duka|help me|help|msaada|nisaidie|what can you help me with in duka|what can you help me with|what can i do in duka|what do you understand|what can you do|what features do you have|unaelewa nini|naweza kufanya nini dukani|naweza kuongea kiswahili|can i speak (?:kiswahili|swahili|sheng)|do you understand sheng)$/.test(n)) {
     return say('I can help you check stock and prices, record sales, add products and expenses, review profit and debts, manage suppliers, view waste and group-buying activity, scan barcodes, and check offline sync. I understand English and Kiswahili; Sheng wording may vary, so I will ask when I am unsure.',
       'Naweza kusaidia kuangalia stoku na bei, kurekodi mauzo, kuongeza bidhaa na matumizi, kuangalia faida na madeni, wasambazaji, upotevu na group buying, kuchanganua barcode na hali ya usawazishaji. Naelewa Kiswahili na Kiingereza; nikikosa kuelewa Sheng vizuri nitauliza badala ya kubahatisha.');
   }
-  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:record|make|complete|sell|rekodi|uza|malizia)\s+(?:a\s+)?(?:sale|purchase|mauzo|mauzo ya bidhaa)$/.test(n)) {
+  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:record|make|complete|sell|rekodi|uza|kuuza|kurekodi|malizia)(?:\s+(?:a\s+)?(?:sale|purchase|mauzo|mauzo ya bidhaa))?$/.test(n)) {
     await openTabReady('pos');
     return say('The Sell screen is open. Add each item to the basket, check quantities and prices, then open Checkout. A sale is recorded only after you review and confirm it.',
       'Sehemu ya Kuuza imefunguliwa. Ongeza bidhaa kwenye kikapu, hakiki idadi na bei, kisha fungua Malipo. Mauzo yatarekodiwa baada ya kuyakagua na kuthibitisha.');
   }
-  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:add|register|create|ongeza|sajili)\s+(?:a\s+)?(?:product|item|bidhaa)$/.test(n)) {
+  if (/^(?:how do i|how can i|show me how to|nawezaje|ninawezaje)\s+(?:add|register|create|ongeza|kuongeza|sajili|kusajili)\s+(?:a\s+|new\s+|mpya\s+)?(?:product|item|bidhaa)(?:\s+mpya)?$/.test(n)) {
     await openTabReady('products');
     return say('Products is open. Choose Add product, enter its name, buying price, selling price, unit and opening stock, then save after checking the details.',
       'Sehemu ya Bidhaa imefunguliwa. Chagua Ongeza bidhaa, weka jina, bei ya kununua, bei ya kuuza, kipimo na stoku ya kuanzia, kisha hifadhi baada ya kuhakiki.');
   }
-  if (/^(?:show|check|what is|how much is|jumla ya|onyesha|angalia)\s+(?:my\s+|the\s+|this\s+)?(?:basket|cart|customer basket|current order|kikapu)(?:\s+(?:total|jumla))?$/.test(n) || /^(?:how much is|what is)\s+(?:the\s+)?(?:customer|basket|cart)\s+total$/.test(n)) {
+  if (/^(?:show|check|what is in|what'?s in|what is|how much is|jumla ya|onyesha|angalia)\s+(?:my\s+|the\s+|this\s+)?(?:basket|cart|customer basket|current order|kikapu)(?:\s+(?:total|jumla))?$/.test(n) || /^(?:how much is|what is)\s+(?:the\s+)?(?:customer|basket|cart)\s+total$/.test(n) || /^(?:kikapu changu kina nini|kikapu kina nini|kuna nini kwenye kikapu)$/.test(n)) {
     if (!S.cart.length) return say('The customer basket is empty.', 'Kikapu cha mteja kiko tupu.');
     var basket = calc();
     if (basket.bad) return say('Please correct the basket first: ' + basket.bad, 'Tafadhali rekebisha kikapu kwanza: ' + basket.bad);
     return say('There are ' + S.cart.length + ' item lines in the current basket. The total is ' + KC(basket.total) + '. Nothing has been recorded as a sale yet.',
       'Kuna mistari ' + S.cart.length + ' ya bidhaa kwenye kikapu. Jumla ni ' + KC(basket.total) + '. Bado hakuna mauzo yaliyorekodiwa.');
   }
-  if (/^(?:clear|empty|remove all|futa|safisha)\s+(?:the\s+|my\s+|current\s+)?(?:customer\s+)?(?:basket|cart|kikapu)$/.test(n)) {
+  if (/^(?:clear|empty|remove all|remove everything|futa|safisha)\s+(?:from\s+)?(?:the\s+|my\s+|current\s+)?(?:customer\s+)?(?:basket|cart|kikapu)$/.test(n)) {
     if (!S.cart.length) return say('The basket is already empty.', 'Kikapu tayari kiko tupu.');
     if (!window.confirm('Clear the current customer basket? Completed sales and daily records will not be deleted.')) return say('Basket was not cleared.', 'Kikapu hakikufutwa.');
     S.cart = []; S.saleId = null; S.disc = { type: 'amount', value: '' }; saveCart(); render();
@@ -2659,21 +2678,21 @@ async function vExtra(text) {
     else { if (right === 0) return say('I cannot divide by zero.', 'Siwezi kugawanya kwa sifuri.'); answer = left / right; }
     return say('The answer is ' + Number(answer.toFixed(4)) + '.', 'Jibu ni ' + Number(answer.toFixed(4)) + '.');
   }
-  if ((m = /^(?:if i buy at|buying at|nikinunua kwa)\s*(\d+(?:\.\d+)?)\s+(?:and|then|na)\s+(?:sell at|selling at|kuuza kwa)\s*(\d+(?:\.\d+)?).*?(?:profit|faida)$/.exec(n))) {
+  if ((m = /^(?:if i buy at|buying at|nikinunua kwa)\s*(\d+(?:\.\d+)?)\s+(?:(?:and|then|na)\s+)?(?:sell at|selling at|kuuza kwa)\s*(\d+(?:\.\d+)?).*?(?:profit|faida)$/.exec(n))) {
     var margin = Number(m[2]) - Number(m[1]);
     return say('The gross profit per unit is ' + KSH(margin) + ', before expenses and other losses.', 'Faida ghafi kwa kipimo ni ' + KSH(margin) + ', kabla ya matumizi na hasara nyingine.');
   }
-  if (/^(?:can i|will i be able to)\s+(?:record|make|save)\s+(?:a\s+)?sale\s+(?:without internet|offline)$/.test(n) || /^(?:naweza kuuza bila internet|naweza kurekodi mauzo bila internet)$/.test(n)) {
+  if (/^(?:can i|will i be able to)\s+(?:record|make|save|sell)\s+(?:a\s+)?(?:sale\s+)?(?:without internet|offline)$/.test(n) || /^(?:naweza kuuza bila internet|naweza kurekodi mauzo bila internet)$/.test(n)) {
     return say('Yes. Duka can queue supported sales locally when the shop data is available on this device. They remain pending until synchronization succeeds. M-PESA payments are not verified offline; check the sync status after reconnecting.',
       'Ndiyo. Duka inaweza kuhifadhi mauzo yanayoungwa mkono kwenye foleni ya simu ikiwa taarifa za duka zipo kwenye kifaa. Yatasubiri hadi usawazishaji ufaulu. Malipo ya M-PESA hayawezi kuthibitishwa bila internet; angalia hali ya usawazishaji mtandao ukirudi.');
   }
-  if (/^(?:has|have)\s+(?:my\s+)?(?:sale|changes|records|transactions)\s+(?:been\s+)?(?:saved|synced|synchroni[sz]ed|uploaded)\??$/.test(n) || /^(?:mauzo yangu yamehifadhiwa|taarifa zangu zimesawazishwa)\??$/.test(n)) {
+  if (/^(?:has|have|are|is|were)\s+(?:my\s+)?(?:sales?|changes|records|transactions)\s+(?:been\s+)?(?:saved|synced|synchroni[sz]ed|uploaded)\??$/.test(n) || /^(?:mauzo yangu yamehifadhiwa|taarifa zangu zimesawazishwa)\??$/.test(n)) {
     var waiting = obPending().filter(function (o) { return o.shopId === S.shopId; });
     openSyncStatus();
     return say(waiting.length ? waiting.length + ' local change(s) are still waiting to sync. I have opened Sync status so you can inspect them. I will not call them synchronized yet.' : 'There are no pending local changes in the current queue. Sync status is open; check the latest server result there.',
       waiting.length ? 'Kuna mabadiliko ' + waiting.length + ' yanayosubiri kutumwa. Nimefungua hali ya usawazishaji ili uyakague. Sijasema kuwa yamesawazishwa.' : 'Hakuna mabadiliko yanayosubiri kwenye foleni ya sasa. Hali ya usawazishaji imefunguliwa; angalia majibu ya seva hapo.');
   }
-  if ((m = /^(?:change|update|edit|badilisha|rekebisha)\s+(?:the\s+)?(?:selling price|buying price|price|name|details)\s+(?:of\s+)?(.+)$/.exec(n)) || (m = /^(?:delete|remove|futa|ondoa)\s+(?:the\s+)?product\s+(.+)$/.exec(n))) {
+  if ((m = /^(?:change|update|edit|badilisha|rekebisha)\s+(?:the\s+)?(?:selling price|buying price|price|name|details|bei ya|bei)\s+(?:of\s+|ya\s+)?(.+)$/.exec(n)) || (m = /^(?:change|update|edit|badilisha|rekebisha)\s+(?:the\s+)?(.+?)\s+(?:selling price|buying price|price|bei)$/.exec(n)) || (m = /^(?:delete|remove|futa|ondoa)\s+(?:the\s+)?product\s+(.+)$/.exec(n))) {
     var target = String(m[1] || m[2] || '').replace(/\s+(?:to|kwa)\s+\d+(?:\.\d+)?$/, '').trim();
     var products = await vProducts(), matches = vMatch(target, products);
     if (!matches.length) return say('I could not find that product. Nothing was changed.', 'Sikupata bidhaa hiyo. Hakuna kilichobadilishwa.');
@@ -2688,7 +2707,7 @@ async function vExtra(text) {
     var names = cs.slice(0, 8).map(function (x) { return x.name + (Number(x.outstandingBalance) > 0 ? ' owes ' + KSH(x.outstandingBalance) : ''); }).join(', ');
     return say('You have ' + cs.length + ' saved customers. ' + names + (cs.length > 8 ? ', and more.' : '.'), 'Una wateja ' + cs.length + '. ' + cs.slice(0,8).map(function (x) { return x.name + (Number(x.outstandingBalance) > 0 ? ' anadaiwa ' + KSH(x.outstandingBalance) : ''); }).join(', ') + (cs.length > 8 ? ', na wengine.' : '.'));
   }
-  if (/^(?:record|add|receive|rekodi|weka)\s+(?:a\s+)?(?:customer\s+)?(?:payment|repayment|malipo)$/.test(n) || /^(?:mteja amelipa|rekodi malipo ya mteja)$/.test(n)) {
+  if (/^(?:record|add|receive|rekodi|weka)\s+(?:a\s+)?(?:customer\s+)?(?:payment|repayment|malipo)(?:\s+(?:from|of|ya|kutoka kwa)\s+[a-z ]+)?$/.test(n) || /^(?:mteja amelipa|rekodi malipo ya mteja)$/.test(n) || /^(?:the\s+|a\s+)?customer (?:has |have )?paid(?: me)?$/.test(n) || /^[a-z]+(?: [a-z]+)? (?:has |have )?paid me(?: back)?$/.test(n) || /^[a-z]+(?: [a-z]+)? amelipa(?: deni)?$/.test(n)) {
     await openTabReady('money', 'debts');
     return say('Customer balances are open. Select the customer and record the amount and payment method there. An M-PESA receipt is not treated as verified until the app confirms it.',
       'Sehemu ya madeni ya wateja imefunguliwa. Chagua mteja, weka kiasi na njia ya malipo hapo. Risiti ya M-PESA haitahesabiwa kuwa imethibitishwa hadi programu ithibitishe.');
@@ -2722,7 +2741,7 @@ async function vExtra(text) {
     return say('I cannot safely undo an unknown action by voice. Sales can be cancelled with a reason from the Sales screen; stock corrections must be made from the product movement history. Each reversal stays in the audit trail.',
       'Siwezi kurudisha kitendo nisichokijua kwa sauti. Mauzo yanaweza kughairiwa kwa sababu kwenye sehemu ya Mauzo; marekebisho ya stoku yafanywe kupitia historia ya bidhaa. Kila marekebisho hubaki kwenye rekodi.');
   }
-  if (/^(?:what is|how much is)\s+(?:the\s+)?(?:price|cost)\s+(?:of\s+)?(?:tomatoes|sugar|potatoes|this product)\s+(?:at|in)\s+(?:my\s+)?(?:other|another)\s+(?:shop|branch|location)$/.test(n) || /^(?:compare prices between my shops|linganisha bei za maduka yangu)$/.test(n)) {
+  if (/^(?:(?:what is|how much is)\s+)?(?:the\s+)?(?:price|cost)\s+(?:of\s+)?[a-z ]+?\s+(?:at|in)\s+(?:my\s+)?(?:other|another)\s+(?:shop|branch|location)$/.test(n) || /^(?:compare prices between my shops|linganisha bei za maduka yangu)$/.test(n)) {
     await openTabReady('settings');
     return say('Prices are stored on each Duka shop separately. Switch to the other shop in My shop settings to check its price; I will not compare branches unless both shops have matching product records.',
       'Bei huhifadhiwa tofauti kwa kila duka la Duka. Badilisha duka kwenye mipangilio ya Duka langu ili kuangalia bei yake; sitalinganisha matawi bila rekodi zinazolingana za bidhaa.');
@@ -2744,11 +2763,11 @@ async function vExtra(text) {
     await openTabReady('money', 'suppliers'); openAddSupplier();
     return say('Supplier registration is open. Enter the supplier details and tap Save supplier when they are correct.', 'Usajili wa msambazaji umefunguliwa. Weka taarifa zake kisha bonyeza Hifadhi msambazaji.');
   }
-  if (/^(?:please |tafadhali )?(?:record|log|add|rekodi|weka)\s+(?:a\s+)?(?:stock loss|spoiled stock|wastage|waste|expired stock|damaged stock|hasara ya stoku|bidhaa zilizoharibika)(?:\s+.*)?$/.test(n) || /^(?:record spoilage|record stock loss|rekodi hasara)$/.test(n)) {
+  if (/^(?:please |tafadhali )?(?:record|log|add|rekodi|weka)\s+(?:a\s+)?(?:stock loss|spoiled stock|wastage|waste|expired stock|damaged stock|hasara ya stoku|bidhaa zilizoharibika)(?:\s+.*)?$/.test(n) || /^(?:[a-z ]+ (?:has|have) (?:spoiled|expired|spoilt|gone bad|been damaged)|damaged stock|expired stock|spoiled stock|nimepata hasara(?: ya stoku)?|[a-z ]+ imeharibika|[a-z ]+ zimeharibika)$/.test(n) || /^(?:record spoilage|record stock loss|rekodi hasara)$/.test(n)) {
     await openTabReady('waste'); wsLoss();
     return say('The stock-loss form is open. Select the product, quantity and reason, then tap Record loss. No stock has been changed yet.', 'Fomu ya hasara ya stoku imefunguliwa. Chagua bidhaa, kiasi na sababu, kisha bonyeza Rekodi hasara. Bado hakuna stoku iliyobadilishwa.');
   }
-  if (/^(?:please |tafadhali )?(?:hold|park|put on hold|shikilia|weka pembeni)\s+(?:this |the |current |my )?(?:bill|sale|cart|customer|order|bili|mauzo)\b/.test(n)) {
+  if (/^(?:please |tafadhali )?(?:hold|park|put on hold|shikilia|weka pembeni)\s+(?:(?:this|the|current|my|that)\s+)*(?:bill|sale|cart|customer|order|bili|mauzo)\b/.test(n) || /^(?:please |tafadhali )?(?:put (?:it |this |that )?on hold|hold (?:it|this|that)|park (?:it|this|that)|shikilia hii)$/.test(n)) {
     if (!S.cart.length) return say('The cart is empty, so there is nothing to hold.', 'Kikapu ni tupu, hakuna cha kushikilia.');
     S.tab = 'pos'; var before = loadParked().length; parkBill();
     return loadParked().length > before ? say('Bill held. You can serve the next customer. Say show held bills to see it.', 'Bili imeshikiliwa. Unaweza kumhudumia mteja mwingine.') : true;
@@ -2773,6 +2792,8 @@ async function vExtra(text) {
     if (!scanSupported()) return say('Camera scanning is not available on this phone. Type the code in the search box, or use a Bluetooth scanner.', 'Kuchanganua kwa kamera hakupatikani kwenye simu hii. Andika msimbo kwenye kisanduku cha kutafuta, au tumia skana ya Bluetooth.');
     openScan(); return say('Scanner opened. Hold the barcode in front of the camera. Items go into the cart; nothing is recorded until you confirm the sale.', 'Skana imefunguliwa. Shikilia msimbo mbele ya kamera. Bidhaa zinaingia kwenye kikapu; hakuna kinachorekodiwa hadi uthibitishe mauzo.');
   }
+  var rv = /^(?:please |tafadhali )?(receive|pokea|ingiza)\s+(\d+(?:\.\d+)?)\s+(?:units? of |pieces? of |kg of )?(?!(?:new\s+)?(?:stock|packs?|crates?|trays?|sacks?|goods|stoku|bidhaa|vifurushi|kreti|trei|gunia)\b)([a-z ]+)$/.exec(n);
+  if (rv) n = rv[1] + ' ' + rv[2] + ' stock of ' + rv[3];
   if ((m = /^(?:please |tafadhali )?(?:receive|pokea|ingiza)\s+(?:new\s+)?(?:(\d+(?:\.\d+)?)\s+)?(?:stock|packs?|crates?|trays?|sacks?|goods|stoku|bidhaa|vifurushi|kreti|trei|gunia)(?:\s+(?:of|for|ya|za))?\s*(.*)$/.exec(n))) {
     await openTabReady('waste'); wsBatch();
     var pick = String(m[2] || '').trim(), prod = null;
@@ -2852,6 +2873,7 @@ window.__necpraDukaVoice = {
       catch (e) { vSay(T('I could not retrieve the product count right now: ' + (e.message || 'please try again.'), 'Sikuweza kupata idadi ya bidhaa sasa: ' + (e.message || 'jaribu tena.'))); }
       return true;
     }
+    try { S.va.rl = vLang(text, S.va.lang); } catch (_) {}   // answer in the language just spoken, not the one used for the previous question
     try { if (await vExtra(text)) return true; }
     catch (e) { vSay('That Duka request could not be completed: ' + (e && e.message || 'please try again.')); return true; }
     if (!window.NecpraVoiceSalesNLU) return false;

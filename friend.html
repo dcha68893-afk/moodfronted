@@ -11,6 +11,8 @@
 (()=>{'use strict';const $=id=>document.getElementById(id);const state={tab:'friends',friends:[],incoming:[],outgoing:[],discover:[],groups:[],nearby:[],query:'',offset:0,total:0,loading:false,nearbyReady:false};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const data=r=>r?.data||{};const users=r=>data(r).users||[];
+// FIX (DISCOVER GROUPS ALWAYS EMPTY): loadGroups()/joinGroup() call api(), which did not exist on this page; the ReferenceError was treated as "offline".
+const api=(path,options)=>FriendsService.request(path,options);
 function avatar(u){return u.avatar?`<img class="avatar" src="${esc(window.__resolveMediaUrl?window.__resolveMediaUrl(u.avatar):u.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="avatar">${esc((u.displayName||u.username||'?').slice(0,1).toUpperCase())}</div>`}
 function relationship(u){return u.relationship||(state.tab==='friends'?{status:'accepted',direction:null,requestId:null}:{status:'none',direction:null,requestId:null})}
 async function loadGroups(){try{const r=await api('/group-admin/discover?q='+encodeURIComponent(state.query||'')+'&limit=40');state.groups=data(r).groups||[];_wj('knecta_group_discover_cache',state.groups);state._groupsOffline=false}catch(e){if(_isNet(e)){state.groups=_rj('knecta_group_discover_cache',[]);state._groupsOffline=true}else throw e}}
@@ -117,7 +119,7 @@ window.addEventListener('pageshow',silentSync);
 window.addEventListener('online',silentSync);
 window.addEventListener('message',e=>{const t=e.data&&e.data.type;if(t==='user:registered'||t==='REALTIME_EVENT:user:registered'||t==='NECPRA_SYNC_NOW'||t==='NECPRA_MODULE_SHOWN'||t==='FRIEND_REQUEST_ACCEPTED'||t==='friend:accepted')silentSync()});
 setTimeout(silentSync,1500);
-async function voiceGo(t,q){while(state.loading)await new Promise(r=>setTimeout(r,100));if(typeof q==='string')state.query=q;state.tab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));notifyParent();hydrateFromCache();render();await refresh();while(state.loading)await new Promise(r=>setTimeout(r,100))}
+async function voiceGo(t,q){while(state.loading)await new Promise(r=>setTimeout(r,100));state.query=typeof q==='string'?q:'';$('search').value=state.query;state.tab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));notifyParent();hydrateFromCache();render();await refresh();while(state.loading)await new Promise(r=>setTimeout(r,100))}
 window.__kynFriendsVoice={state:()=>state,go:voiceGo};
 window.__moduleBackDepth=()=>state.tab!=='friends'?1:0;
 window.__moduleBackHandler=()=>{if(state.tab!=='friends'){setTab('friends');try{window.__reportBackState&&window.__reportBackState()}catch(_){}return true}return false};

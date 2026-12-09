@@ -8,6 +8,7 @@
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function frameFor(page) { return doc.getElementById(page + 'Iframe'); }
   // Words that name one of DUKA's OWN tabs. While DUKA is open these belong to DUKA ("open money" = its Money tab, "open settings" = My shop), not to module navigation.
+  var DUKA_WORDS = /\b(?:expenses?|spent|spend|spending|gharama|matumizi|nimetumia|nimelipa|nilitumia|nililipa|group buy(?:ing)?|group orders?|buy together|ununuzi wa pamoja|oda (?:ya|za) pamoja|kuuza|kuongeza|nawezaje|ninawezaje|ongeza|owe[sd]?|owing|debts?|debtors?|unpaid|madeni|deni|anadaiwa|nadaiwa|ananidai|balance|stock|stoku|restock|sell|sold|sale|sales|uza|nimeuza|mauzo|profit|faida|report|ripoti|basket|cart|kikapu|checkout|held|hold|supplier|wasambazaji|product|products|bidhaa|customers?|wateja|mteja|paid|payment|refund|waste|spoiled|spoilage|receive|pokea|duka|shop|bill|bili|sync|usawazishaji|price|bei)\b/i;
   var DUKA_OWN = /^(?:please\s+|tafadhali\s+)?(?:open|go to|show(?: me)?|take me to|switch to|fungua|nenda kwa|nionyeshe)\s+(?:the\s+|my\s+)?(?:money|settings|shop settings|my shop|sales|products|expenses|reports?|suppliers?|debts|waste|sell|dashboard|buy together|financing)(?:\s+(?:tab|screen|page|section))?$/i;
 
   async function forward(page, result, mode, timeoutMs) {
@@ -70,7 +71,7 @@
   // FIX: accept/decline/reject/approve are actions too. "accept friend request from John" used to be answered as a read-only count ("You have 1 pending friend request") and never reached Friends.
   var NOT_ACTION = /\b(open|fungua|create|new|unda|anza|start|send|tuma|add|ongeza|withdraw|toa|pay|lipa|delete|futa|remove|ondoa|accept|decline|reject|approve|deny|kubali|kataa)\b/;
   var DIRECT = [
-    { id: 'friend-requests', page: 'friends', path: '/api/friends/requests/incoming', test: function (n) { return /\b(requests?|maombi)\b/.test(n) && /\b(friends?|urafiki|marafiki)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(payment|pay|money|pesa|malipo|chama|circle)\b/.test(n); },
+    { id: 'friend-requests', page: 'friends', path: '/api/friends/requests/incoming', test: function (n) { return /\b(requests?|maombi)\b/.test(n) && /\b(friends?|urafiki|marafiki)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(sent|outgoing|cancel|niliyotuma|nimetuma)\b/.test(n) && !/\b(payment|pay|money|pesa|malipo|chama|circle)\b/.test(n); },
       say: function (j) { var l = j.requests || j.data || j.items || [], c = l.length, who = l.slice(0, 5).map(nm).filter(Boolean).join(', ');
         return c ? ['You have ' + pl(c, 'pending friend request', 'pending friend requests') + (who ? ': ' + who : '') + '.', 'Una maombi ' + c + ' ya urafiki yanayosubiri' + (who ? ': ' + who : '') + '.'] : ['You have no pending friend requests.', 'Huna maombi ya urafiki yanayosubiri.']; } },
     { id: 'friend-count', page: 'friends', path: '/api/friends?limit=1', test: function (n) { return !/\b(wom[ae]n|man|men|male|female|ladies|girls?|boys?|child(ren)?|kids?|wanawake|wanaume|watoto|madem|machali)\b/.test(n) && /\b(friends?|marafiki|rafiki)\b/.test(n) && /\b(how many|number of|count|idadi|ngapi|nina)\b/.test(n) && !NOT_ACTION.test(n) && !/\b(suggest|suggested|suggestions|people you may know|discover|online|offline|followers|following|requests?|mutual|blocked|verified|nearby|group|pendekezo|mapendekezo|wafuasi|maombi|mtandaoni)\b/.test(n); },
@@ -193,6 +194,21 @@
       V.speak(T('I am listening. What would you like to do?', 'Nasikiliza. Unataka kufanya nini?'), { force: true }); return true;
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
+    // FRIENDS FIRST: on the Friends screen its own words must not be taken by Wallet ("requests", "blocked"), Messenger ("block John"), Groups or Settings.
+    // From other screens only words that clearly name a Friends feature are claimed. parse() returns null for everything else, so nothing changes for it.
+    var FR = root.NecpraVoiceFriends;
+    if (FR && !result.__understood && !result.usedAlternative && cfg.allowedPages.indexOf('friends') >= 0) {
+      var fromPage = cfg.getPage(), onFriends = fromPage === 'friends';
+      if (FR.parse(text, { here: onFriends })) {
+        if (!onFriends) { if (await directAnswer(text, result)) return true; cfg.navigate('friends'); }
+        if (await forward('friends', result)) { V.audit('voice.nav', { module: 'friends', outcome: 'executed-in-module', lang: result.lang }); return true; }
+        if (!onFriends && fromPage) cfg.navigate(fromPage, { returning: true });
+      }
+    }
+    // DUKA FIRST: on the DUKA screen its own shop words (expenses, spent, owes, balance, stock, sales, reports, bills) must not be taken by Wallet or the server wallet answers.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'tools' && cfg.allowedPages.indexOf('tools') >= 0 && DUKA_WORDS.test(text) && !/\b(?:my|yangu)\s+(?:wallet\s+)?(?:balance|salio)\b|\bwallet\b|\bm-?pesa\b|\bpochi\b/i.test(text)) {
+      if (await forward('tools', result)) { V.audit('voice.nav', { module: 'tools', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
     if (I.normalizeUtterance) { text = I.normalizeUtterance(text) || text; result = Object.assign({}, result, { transcript: text }); } // "please open the shama screen" / bare "chama" -> "open chama"
     // FOLLOW-UP: "what about yesterday?" repeats the last shop question for another period.
     if (!result.__understood && !result.usedAlternative) {

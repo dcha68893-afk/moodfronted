@@ -4,8 +4,8 @@
 (function (root) {
   'use strict';
   var V = root.NecpraVoice, UI = root.NecpraVoiceUI, R = root.NecpraVoiceRemote, I = root.NecpraVoiceIntents;
-  if (!V || !UI || !R || !I) return;
-  var T = UI.T, busy = false;
+  if (!I) return;   // parse() is also used by the app shell (chat.html) to route words here; run()/init() need the rest
+  var T = UI && UI.T, busy = false;
 
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function api() { return root.__kynFriendsVoice || null; }
@@ -32,9 +32,146 @@
   ];
   var TAB_LABEL = { friends: ['Friends', 'Marafiki'], discover: ['Discover', 'Gundua'], requests: ['Requests', 'Maombi'], sent: ['Sent requests', 'Maombi yaliyotumwa'], groups: ['Discover Groups', 'Gundua Vikundi'], nearby: ['Nearby', 'Karibu'] };
 
+  /* ───────── natural wordings ─────────
+   * parseCore below only matches fairly fixed sentences. natural() recognises the other everyday ways of asking for the same Friends features.
+   * Returns an intent, null (these words belong to another module) or undefined (let parseCore decide). It only UNDERSTANDS: confirmations stay in run(). */
+  function plain(input) {
+    var s = clean(input).replace(/[’‘]/g, "'").replace(/[.!?,]+$/, '');
+    s = s.replace(/\b(who|what|there|where)'s\b/gi, '$1 is').replace(/\bcan't\b/gi, 'can not').replace(/\b(do|does|did|has|have|is|are)n't\b/gi, '$1 not').replace(/\bi'm\b/gi, 'I am').replace(/\bi'd\b/gi, 'I would').replace(/'s\b/gi, '').replace(/s'(?=\s|$)/gi, 's');
+    s = clean(s.replace(/\b(?:currently|permanently|actually|just|kindly)\b/gi, ' '));
+    var LEADS = /^(?:(?:hey|hi|ok|okay|so|now|uh|um|yes)\s+|please\s+|tafadhali\s+|(?:can|could|would|will) you\s+|(?:i\s+(?:want|wanna|need|would like) (?:you )?to)\s+|let me\s+|(?:tell|show) me (?=how many|who|if|whether)|do you know\s+|nataka\s+|naomba\s+)/i, prev;
+    do { prev = s; s = s.replace(LEADS, ''); } while (s !== prev);
+    return clean(s.replace(/\s+(?:please|tafadhali|for me|right now|now|sasa|anymore|any more)$/i, ''));
+  }
+  var NOBODY = /^(?:anyone|someone|anybody|somebody|everyone|them|they|him|her|he|she|me|my|i|it|this|that|these|those|there|who|what|which|any|all|a|an|the|nani|mtu|yote|zote|new|online|offline|on|in|friends?|people)\b/i;
+  function who(raw) {
+    var n = clean(raw).replace(/^(?:(?:the|a)\s+)?(?:(?:user|person|friend|contact|account|rafiki|mtumiaji)\s+(?:(?:called|named)\s+)?)?/i, '').replace(/^(?:la|ya|wa|of|from|kwa)\s+/i, '').replace(/\s+(?:account|akaunti|please|for me)$/i, '');
+    n = clean(n);
+    return n && n.split(' ').length <= 4 && !NOBODY.test(n) ? n : '';
+  }
+  var MONEY_W = /\b(payment|pay|money|pesa|malipo|wallet|pochi|m ?pesa|chamas?|balance|salio|sales?|sold|stock|loan|airtime)\b/;
+  var OTHER_W = /\b(message|messages|messaging|chat|chats|text|texting|tell(?! me)|ujumbe|meseji|mazungumzo|ongea|talk|call|status|statuses|stories|story|settings?|mipangilio|games?|play|cheza|share|post)\b/;
+  function natural(input) {
+    var s = plain(input), n = I.norm(s), m, x;
+    if (!n) return undefined;
+    var COUNT = /\b(how many|number of|count|total|ngapi|wangapi|mangapi|idadi)\b/.test(n);
+    function sr(what, name) { return name === undefined ? { type: 'social-read', what: what } : { type: 'social-read', what: what, name: name }; }
+    function named(re, make) { var r = re.exec(s); if (!r) return null; var name = who(r[1] || r[2] || r[3] || ''); return name ? make(name) : null; }
+    function act(what) { return function (name) { return { type: 'social-action', what: what, name: name }; }; }
+    function of(type) { return function (name) { return { type: type, name: name }; }; }
+    if (MONEY_W.test(n)) return null;
+
+    // SAFETY: a sentence that says NOT to do something must never do it ("I do not want to accept Grace" used to ACCEPT Grace).
+    if (/\b(?:do not|never|not to|should not|must not|sitaki|usi)\b.*\b(?:accept|approve|confirm|kubali)\b|^usikubali\b/.test(n)) {
+      var no = /\b(?:accept|approve|confirm|kubali)\s+(?!my\b|all\b|them\b)(.+?)(?:\s+(?:friend\s+)?request)?$/i.exec(s), noName = no && !/\bnot accepted my\b/i.test(s) ? who(no[1]) : '';
+      if (!/\bnot (?:yet )?accepted my\b/.test(n)) return noName ? { type: 'decline', name: noName } : { type: 'noop' };
+    }
+    if (/^(?:(?:i )?(?:do not|never)(?: want(?: you)? to)?|please do not)\s+(?:block|unblock|remove|unfriend|delete|add|cancel|report|decline|reject|send)\b|^usi(?:mzuie|mwondoe|ondoe|futa|mwongeze|tume)\b/.test(n)) return { type: 'noop' };
+
+    // profile, privacy, visitors
+    if (/\bwho can see my profile\b|\bis my (?:profile|account) (?:public|private|visible)\b|\bwhat (?:are|is) my (?:profile )?privacy settings\b|\bnani anaweza kuona wasifu\b/.test(n)) return sr('privacy');
+    if (/\b(?:viewed|visited|checked|seen|looked at|checking) (?:out )?my profile\b|\bprofile (?:views|visitors)\b|\balitembelea wasifu\b/.test(n)) return sr('profile-views');
+    if (/^(?:(?:show|open|view|read|see|check)(?: me)? )?my profile$|\bwhat is (?:on|in) my profile\b|\babout my profile\b|\bwasifu wangu$/.test(n)) return sr('my-profile');
+
+    // blocking, reporting, following (checked before the messaging guard: "stop John from messaging me" is a block)
+    if (/\b(?:block|blocked) (?:list|users|people|accounts)\b|\bwho (?:have|did) i block(?:ed)?\b|\b(?:have i|do i have|i have)\b.*\bblocked\b|\bmy blocked\b|\bnimezuia\b|\bniliowazuia\b/.test(n)) return sr('blocked');
+    if ((x = named(/^(?:unblock|mfungulie)\s+(.+)$|^remove (?:the )?block (?:on|from|for)\s+(.+)$|^allow (.+) again$/i, act('unblock')))) return x;
+    if ((x = named(/^(?:block|ban|zuia|mzuie)\s+(.+)$|^stop (.+?) from (?:contacting|messaging|texting|reaching) me$|^(?:i )?(?:need|want) (.+?) blocked$/i, act('block')))) return x;
+    if ((x = named(/^(?:report|flag|ripoti)\s+(.+)$/i, act('report')))) return x;
+    if ((x = named(/^(?:unfollow|stop following|acha kumfuata)\s+(.+)$|^(?:i )?do not (?:want to )?follow\s+(.+)$/i, act('unfollow')))) return x;
+    if (/\bfollow(?:s|ing)? me\b|\bfollowers?\b|\bwafuasi\b|\bananifuata\b|\bwanaonifuata\b/.test(n)) return sr(COUNT ? 'followers-count' : 'followers');
+    if (/\b(?:am i following|do i follow|people i follow|accounts i follow|who i follow|i am following)\b|\bmy following\b|\bninafuata(?:tilia)?\b|\bninaofuata/.test(n)) return sr(COUNT ? 'following-count' : 'following');
+    if ((x = named(/^(?:start following|follow|fuata)\s+(?!up\b)(.+)$/i, act('follow')))) return x;
+
+    if ((x = named(/\b(?:mutual|common|shared) (?:friends|connections)\b.*?(?:with|between me and)\s+(.+)$|^who do (.+?) and i both know$|\bfriends (?:do i|do we|we) share with\s+(.+)$/i, function (nm) { return sr('mutual', nm); }))) return x;
+
+    if (OTHER_W.test(n)) return null;
+
+    // "how do I…" is a question about the screen, never an action
+    if (/^(?:help|help me|msaada|what can (?:i|you) (?:do|say|ask)(?: here)?)$/.test(n)) return { type: 'help' };
+    if ((m = /^how (?:do|can|to)(?: i)? (add|find|remove|unfriend|block|accept|decline|cancel)\b.*\b(?:friends?|requests?|someone|people|person)\b/.exec(n))) return { type: 'help', topic: m[1] };
+    if (/^how (?:do|can) i\b/.test(n)) return undefined;
+
+    // relationship with one person
+    if ((x = named(/\bfriends do (.+?) and i have in common$/i, function (nm) { return sr('mutual', nm); }))) return x;
+    if ((x = named(/\bwa pamoja na\s+(.+)$/i, function (nm) { return sr('mutual', nm); }))) return x;
+    if ((x = named(/^am i (?:already )?friends with\s+(.+)$|^do i have (.+?) as (?:a |my )?friend$|^are (.+?) and i friends$/i, function (nm) { return sr('is-friend', nm); }))) return x;
+    if ((x = named(/^je (.+?) ni rafiki(?: yangu)?$/i, function (nm) { return sr('is-friend', nm); }))) return x;
+
+    // sending, removing
+    if ((x = named(/^(?:i )?do not want to be friends with\s+(.+)$|^stop being friends with\s+(.+)$|^(?:take|cut) (.+?) off(?: from)?(?: my)? friends?(?: list)?$/i, of('remove')))) return x;
+    if ((x = named(/^(?:ondoa|futa)\s+(.+?)\s+(?:kwa|kwenye|kutoka kwa)\s+marafiki(?: wangu)?$/i, of('remove')))) return x;
+    if ((x = named(/^(?:add|put) (.+?) (?:to|on|in|into) my friends?(?: list)?$|^let (.+?) be my friend$|^send (?:an? )?(?:friend )?(?:invite|invitation|request) to (.+)$/i, of('add')))) return x;
+    if ((x = named(/^(?:connect me (?:with|to)|request friendship with|be friends with)\s+(.+)$|^make (.+?) my friend$|^send (?!a\b)(.+?) a (?:friend )?request$/i, of('add')))) return x;
+
+    // requests: accept / decline / cancel. "request to X" = one I sent; "request from X" or "X's request" = one I received.
+    if (/^(?:accept|approve|confirm|kubali)\b.*\b(?:all|everyone|yote|zote)\b/.test(n)) return { type: 'accept-all' };
+    var REQ = '(?:(?:the|my|that) )?(?:(?:(?:pending )?friend )?(?:request|ombi)|one)';
+    if ((x = named(new RegExp('^(?:cancel|withdraw|unsend|take back|delete|remove|ghairi|futa) ' + REQ + '(?: (?:i )?sent)? (?:to|for|kwa) (.+)$', 'i'), of('cancel')))) return x;
+    if ((x = named(/^(?:cancel|withdraw|unsend)\s+(?:my\s+)?(.+?)\s+(?:friend\s+)?(?:request|ombi)$/i, of('cancel')))) return x;
+    if ((x = named(new RegExp('^(?:decline|reject|deny|ignore|dismiss|delete|remove|kataa) ' + REQ + ' (?:from|of|by|la|ya|kutoka kwa) (.+)$', 'i'), of('decline')))) return x;
+    if ((x = named(/^(?:decline|reject|deny|ignore|dismiss|delete|remove|kataa)\s+(.+?)\s+(?:friend\s+)?request$/i, of('decline')))) return x;
+    if ((x = named(/^(?:say no to|do not accept)\s+(.+?)(?:\s+(?:friend\s+)?request)?$/i, of('decline')))) return x;
+    if ((x = named(new RegExp('^(?:accept|approve|confirm|kubali|kubalia) ' + REQ + ' (?:from|of|by|la|ya|kutoka kwa) (.+)$', 'i'), of('accept')))) return x;
+    if ((x = named(/^(?:accept|approve|confirm|kubali|kubalia)\s+(.+?)\s+(?:friend\s+)?request$|^say yes to (.+?)(?: (?:friend )?request)?$/i, of('accept')))) return x;
+
+    // requests: reading
+    if (/\b(?:anyone|anybody|someone) (?:has )?sent me\b|\bsent me (?:a |any )?(?:friend )?requests?\b|\brequesting to be my friend\b/.test(n)) return { type: 'count', what: 'requests', names: true };
+    if (/^whom? (?:did|have) i invited?\b|\bmy requests\b.*\b(?:with others|on others|by others)\b/.test(n)) return { type: 'count', what: 'sent' };
+    if (/\bi (?:have )?(?:sent|requested)\b|\b(?:did|have) i (?:send|sent|requested)\b|\bnot (?:yet )?accepted my\b|\bniliyotuma\b|\bnimetuma\b/.test(n) && /\b(?:request|requests|requested|maombi|ombi)\b/.test(n) && !/^send\b/.test(n)) return { type: 'count', what: 'sent' };
+    if (/\bwho (?:has )?(?:added|requested) me\b|\bwants? to be my friend\b|\bwaiting for me to accept\b|\bametuma ombi\b/.test(n)) return { type: 'count', what: 'requests', names: true };
+    if ((m = /^(?:go to|open|switch to|take me to|fungua|nenda kwa)(?: the| my)? (requests|sent|friends|friends list|maombi|marafiki)(?: tab| list| page)?$/.exec(n))) return { type: 'tab', tab: /request|maombi/.test(m[1]) ? 'requests' : m[1] === 'sent' ? 'sent' : 'friends' };
+
+    if (/^(?:check|view|see)(?: my| the)? (?:new |pending )?friend requests$/.test(n)) return { type: 'read', what: 'requests' };
+
+    // nearby, groups
+    if (/\b(?:near me|nearby|around me|close to me|karibu nami|karibu na mimi)\b/.test(n)) return { type: 'tab', tab: 'nearby' };
+    if ((x = named(/^(?:join|jiunge na)\s+(?:the\s+)?(?:group|kikundi)\s+(.+)$|^(?:join|jiunge na)\s+(.+?)\s+(?:group|kikundi)$|^add me to (?:the )?(.+?) group$/i, of('join-group')))) return x;
+    if (/\b(?:groups?|vikundi|kikundi)\b/.test(n) || /^(?:how many )?members\b/.test(n)) {
+      if (/\b(?:how many|number of)\b.*\bgroups\b|\bvikundi vingapi\b/.test(n)) return sr('group-count');
+      if (/\b(?:discover|public|discoverable) groups\b|\bgroups (?:to join|can i join|are available|available)\b/.test(n)) return { type: 'tab', tab: 'groups' };
+      if ((x = named(/^(?:how many )?(?:members|people)(?: are)?(?: there)? (?:of|in) (?:the )?(.+?)(?: group)?$|^tell me about (?:the )?(.+?) group$|^what is (?:the )?(.+?) group about$/i, function (nm) { return sr('group-info', nm); }))) return x;
+      return undefined;
+    }
+
+    // people lists
+    if (/\b(?:offline|not online|hawako mtandaoni)\b/.test(n) && !/^is (?!any)/.test(n)) return sr('offline-friends');
+    if ((x = named(/^(?:is|check (?:if|whether)) (.+?) (?:is )?(?:online|offline|active|available|around)$|^(?:je )?(.+?) (?:yuko|ako) (?:online|mtandaoni)$|^when was (.+?) last (?:seen|online|active)$/i, function (nm) { return sr('person-status', nm); }))) return x;
+    if (/\b(?:who|which|any|anyone|how many|show|list|friends|marafiki|nani)\b.*\b(?:online|active|available|mtandaoni)\b/.test(n)) return sr('online-friends');
+    if (/\b(?:suggest(?:ed|ions?)?|recommend(?:ed|ations?)?|mapendekezo|nipendekezee|people you may know)\b|\bwho (?:can|should|could) i add\b/.test(n) && n.split(' ').length > 1 && !/\b(?:and|na|plus|also|pamoja na)\b/.test(n)) return COUNT || /\b(?:are there|do i have|have i got|any|kuna)\b/.test(n) ? sr('suggested-count') : { type: 'chip', chip: 'suggest' };
+    if (/\b(?:find|meet|discover|see) new (?:people|friends)\b|\b(?:show|browse|list) (?:me )?all (?:accounts|users|people)\b|\bwatu wote\b/.test(n)) return { type: 'chip', chip: 'browse' };
+
+    // one person's profile
+    if ((x = named(/^(?:(?:show|open|view|see|read|can i see)(?: me)? )?(?:the )?profile of (.+)$|^can i see (.+?) profile$/i, function (nm) { return sr('profile', nm); }))) return x;
+    if ((x = named(/^(?:tell me about|who is) (.+)$/i, function (nm) { return sr('profile', nm); }))) return x;
+    if ((x = named(/^is there (?:anyone|someone|a person|a user) (?:called|named) (.+)$/i, function (nm) { return { type: 'search', query: nm }; }))) return x;
+
+    // my own friends
+    if (/\bhow (?:big|long|large) is my friends? list\b/.test(n)) return { type: 'count', what: 'friends' };
+    if (/\b(?:which|what) people are my friends\b/.test(n)) return { type: 'read', what: 'friends' };
+    if (/\bnames of (?:all )?my friends\b|\bmy friends names\b|\bwho is (?:on|in) my friends? list\b|\bmarafiki wangu ni nani\b|^(?:give|tell) me (?:the names of )?my friends(?: list)?$/.test(n)) return { type: 'read', what: 'friends' };
+    if (/\bmarafiki(?: wangu)?(?: ni)? wangapi\b|^(?:my )?total (?:number of )?friends$/.test(n)) return { type: 'count', what: 'friends' };
+    if (/^(?:refresh|reload)(?: the| this| my)?(?: page| list| screen)?$|^onyesha upya$/.test(n)) return { type: 'refresh' };
+    return undefined;
+  }
+
+  /* Outside the Friends screen the shell may only send words here when they clearly name a Friends feature. */
+  var FRIEND_W = /\b(friends?|befriend|unfriend|friendship|rafiki|marafiki|urafiki|followers?|follow|following|unfollow|wafuasi|blocked|block list|mutual|people you may know|discover groups)\b/;
+  function claimsFromElsewhere(input) {
+    var n = I.norm(plain(input));
+    if (!FRIEND_W.test(n) || MONEY_W.test(n) || /^how (?:do|can|does|to)\b/.test(n) || /\bfollow up\b/.test(n)) return false;
+    if (/^(?:open|go to|show|show me|take me to|fungua|nenda kwa|nipeleke|nionyeshe)(?: my| the)? (?:friends|marafiki)(?: page| screen| module)?$/.test(n)) return false;   // plain navigation stays with the shell
+    if (/\b(?:group|kikundi)\b/.test(n) && !/\bdiscover groups\b/.test(n)) return false;
+    return !OTHER_W.test(n) || /\b(?:blocked|block list)\b/.test(n);
+  }
+
   /* FIX: a strict pattern may read a list ("friends I have, how many") where the person clearly asked for a NUMBER. An explicit counting word wins. */
-  function parse(input) {
-    var p = parseCore(input);
+  function parse(input, opts) {
+    if (opts && opts.here === false && !claimsFromElsewhere(input)) return null;
+    var p = natural(input);
+    if (p === null) return null;
+    if (p) return p;
+    p = parseCore(plain(input));
     if (p && p.type === 'read' && (p.what === 'friends' || p.what === 'requests' || p.what === 'sent') && /\b(?:how many|number of|count|total|idadi|ngapi|wangapi|mangapi|zangapi)\b/.test(I.norm(input))) return { type: 'count', what: p.what };
     return p;
   }
@@ -165,6 +302,13 @@
     var S = svc(); if (!api() || !S) return false;
     var meta = { module: 'friends', lang: lang };
 
+    if (p.type === 'noop') { await say('OK, I have not changed anything.', 'Sawa, sijabadilisha chochote.'); return true; }
+    if (p.type === 'help') {
+      var HOW = { add: 'say “add” and the person’s name, or open Discover and tap Add friend', find: 'say “search for” and the name, or use the search box', remove: 'say “unfriend” and the name', unfriend: 'say “unfriend” and the name', block: 'say “block” and the name', accept: 'say “accept” and the name, or open Requests and tap Accept', decline: 'say “decline” and the name, or open Requests and tap Decline', cancel: 'say “cancel my request to” and the name' };
+      if (p.topic) { await say('To ' + p.topic + ', ' + HOW[p.topic] + '.', 'Sema kitendo kisha jina la mtu, kwa mfano “ongeza John” au “kubali John”.'); return true; }
+      await say('Here you can say: how many friends do I have, any friend requests, accept John, add Mary, who is online, mutual friends with John, or show people near me.', 'Hapa unaweza kusema: nina marafiki wangapi, nani amenitumia ombi, kubali John, ongeza Mary, au nani yuko mtandaoni.'); return true;
+    }
+
     if (p.type === 'social-read') {
       var dataOf = function(x){return x && (x.data || x) || {};}, response, payload, profile, uid, person;
 
@@ -245,7 +389,7 @@
       await load('discover', p.query); var n = pool('discover').length; V.audit('friends.search', Object.assign({ outcome: 'executed' }, meta));
       await say(n ? 'Found ' + n + (n === 1 ? ' person' : ' people') + ' for ' + p.query + '.' : 'No one found for ' + p.query + '.', n ? 'Nimepata watu ' + n + ' kwa ' + p.query + '.' : 'Hakuna aliyepatikana kwa ' + p.query + '.'); return true;
     }
-    if (p.type === 'count' && p.what === 'sent') {   // FIX: "how many sent requests" used to be counted as incoming requests
+    if ((p.type === 'count' || p.type === 'read') && p.what === 'sent') {   // FIX ("show sent requests" read out the friends list)  // FIX: "how many sent requests" used to be counted as incoming requests
       await load('sent'); var sentList = asContacts(pool('sent')), sentN = sentList.length;
       if (!sentN) { await say('You have no sent friend requests waiting.', 'Huna maombi ya urafiki uliyotuma yanayosubiri.'); return true; }
       var sentWho = sentList.slice(0, 5).map(function (x) { return x.name; }).join(', ');
@@ -276,7 +420,7 @@
       var u = await find(p.name, 'discover', 'I could not find "{n}" to add. Nothing was sent.', 'Sikumpata "{n}" kumwongeza. Hakuna kilichotumwa.'); if (!u) return true;
       var rel = u.user.relationship || {};
       if (rel.status === 'accepted') { await say(u.name + ' is already your friend.', u.name + ' tayari ni rafiki yako.'); return true; }
-      if (rel.status === 'pending') { await say('There is already a pending request with ' + u.name + '.', 'Tayari kuna ombi linalosubiri na ' + u.name + '.'); return true; }
+      if (rel.status === 'pending') { await say(rel.direction === 'incoming' ? u.name + ' has already sent you a request. Say accept ' + u.name + '.' : 'There is already a pending request with ' + u.name + '.', 'Tayari kuna ombi linalosubiri na ' + u.name + '.'); return true; }
       if (!(await confirmYes(T('Send a friend request to ', 'Tuma ombi la urafiki kwa ') + u.name + '?', T('Yes, send', 'Ndiyo, tuma')))) { await say('Cancelled. Nothing was sent.', 'Imeghairiwa. Hakuna kilichotumwa.'); return true; }
       try { await S.send(u.id); V.audit('friends.add', Object.assign({ outcome: 'executed' }, meta)); await say('Friend request sent to ' + u.name + '.', 'Ombi la urafiki limetumwa kwa ' + u.name + '.'); } catch (e) { V.audit('friends.add', Object.assign({ outcome: 'error' }, meta)); await fail(e); }
       return true;
@@ -332,7 +476,7 @@
     return run(p, payload.lang).then(function (ok) { busy = false; return ok; }, function (e) { busy = false; return fail(e).then(function () { return true; }); });
   }
 
-  function init() { R.onIntent(onIntent); return true; }
+  function init() { if (!V || !UI || !R) return false; R.onIntent(onIntent); return true; }
   root.NecpraVoiceFriends = { init: init, parse: parse, _onIntent: onIntent };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NecpraVoiceFriends;
 })(typeof window !== 'undefined' ? window : globalThis);
