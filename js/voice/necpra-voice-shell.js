@@ -194,6 +194,11 @@
       V.speak(T('I am listening. What would you like to do?', 'Nasikiliza. Unataka kufanya nini?'), { force: true }); return true;
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
+    // GROUPS FIRST: on the Groups screen its own words (members, admins, polls, invite link, send to group...) must not be taken by Messenger, Wallet or Chama.
+    // The Groups module answers false for anything it does not recognise, so nothing else changes.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'group' && cfg.allowedPages.indexOf('group') >= 0) {
+      if (await forward('group', result)) { V.audit('voice.nav', { module: 'group', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
     // FRIENDS FIRST: on the Friends screen its own words must not be taken by Wallet ("requests", "blocked"), Messenger ("block John"), Groups or Settings.
     // From other screens only words that clearly name a Friends feature are claimed. parse() returns null for everything else, so nothing changes for it.
     var FR = root.NecpraVoiceFriends;

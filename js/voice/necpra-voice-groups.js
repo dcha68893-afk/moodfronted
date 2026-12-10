@@ -15,7 +15,7 @@
   function gname(g) { return clean(g && (g.name || g.groupName)); }
   function groups() { var h = H(); return h ? h.state().groups.map(function (g) { return { id: g.id, name: gname(g), g: g }; }).filter(function (x) { return x.name; }) : []; }
   function strip(n) { return clean(String(n || '').replace(/\b(please|now|tafadhali|sasa|the|group|chat|kikundi|kundi)\b/gi, ' ').replace(/[,.!?]+$/, '')); }
-  function sender(m) { var s = m.sender || m.user || {}; return clean(s.displayName || s.username || m.senderName || m.username || ''); }
+  function sender(m) { var s = m.sender || m.user || {}; return clean(s.displayName || s.username || m.senderDisplayName || m.senderName || [m.firstName, m.lastName].filter(Boolean).join(' ') || m.senderUsername || m.username || ''); }
   function textOf(m) { var t = clean(m.content != null ? m.content : m.displayContent); return !t || PLACEHOLDER.test(t) ? '' : t; }
 
   function splitNames(t) { return clean(t).split(/\s*(?:,|\band\b|\bna\b|&)\s*/i).map(function (x) { return clean(x.replace(/^(?:and|na)\s+/i, '')); }).filter(Boolean); }
@@ -42,26 +42,28 @@
     if ((m = /^(?:create|make|start|new|unda|anzisha)\s+(?:a\s+|new\s+)*(?:group|kikundi)(?:\s+(?:called|named|iitwayo))?\s+(.+?)\s+(?:with|and add|including|na wanachama|pamoja na)\s+(.+)$/i.exec(s))) return { type: 'create', name: strip(m[1]), members: splitNames(m[2]) };
     if ((m = /^(?:rename|change the name of|badilisha jina la)\s+(?:this\s+|the\s+)?(?:group|kikundi)(?:\s+(?:name|jina))?\s*(?:to|as|into|kuwa)\s+(.+)$/i.exec(s)) || (m = /^(?:change|set|badilisha)\s+(?:the\s+)?(?:group(?:'s)?\s+name|jina la kikundi)\s*(?:to|as|into|kuwa)\s+(.+)$/i.exec(s))) return { type: 'rename', name: clean(m[1].replace(/^["“']|["”']$/g, '')) };
     if (/^(?:rename|change the name of)\s+(?:this\s+|the\s+)?(?:group|kikundi)$/i.test(s) || /^(?:change|badilisha)\s+(?:the\s+)?(?:group(?:'s)?\s+name|jina la kikundi)$/i.test(s)) return { type: 'rename', name: '' };
-    if ((m = /^(?:make|promote|set|appoint)\s+(.+?)\s+(?:to\s+|an?\s+|the\s+)?(?:group\s+)?admin(?:istrator)?(?:\s+(?:in|of|for)\s+(?:this\s+|the\s+)?(?:group|kikundi)?)?$/i.exec(s)) || (m = /^(?:mfanye|mpandishe|mteue)\s+(.+?)\s+(?:kuwa\s+)?(?:msimamizi|admin)(?:\s+(?:wa|kwenye)\s+(?:kikundi))?$/i.exec(s))) return { type: 'role', name: strip(m[1]), role: 'admin' };
+    if ((m = /^(?:make|promote|set|appoint)\s+(.+?)\s+(?:to\s+|as\s+|an?\s+|the\s+)?(?:group\s+)?admin(?:istrator)?(?:\s+(?:in|of|for)\s+(?:this\s+|the\s+)?(?:group|kikundi)?)?$/i.exec(s)) || (m = /^(?:mfanye|mpandishe|mteue)\s+(.+?)\s+(?:kuwa\s+)?(?:msimamizi|admin)(?:\s+(?:wa|kwenye)\s+(?:kikundi))?$/i.exec(s))) return { type: 'role', name: strip(m[1]), role: 'admin' };
     if ((m = /^(?:dismiss|demote|remove)\s+(.+?)\s+as\s+(?:an?\s+|the\s+)?(?:group\s+)?admin(?:istrator)?$/i.exec(s)) || (m = /^(?:demote|dismiss)\s+(.+?)$/i.exec(s)) || (m = /^(?:mwondoe|mshushe)\s+(.+?)\s+(?:kama\s+|kwenye\s+)?(?:msimamizi|usimamizi|admin)(?:\s+(?:wa|kwenye)\s+kikundi)?$/i.exec(s))) { if (!/\b(friend|chat|message)\b/i.test(m[1])) return { type: 'role', name: strip(m[1]), role: 'member' }; }
     if ((m = /^(?:remove|kick(?:\s+out)?|take|ondoa|mfukuze)\s+(.+?)\s+(?:from|out of|off|kwenye|katika)\s+(?:this\s+|the\s+)?(?:(.+?)\s+)?(?:group|kikundi)(?:\s+(?:hiki|hicho))?$/i.exec(s)) && !/\b(friend|message|star)\b/i.test(m[1])) return { type: 'remove-member', name: strip(m[1]), group: /^(?:this|the|hiki|hicho)$/i.test(clean(m[2])) ? '' : strip(m[2]) };
     if ((m = /^(?:create|make|start|new|unda|anzisha)\s+(?:a\s+|new\s+)*(?:group|kikundi)(?:\s+(?:called|named|iitwayo))?\s*(.*)$/i.exec(s))) return { type: 'create', name: strip(m[1]) };
-    if ((m = /^(?:open|go to|show|fungua|nenda kwa|take me to|nipeleke)\s+(?:to\s+)?(?:the\s+|my\s+)?(?:group|kikundi)\s+(?:chat\s+)?(.+)$/i.exec(s)) && !/^(?:list|s|settings|purpose|description|about|info|information|details|media|files|pinned|members?)$/i.test(m[1])) return { type: 'open', name: strip(m[1]) };
-    if ((m = /^(?:open|go to|fungua|nenda kwa)\s+(?:the\s+|my\s+)?(.+?)\s+(?:group|kikundi)$/i.exec(s))) return { type: 'open', name: strip(m[1]) };
+    if ((m = /^(?:open|go to|show|switch to|enter|fungua|nenda kwa|take me to|nipeleke)\s+(?:to\s+)?(?:the\s+|my\s+)?(?:group|kikundi)\s+(?:chat\s+)?(.+)$/i.exec(s)) && !/^(?:list|s|settings|purpose|description|about|info|information|details|media|files|pinned|members?)$/i.test(m[1])) return { type: 'open', name: strip(m[1]) };
+    if ((m = /^(?:open|go to|switch to|enter|fungua|nenda kwa|take me to)\s+(?:the\s+|my\s+)?(.+?)\s+(?:group|kikundi)(?:\s+chat)?$/i.exec(s))) return { type: 'open', name: strip(m[1]) };
     if ((m = /^(?:read|soma|nisomee)\s+(?:out\s+)?(?:(?:me\s+)?(?:the\s+|my\s+)?(?:last|latest|recent|new|mpya|za mwisho)\s+)?(?:(\d+|one|two|three|five|ten)\s+)?(?:group\s+)?(?:messages?|ujumbe|texts?)(?:\s+(?:here|in this group|kwenye kikundi hiki))?$/i.exec(s))) return { type: 'read', count: ({ one: 1, two: 2, three: 3, five: 5, ten: 10 })[String(m[1] || '').toLowerCase()] || Number(m[1]) || 5 };
     if ((m = /^(?:search|find|look for|tafuta)\s+(?:for\s+)?(.+?)\s+(?:in|within|kwenye|ndani ya)\s+(?:this\s+|the\s+)?(?:group|chat|kikundi)(?:\s+.*)?$/i.exec(s))) return { type: 'search', query: clean(m[1]) };
     if ((m = /^(?:search|find|tafuta)\s+(?:this\s+group\s+)?(?:for\s+)?(?:messages?\s+(?:about|with|containing)\s+)?(.+)$/i.exec(s)) && /\b(this group|in here|messages? (?:about|with|containing))\b/i.test(s)) return { type: 'search', query: clean(m[1].replace(/\b(in here|in this group)\b/i, '')) };
     if (/^(?:show|open|list|who(?:'s| is| are) in|nionyeshe|orodhesha)\s+(?:the\s+)?(?:group\s+)?members?(?:\s+list)?$/.test(n) || /^(?:who is in (?:this )?group|wanachama)$/.test(n)) return { type: 'members' };
+    if (/^(?:who all is in (?:here|this group)|who is here|show me (?:the )?members|list everyone|nionyeshe wanachama wa kikundi)$/.test(n)) return { type: 'members' };
     if (/^(?:how many members|wanachama wangapi|idadi ya wanachama)$/.test(n)) return { type: 'member-count' };
-    if (/\b(how many|number of|do i have|am i in|idadi ya|nina|ngapi)\b/.test(n) && /\b(groups?|vikundi|kikundi)\b/.test(n) && !/\b(create|make|open|join|leave|send|tell|message)\b/.test(n)) return { type: 'group-count' };
+    if (/\b(how many|number of|do i have|am i in|idadi ya|nina|ngapi|vingapi|wangapi)\b/.test(n) && /\b(groups?|vikundi|kikundi)\b/.test(n) && !/\b(create|make|open|join|leave|send|tell|message)\b/.test(n)) return { type: 'group-count' };
     if ((m = /^(?:send|post|write|tuma|andika)\s+(?:a\s+)?(?:message\s+|ujumbe\s+)?(?:to\s+|kwa\s+)?(?:the\s+)?(?:group|kikundi)\s+(.+?)\s+(?:saying|that|kwamba|:)\s*(.+)$/i.exec(s))) return { type: 'send', name: strip(m[1]), text: clean(m[2]) };
     if ((m = /^(?:tell|message|send|mwambie|tuma ujumbe kwa)\s+(?:the\s+)?(.+?)\s+(?:group|kikundi)\s+(?:saying\s+|that\s+|kwamba\s+)?(.+)$/i.exec(s))) return { type: 'send', name: strip(m[1]), text: clean(m[2]) };
-    if ((m = /^(?:tell|message|send|post|mwambie)\s+(?:the\s+)?(?:group|everyone|everybody|wote|kikundi)\s+(?:saying\s+|that\s+|kwamba\s+)?(.+)$/i.exec(s))) return { type: 'send', name: '', text: clean(m[1]) };
+    if ((m = /^(?:tell|message|send|post|mwambie)\s+(?:to\s+)?(?:the\s+)?(?:group|everyone|everybody|wote|kikundi)\s+(?:saying\s+|that\s+|kwamba\s+)?(.+)$/i.exec(s))) return { type: 'send', name: '', text: clean(m[1]) };
     if (/^(?:send|post|write|tuma|andika)\s+(?:a\s+)?(?:message|ujumbe)(?:\s+to\s+(?:the\s+)?group)?$/.test(n)) return { type: 'send', name: '', text: '' };
     // "leave the group" really leaves (after a spoken yes AND the app's own confirmation). Closing the open group is only "close" / "exit" / "funga".
     if ((m = /^(?:leave|ondoka(?:\s+kwenye)?|toka\s+kwenye)\s+(?:the\s+|this\s+)?(?:(.+?)\s+)?(?:group|kikundi)$/i.exec(s))) return { type: 'leave', name: /^(?:this|the)$/i.test(clean(m[1])) ? '' : strip(m[1]) };
     if ((m = /^(?:ondoka|toka)\s+(?:kwenye|katika)\s+(?:kikundi|kundi)(?:\s+(.+))?$/i.exec(s))) return { type: 'leave', name: /^(?:hiki|hiki hapa|hicho)$/i.test(clean(m[1])) ? '' : strip(m[1]) };   // "ondoka kwenye kikundi hiki" / "toka kwenye kikundi Familia"
     if ((m = /^(?:ongeza)\s+(.+?)\s+(?:kwenye|katika)\s+(?:kikundi|kundi)(?:\s+(.+))?$/i.exec(s))) return { type: 'add-member', name: strip(m[1]), group: /^(?:hiki|hiki hapa|hicho)$/i.test(clean(m[2])) ? '' : strip(m[2]) };
+    if ((m = /^(?:i want out of|get me out of|take me out of|let me out of|nataka kutoka kwenye)\s+(?:this\s+|the\s+)?(?:(.+?)\s+)?(?:group|kikundi)$/i.exec(s))) return { type: 'leave', name: /^(?:this|the)$/i.test(clean(m[1])) ? '' : strip(m[1]) };
     if (/^(?:close|exit|funga)\s+(?:this\s+)?(?:group|chat|kikundi)$/.test(n)) return { type: 'close' };
     if ((m = /^(?:add|ongeza)\s+(.+?)\s+(?:to|in|into|kwenye|kwa)\s+(?:this\s+|the\s+)?(?:(.+?)\s+)?(?:group|kikundi)$/i.exec(s)) && !/\bas a friend\b/i.test(s)) return { type: 'add-member', name: strip(m[1]), group: /^(?:this|the)$/i.test(clean(m[2])) ? '' : strip(m[2]) };
     if (/^(?:(?:show|open|fungua|nionyeshe)\s+)?(?:the\s+)?(?:group|kikundi)\s+(?:info|information|details|maelezo)$/.test(n) || /^(?:maelezo ya kikundi|group info)$/.test(n)) return { type: 'panel', panel: 'info' };
@@ -69,35 +71,38 @@
     if (/^(?:show|open|fungua|nionyeshe)\s+(?:the\s+)?(?:group\s+)?(?:media|files|files and media|photos and files|faili|picha na faili)(?:\s+(?:in|of)\s+(?:this\s+)?group)?$/.test(n)) return { type: 'panel', panel: 'media' };
     if (/^(?:(?:show|open|fungua|nionyeshe)\s+)?(?:the\s+)?(?:group\s+)?settings(?:\s+(?:of|for)\s+(?:this\s+)?group)?$/.test(n) && /\bgroup\b/.test(n) || /^(?:group settings|mipangilio ya kikundi|fungua mipangilio ya kikundi)$/.test(n)) return { type: 'panel', panel: 'settings' };
     if (/^(?:(?:show|open|fungua|nionyeshe|edit|change|badilisha)\s+)?(?:the\s+)?group\s+(?:purpose|description|about)$/.test(n) || /^(?:madhumuni ya kikundi|fungua madhumuni ya kikundi|badilisha madhumuni ya kikundi)$/.test(n)) return { type: 'panel', panel: 'purpose' };
-    if (/^(?:delete|remove|futa)\s+(?:this\s+|the\s+)?(?:whole\s+)?(?:group|kikundi)(?:\s+(?:hiki|hicho))?$/.test(n)) return { type: 'delete-refuse' };
+    if (/^(?:delete|remove|futa)\s+(?:this\s+|the\s+)?(?:whole\s+)?(?:group|kikundi)(?:\s+(?:hiki|hicho))?(?:\s+(?:permanently|forever|kabisa))?$/.test(n)) return { type: 'delete-refuse' };
     if (/^(?:refresh|reload|update|sasisha)(?:\s+(?:groups|the list))?$/.test(n)) return { type: 'refresh' };
 
+    n = n.replace(/\s+(?:of|in|for|on)\s+(?:this|the)\s+group$|\s+here$|\s+kwenye kikundi hiki$/, '');   // "who is the owner of this group" = "who is the owner"
     // Expanded local Group question grammar. Read-only questions use the currently
     // loaded, authorized group state; feature panels reuse the existing Group UI.
-    if (/^(?:show|list|open|nionyeshe|orodhesha)\s+(?:me\s+)?(?:all\s+)?(?:my\s+)?(?:groups|vikundi)(?:\s+(?:i am in|i manage|i administer|vyangu))?$/.test(n) || /^(?:which groups have i joined|which groups do i manage|vikundi vyangu)$/.test(n)) return { type: 'group-list' };
-    if (/^(?:show|list|nionyeshe)\s+(?:my\s+)?(?:managed|administered) groups$/.test(n) || /^(?:which groups do i manage|which groups am i an admin of|vikundi ninavyosimamia)$/.test(n)) return { type: 'managed-list' };
-    if (/^(?:which is my biggest group|what is my largest group|kikundi changu kikubwa)$/.test(n)) return { type: 'group-rank', rank: 'largest' };
-    if (/^(?:which is my smallest group|what is my smallest group|kikundi changu kidogo)$/.test(n)) return { type: 'group-rank', rank: 'smallest' };
-    if (/^(?:show|find|discover|browse|tafuta|nionyeshe)\s+(?:me\s+)?(?:public groups|groups nearby|nearby groups|groups near me|groups around me|friends groups|groups my friends joined|available groups|new groups|vikundi vya umma|vikundi vilivyo karibu nami|vikundi vya marafiki zangu)$/.test(n) || /^(?:are there any groups around me|which groups are available|discover new groups)$/.test(n)) return { type: 'discover' };
-    if (/^(?:who is|who's)\s+(?:the\s+)?(?:group\s+)?owner$/.test(n) || /^(?:who owns this group|nani ndiye mmiliki wa kikundi)$/.test(n)) return { type: 'owner' };
-    if (/^(?:who are|show|list)\s+(?:the\s+)?(?:group\s+)?admins?(?:istrators?)?$/.test(n) || /^(?:nani ni admin wa kikundi|nionyeshe wasimamizi)$/.test(n)) return { type: 'admins' };
-    if ((m = /^(?:is|does)\s+(.+?)\s+(?:a member|in this group|a member of this group)\??$/i.exec(s)) || (m = /^je,?\s*(.+?)\s+(?:yuko|upo)\s+(?:kwenye|katika)\s+(?:kikundi hiki|kikundi)\??$/i.exec(s))) return { type: 'member-find', name: strip(m[1]) };
-    if (/^(?:who sent the last message|who sent the last group message|nani ametuma ujumbe wa mwisho)$/.test(n)) return { type: 'last-sender' };
+    if (/^(?:give me|show me|let me see)\s+(?:the\s+)?(?:list of\s+)?(?:my\s+)?(?:groups|vikundi)$/.test(n) || /^(?:show|list|open|nionyeshe|orodhesha)\s+(?:me\s+)?(?:all\s+)?(?:my\s+)?(?:groups|vikundi)(?:\s+(?:i am in|i manage|i administer|vyangu))?$/.test(n) || /^(?:which groups have i joined|which groups do i manage|vikundi vyangu)$/.test(n)) return { type: 'group-list' };
+    if (/^(?:show|list|nionyeshe)\s+(?:my\s+)?(?:managed|administered) groups$/.test(n) || /^(?:(?:the\s+)?groups i (?:manage|administer|admin|run|own)|my managed groups|managed groups)$/.test(n) || /^(?:which groups do i manage|which groups am i an admin of|vikundi ninavyosimamia)$/.test(n)) return { type: 'managed-list' };
+    if (/^(?:which is my biggest group|what is my largest group|kikundi changu kikubwa|my (?:biggest|largest) group|(?:biggest|largest) group i have|which group has the most members|kikundi kipi (?:kina wanachama wengi|ni kikubwa))$/.test(n)) return { type: 'group-rank', rank: 'largest' };
+    if (/^(?:which is my smallest group|what is my smallest group|kikundi changu kidogo|my smallest group|smallest group i have|which group has the (?:fewest|least) members|kikundi kipi (?:kina wanachama wachache|ni kidogo))$/.test(n)) return { type: 'group-rank', rank: 'smallest' };
+    if (/^(?:(?:show|find|discover|browse|tafuta|nionyeshe)\s+(?:me\s+)?)?(?:public groups|groups nearby|nearby groups|groups near me|groups around me|friends groups|groups my friends joined|available groups|new groups|vikundi vya umma|vikundi vilivyo karibu nami|vikundi vya marafiki zangu)$/.test(n) || /^(?:are there any groups around me|which groups are available|discover new groups)$/.test(n)) return { type: 'discover' };
+    if (/^(?:who is|who's|who s)\s+(?:the\s+)?(?:group\s+)?owner$/.test(n) || /^(?:who (?:created|made|started|founded) (?:this|the) group|who is the admin owner|nani aliyeunda kikundi(?: hiki)?)$/.test(n) || /^(?:who owns this group|nani ndiye mmiliki wa kikundi)$/.test(n)) return { type: 'owner' };
+    if (/^(?:who are|show|list)\s+(?:the\s+)?(?:group\s+)?admins?(?:istrators?)?$/.test(n) || /^(?:which (?:members|people) are admins|nani ni wasimamizi|nani ni admin)$/.test(n) || /^(?:who is (?:an? )?admin(?: here| in this group)?|who are (?:the )?admins here|show group administrators|list group administrators)$/.test(n) || /^(?:nani ni admin wa kikundi|nionyeshe wasimamizi)$/.test(n)) return { type: 'admins' };
+    if ((m = /^(?:is|does)\s+(.+?)\s+(?:a member|in this group|a member of this group|belong to this group|in the group|part of this group|a member of the group)\??$/i.exec(s)) || (m = /^je,?\s*(.+?)\s+(?:yuko|upo)\s+(?:kwenye|katika)\s+(?:kikundi hiki|kikundi)\??$/i.exec(s))) return { type: 'member-find', name: strip(m[1]) };
+    if (/^(?:who sent the last message|who sent the last group message|nani ametuma ujumbe wa mwisho|who (?:wrote|posted|spoke|messaged|texted|sent) (?:the )?last(?: in (?:this |the )?group)?|nani aliandika mwisho)$/.test(n)) return { type: 'last-sender' };
     if (/^(?:what are the latest messages|show the latest messages|show new group messages|nionyeshe ujumbe mpya)$/.test(n)) return { type: 'read', count: 5 };
     if (/^(?:show|open)\s+(?:pending )?(?:group )?(?:join requests|requests to join|people requesting to join)$/.test(n) || /^(?:do i have any pending join requests|who wants to join my group|nionyeshe maombi ya kujiunga)$/.test(n)) return { type: 'join-requests' };
-    if (/^(?:generate|create|make|copy)\s+(?:a\s+)?(?:group )?(?:invitation|invite) link$/.test(n) || /^(?:tengeneza link ya kuwaalika watu|nakili link ya kikundi)$/.test(n)) return { type: 'invite-link' };
-    if (/^(?:show|open|view)\s+(?:active )?polls?$/.test(n) || /^(?:what polls are active|show me available polls|nionyeshe kura zinazoendelea)$/.test(n)) return { type: 'platform-tab', tab: 'polls' };
-    if (/^(?:show|open|view)\s+(?:upcoming )?(?:group )?events?$/.test(n) || /^(?:what events are planned|when is our next meeting|nionyeshe matukio yajayo|mkutano wetu ni lini)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
+    if (/^(?:generate|create|make|copy|get|share)\s+(?:an?\s+|the\s+)?(?:group )?(?:invitation|invite) link$/.test(n) || /^(?:tengeneza link ya kuwaalika watu|nakili link ya kikundi)$/.test(n)) return { type: 'invite-link' };
+    if (/^(?:any|are there any)\s+(?:active |running )?polls(?: running| active| going on)?$/.test(n) || /^(?:show|open|view)\s+(?:the\s+)?(?:active )?polls?$/.test(n) || /^(?:what polls are active|show me available polls|nionyeshe kura zinazoendelea)$/.test(n)) return { type: 'platform-tab', tab: 'polls' };
+    if (/^what events (?:do we have|are there|are coming up|are planned)$/.test(n) || /^(?:(?:show|open|view)\s+)?(?:the\s+)?(?:upcoming |planned )?(?:group )?events?$/.test(n) || /^(?:show|open|view)\s+(?:upcoming )?(?:group )?events?$/.test(n) || /^(?:what events are planned|when is our next meeting|nionyeshe matukio yajayo|mkutano wetu ni lini)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
     if (/^(?:create|start)\s+(?:a )?poll$/.test(n) || /^(?:create|start)\s+(?:a )?vote$/.test(n) || /^(?:unda kura|anzisha upigaji kura)$/.test(n)) return { type: 'platform-tab', tab: 'polls' };
-    if (/^(?:create|schedule)\s+(?:a )?(?:group )?event$/.test(n) || /^(?:unda tukio la kikundi)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
+    if (/^(?:create|schedule|add|plan)\s+(?:an? )?(?:group )?event$/.test(n) || /^(?:unda tukio la kikundi)$/.test(n)) return { type: 'platform-tab', tab: 'events' };
     if (/^(?:show|open)\s+(?:group )?(?:settings|privacy settings)$/.test(n) || /^(?:mipangilio ya kikundi)$/.test(n)) return { type: 'panel', panel: 'settings' };
-    if (/^(?:are disappearing messages enabled|how long do messages remain in this group|what is the disappearing message setting)$/.test(n) || /^(?:ujumbe unakaa kwa muda gani)$/.test(n)) return { type: 'disappear-status' };
+    if (/^(?:are disappearing messages enabled|do messages disappear(?: in this group)?|is disappearing messages on|how long do messages (?:remain|stay|last)(?: in this group)?|what is the disappearing message setting)$/.test(n) || /^(?:ujumbe unakaa kwa muda gani)$/.test(n)) return { type: 'disappear-status' };
     if (/^(?:how do i send|can i send|how can i share)\s+(?:a )?(?:photo|picture|video|audio|document|file|pdf)(?: to the group| in the group)?\??$/.test(n) || /^(?:nawezaje kutuma picha kwenye kikundi|nawezaje kushiriki hati|naweza kutuma sauti kwenye kikundi)$/.test(n)) return { type: 'attachment-help' };
     if (/^(?:how do i react(?: to (?:a )?message)?|can i react(?: to (?:a )?message)?|show messages with reactions|nawezaje kuweka reaction kwenye ujumbe)$/.test(n)) return { type: 'reaction-help' };
-    if (/^(?:mute|silence|nyamazisha)\s+(?:this )?(?:group|notifications)$/.test(n)) return { type: 'mute-help', muted: true };
+    if (/^(?:mute|silence|nyamazisha)\s+(?:this )?(?:chat )?(?:group|kikundi)(?: notifications| arifa)?$/.test(n) || /^(?:mute|silence)\s+notifications(?: for this group)?$/.test(n)) return { type: 'mute-help', muted: true };
     if (/^(?:unmute|enable)\s+(?:this )?(?:group|notifications)$/.test(n) || /^(?:washa tena arifa za kikundi)$/.test(n)) return { type: 'mute-help', muted: false };
-    if (/^(?:why can't i send a group message|why can't i join this group|why is the group not loading|why can't i see new messages|can i use groups offline|help me troubleshoot this group)$/.test(n) || /^(?:kwa nini kikundi hakifunguki|kwa nini sioni ujumbe mpya|naweza kutumia vikundi bila intaneti)$/.test(n)) return { type: 'troubleshoot' };
-    if (/^(?:what can you do in groups|what can you do in the group module|unaweza kunisaidia nini kwenye vikundi)$/.test(n)) return { type: 'capabilities' };
+    if (/^(?:why can(?:'|\s)?t i send (?:a )?(?:group )?(?:message|messages)|why can(?:'|\s)?t i join this group|why is the group not loading|why can(?:'|\s)?t i see (?:new|group) messages|can i use groups offline|help me troubleshoot this group)$/.test(n) || /^(?:kwa nini kikundi hakifunguki|kwa nini sioni ujumbe mpya|naweza kutumia vikundi bila intaneti)$/.test(n)) return { type: 'troubleshoot' };
+    if (/^(?:help with groups|what can i do with groups|how do groups work|what can you do in groups|what can you do in the group module|unaweza kunisaidia nini kwenye vikundi)$/.test(n)) return { type: 'capabilities' };
+    // "open the work team": only taken when a group of that name exists (checked in run); otherwise left to the other modules.
+    if ((m = /^(?:open|go to|switch to|take me to|fungua|nenda kwa)\s+(?:the\s+|my\s+)?([a-z0-9][a-z0-9 ]{1,40})$/i.exec(s)) && groups().some(function (x) { return x.name.toLowerCase() === clean(m[1]).toLowerCase(); })) return { type: 'open', name: clean(m[1]) };
     return null;
   }
 
@@ -230,6 +235,7 @@
 
   async function roleFlow(p) {
     var h = H(), c = await needGroup(p); if (!c) return true;
+    try { await h.refreshMembers(); c = current() || c; } catch (_) {}   // roles change during the session (make admin, then demote)
     if (!h.isManager(c)) { await say('Only group admins can change who is an admin.', 'Ni wasimamizi wa kikundi tu wanaoweza kubadilisha wasimamizi.'); return true; }
     var making = p.role === 'admin', gn = gname(c);
     var who = await pickMember(h, c, p.name, function (x) { return !x.isMe && !x.isOwner && (making ? !x.isAdmin : x.isAdmin); });
@@ -243,6 +249,7 @@
 
   async function removeMemberFlow(p) {
     var h = H(), c = await needGroup(p); if (!c) return true;
+    try { await h.refreshMembers(); c = current() || c; } catch (_) {}
     if (!h.isManager(c)) { await say('Only group admins can remove members. To leave yourself, say leave the group.', 'Ni wasimamizi wa kikundi tu wanaoweza kuondoa wanachama. Kuondoka mwenyewe, sema ondoka kwenye kikundi.'); return true; }
     var gn = gname(c), who = await pickMember(h, c, p.name, function (x) { return !x.isMe && !x.isOwner; });
     if (who === false) return true;
@@ -420,6 +427,9 @@
   }
   function onIntent(payload) {
     if (!payload || payload.mode === 'probe') return false;
+    var raw0 = clean(payload.transcript).replace(/^(?:hey|hi|ok|okay|please|tafadhali)\s+/i, '');
+    // NEGATION: "do not leave the group", "don't delete it", "usimwondoe Peter" must never start an action.
+    if (/^(?:do not|don(?:'|’)?t|dont|never|no need to|stop|usi[a-z]{3,}|sitaki|siitaji)\b/i.test(raw0) && !/^stop$/i.test(raw0)) return say('Okay, I will not do that. Nothing was changed.', 'Sawa, sitafanya hivyo. Hakuna kilichobadilishwa.').then(function () { return true; });
     var p = parse(payload.transcript); if (!p) return false;
     if (busy) return say('One moment, still working on the last request.', 'Subiri kidogo, bado nashughulikia ombi lililopita.').then(function () { return true; });
     busy = true;
