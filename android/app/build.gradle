@@ -8,7 +8,9 @@ android {
         applicationId "com.necpa"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
+        // CI passes -PNECPA_VERSION_CODE=<n> (see .github/workflows) so every Play upload gets a
+        // strictly higher versionCode automatically. Local builds fall back to the number below.
+        versionCode (project.findProperty("NECPA_VERSION_CODE") ?: "4").toInteger()
         versionName "1.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -50,7 +52,13 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 shrinking is OFF by default because it has not been device-tested for this app
+            // (Socket.IO, Room, E2E code and the Capacitor JS bridge all rely on reflection).
+            // Opt in with -PNECPA_MINIFY=true once a minified build has passed the release checklist;
+            // keep rules live in proguard-rules.pro.
+            def minify = (project.findProperty("NECPA_MINIFY") ?: "false").toString() == "true"
+            minifyEnabled minify
+            shrinkResources minify
             signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

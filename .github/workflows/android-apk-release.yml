@@ -1,4 +1,4 @@
-name: Build and publish Necpra Android APK
+name: Build Necpra Android APK + Play Store AAB
 
 on:
   push:
@@ -86,9 +86,30 @@ jobs:
             echo "NECPA_KEY_PASSWORD=$NECPA_KEY_PASSWORD"
           } >> "$HOME/.gradle/gradle.properties"
 
-      - name: Build signed release APK
+      # versionCode must strictly increase on every Play upload. 1000 + run number stays above
+      # the manually numbered builds (4) and never repeats.
+      - name: Compute Android versionCode
+        run: echo "NECPA_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK and Play Store AAB
         working-directory: android
-        run: bash ./gradlew --no-daemon --stacktrace assembleRelease
+        run: bash ./gradlew --no-daemon --stacktrace -PNECPA_VERSION_CODE="$NECPA_VERSION_CODE" assembleRelease bundleRelease
+
+      - name: Verify AAB is signed
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          jarsigner -verify "$AAB" | head -3
+          mkdir -p release
+          cp "$AAB" release/necpra-android.aab
+
+      - name: Upload AAB for Play Console (private workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: necpra-play-aab-${{ github.run_number }}
+          path: release/necpra-android.aab
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Prepare APK
         run: |

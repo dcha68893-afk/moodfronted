@@ -28,11 +28,9 @@
         privacy: {
             icon: 'fa-shield-alt',
             title: 'Privacy Policy',
-            lastUpdated: 'October 2026',
+            lastUpdated: 'December 2026',
             html: function () {
-                var analytics  = _getPref('pref_analytics', true);
                 var marketing  = _getPref('pref_marketing', false);
-                var thirdParty = _getPref('pref_thirdparty', false);
                 // FIX (Play Store compliance audit #3): this policy used to
                 // list only name/email/username/password/messages/calls/IP —
                 // a small fraction of what the app actually collects and
@@ -43,8 +41,8 @@
                 // sign-in, push tokens, camera/microphone capture, Cloudinary-
                 // hosted media, Status/Vibe posts, groups, encryption key
                 // material, device/session data, friend/block/report data,
-                // and the marketplace/payments/accommodation features.
-                return '<p>Last updated: October 2026. Necpra ("we", "us") is committed to protecting your personal data.</p>' +
+                // and the Duka Smart and wallet/payments features.
+                return '<p>Last updated: December 2026. Necpra ("we", "us") is committed to protecting your personal data.</p>' +
                     '<h4>What we collect</h4>' +
                     '<ul>' +
                     '<li><strong>Account info:</strong> name, email, username, hashed password (if you set one), profile photo, cover photo, bio.</li>' +
@@ -58,23 +56,19 @@
                     '<li><strong>Push notification token:</strong> a device-specific Firebase Cloud Messaging token, used only to deliver notifications to your device.</li>' +
                     '<li><strong>Encryption key material:</strong> your public identity/pre-keys, needed for end-to-end encryption to work, and an encrypted backup of your private key material (encrypted with a key only you control) if you enable key backup.</li>' +
                     '<li><strong>Device/session info:</strong> browser type, OS, IP address, and active login sessions, for account security.</li>' +
-                    '<li><strong>Marketplace/payments (if you use them):</strong> order, wallet, payout and accommodation-booking records, and payment metadata from our payment processors (e.g. M-Pesa, card networks) — we do not store your full card or mobile-money credentials ourselves.</li>' +
+                    '<li><strong>Duka Smart and payments (if you use them):</strong> order, sales, wallet and payout records, and payment metadata from our payment processors (e.g. M-Pesa, card networks) — we do not store your full card or mobile-money credentials ourselves.</li><li><strong>Chama and group-money features (if you use them):</strong> contributions, loans and repayments recorded inside the group, plus meetings, votes and group reports. These records are visible to group members and officials according to the group settings.</li>' +
                     '<li><strong>Location (optional):</strong> if you use friend or group discovery that needs your area, the app asks for location permission (you can allow approximate or precise). It is used only while you use that feature, to show nearby suggestions; it is not collected in the background, and you can refuse or revoke it in your phone settings without losing other features.</li>' +
                     '<li><strong>Wallet and payments:</strong> if you use the wallet, we process your mobile-money phone number, amounts, transfers, withdrawals, top-ups, airtime purchases and the resulting transaction records. Payments are handled by Safaricom M-Pesa (Daraja) and other payment providers; we do not receive your M-Pesa PIN or full card details. Financial records are kept for as long as the law requires.</li>' +
                     '<li><strong>Games:</strong> your arcade progress, scores, coin balance, and the results and moves of live matches you play with friends.</li>' +
-                    '<li><strong>Age:</strong> Necpra is for people aged 13 and over. We do not knowingly collect data from children under 13; if we learn that we have, we delete the account. Wallet features are for users aged 18 and over.</li>' +
+                    '<li><strong>Age:</strong> Necpra is for people aged 18 and over. We do not knowingly collect data from anyone under 18; if we learn that we have, we delete the account.</li>' +
                     '</ul>' +
                     '<h4>How we use your data</h4>' +
-                    '<p>We use your data to provide and improve the service, keep the platform safe (including reviewing reports and enforcing blocks), send security alerts, process marketplace/accommodation transactions you initiate, and — with your consent — personalise your experience.</p>' +
+                    '<p>We use your data to provide and improve the service, keep the platform safe (including reviewing reports and enforcing blocks), send security alerts, process Duka Smart and wallet transactions you initiate, and — with your consent — personalise your experience.</p>' +
                     '<h4>Your preferences</h4>' +
-                    '<div class="pref-row"><span class="pref-label">Analytics cookies<small>Help us improve Necpra (anonymous)</small></span>' +
-                    '<label class="pref-toggle"><input type="checkbox" id="pref_analytics"' + (analytics ? ' checked' : '') + '><span class="pref-toggle-track"></span></label></div>' +
                     '<div class="pref-row"><span class="pref-label">Marketing emails<small>Product updates and offers from Necpra</small></span>' +
                     '<label class="pref-toggle"><input type="checkbox" id="pref_marketing"' + (marketing ? ' checked' : '') + '><span class="pref-toggle-track"></span></label></div>' +
-                    '<div class="pref-row"><span class="pref-label">Third-party integrations<small>Share anonymised data with analytics partners</small></span>' +
-                    '<label class="pref-toggle"><input type="checkbox" id="pref_thirdparty"' + (thirdParty ? ' checked' : '') + '><span class="pref-toggle-track"></span></label></div>' +
                     '<h4>Service providers</h4>' +
-                    '<p>We share data with providers who help us run Necpra, under contracts limiting their use of it: Cloudinary (media hosting), GIPHY (GIF search - only the search words you type are sent, through our server), Google Firebase (push notifications and, if you use it, Google sign-in), Safaricom M-Pesa and other payment processors (wallet, marketplace and accommodation transactions), and our hosting provider. We may also disclose information when the law requires it or to protect users from harm. We do not sell your personal data and we do not show third-party ads.</p>' +
+                    '<p>We share data with providers who help us run Necpra, under contracts limiting their use of it: Cloudinary (media hosting), GIPHY (GIF search - only the search words you type are sent, through our server), Google Firebase (push notifications and, if you use it, Google sign-in), Safaricom M-Pesa and other payment processors (wallet, Duka Smart and wallet transactions), and our hosting provider. We may also disclose information when the law requires it or to protect users from harm. We do not sell your personal data and we do not show third-party ads.</p>' +
                     '<h4>Data retention and deletion</h4>' +
                     '<p>You may delete your account at any time from Settings, or via our <a href="/legal/account-deletion.html">account deletion page</a> if you no longer have the app installed. On deletion, your profile is immediately anonymised, your active sessions are revoked, and you leave all groups. Remaining data — including messages, Status/Vibe posts and their hosted media, and account records — is permanently deleted within 30 days. We may retain limited information beyond that where required by law (e.g. transaction records for tax/fraud purposes) or to resolve an active dispute, and will disclose any such retention if it applies to you.</p>' +
                     '<h4>Contact DPO</h4>' +
@@ -85,7 +79,7 @@
         accountDeletion: {
             icon: 'fa-user-slash',
             title: 'Delete Your Account',
-            lastUpdated: 'October 2026',
+            lastUpdated: 'December 2026',
             html: function () {
                 // FIX (Play Store compliance audit #2): Google requires a
                 // deletion resource reachable OUTSIDE the app, in addition to
@@ -108,7 +102,7 @@
                     '<li>Your device push-notification token and active login sessions.</li>' +
                     '<li>Your friend, block and report records.</li></ul>' +
                     '<h4>What may be retained, and why</h4>' +
-                    '<p>We may retain limited data beyond deletion where the law requires it (for example, wallet, payment and marketplace/accommodation transaction records, kept for tax, accounting and fraud-prevention purposes) or to resolve a dispute or abuse report that was already in progress. Anything retained is kept only as long as legally necessary and is not used for any other purpose.</p>' +
+                    '<p>We may retain limited data beyond deletion where the law requires it (for example, wallet, payment and Duka Smart and wallet transaction records, kept for tax, accounting and fraud-prevention purposes) or to resolve a dispute or abuse report that was already in progress. Anything retained is kept only as long as legally necessary and is not used for any other purpose.</p>' +
                     '<h4>Timing</h4>' +
                     '<p>Your account is deactivated and your personal information anonymised immediately upon request. Remaining data is permanently purged within 30 days.</p>' +
                     '<h4>Questions</h4>' +
@@ -123,14 +117,14 @@
             html: function () {
                 var updates = _getPref('pref_terms_updates', true);
                 var promos  = _getPref('pref_terms_promos', false);
-                return '<p>Effective: January 2026. By using Necpra you agree to these terms.</p>' +
-                    '<h4>Eligibility</h4><p>You must be 13 years or older. Users under 18 require parental consent.</p>' +
+                return '<p>Effective: December 2026. By using Necpra you agree to these terms.</p>' +
+                    '<h4>Eligibility</h4><p>You must be 18 years or older to use Necpra.</p>' +
                     '<h4>Account responsibilities</h4>' +
                     '<ul><li>Keep your credentials secure. You are responsible for all activity on your account.</li>' +
                     '<li>Do not share account access with others.</li>' +
                     '<li>Report any unauthorised access immediately.</li></ul>' +
                     '<h4>Wallet, payments and coins</h4>' +
-                    '<ul><li>Wallet features (top-up, transfers, withdrawals, airtime, marketplace payments) are for users aged 18 and over and are provided together with our payment partners; fees and limits are shown before you confirm.</li><li>Arcade coins are an in-game item with no cash value; they cannot be withdrawn or exchanged for money, and are earned by playing in the Android app.</li></ul>' +
+                    '<ul><li>Wallet features (top-up, transfers, withdrawals, airtime, Duka Smart payments) are for users aged 18 and over and are provided together with our payment partners; fees and limits are shown before you confirm.</li><li>Arcade coins are an in-game item with no cash value; they cannot be withdrawn or exchanged for money, and are earned by playing in the Android app.</li></ul>' +
                     '<h4>Your content and reporting</h4>' +
                     '<p>You are responsible for what you post. Use the Report and Block options in chats, statuses, profiles and groups to flag abuse; we review reports and may remove content or suspend accounts.</p>' +
                     '<h4>Prohibited conduct</h4>' +

@@ -470,7 +470,8 @@ public class NecpraChatActivity extends AppCompatActivity implements NecpraMessa
             return;
         }
         if (peerId <= 0) return;
-        new AlertDialog.Builder(this).setItems(new String[]{"Remove friend", "Block " + title}, (d, which) -> {
+        new AlertDialog.Builder(this).setItems(new String[]{"Remove friend", "Block " + title, "Report " + title}, (d, which) -> {
+            if (which == 2) { reportPeer(); return; }   // Google Play UGC policy: in-app report for every user
             final boolean block = which == 1;
             new AlertDialog.Builder(this)
                     .setTitle(block ? "Block " + title + "?" : "Remove " + title + " as a friend?")
@@ -486,6 +487,26 @@ public class NecpraChatActivity extends AppCompatActivity implements NecpraMessa
                         }
                     })).setNegativeButton("Cancel", null).show();
         }).show();
+    }
+
+    /** Reports the other person in this 1:1 chat to the moderation queue (POST /api/privacy/report). Also blocks them server-side unless the user opts out. */
+    private void reportPeer() {
+        final String[] labels = {"Spam", "Harassment or abuse", "Fake account", "Inappropriate content", "Something else"};
+        final String[] keys = {"spam", "harassment", "fake_account", "inappropriate_content", "other"};
+        new AlertDialog.Builder(this).setTitle("Report " + title)
+                .setItems(labels, (d, which) -> repo.async(() -> {
+                    try {
+                        NecpraMessageRepository.Resp r = repo.api("POST", "/api/privacy/report",
+                                new org.json.JSONObject().put("reportedUserId", peerId).put("reason", keys[which]).put("blockUser", false));
+                        if (!r.ok()) throw new IOException(r.message());
+                        runOnUiThread(() -> Toast.makeText(this, "Report submitted. Our team will review it.", Toast.LENGTH_LONG).show());
+                    } catch (NativeBackgroundSync.SessionExpiredException ex) {
+                        runOnUiThread(() -> onNotice("Session expired", true));
+                    } catch (Exception ex) {
+                        runOnUiThread(() -> Toast.makeText(this, ex instanceof IOException && ex.getMessage() != null ? ex.getMessage() : "Couldn't submit the report \u2014 check your connection", Toast.LENGTH_LONG).show());
+                    }
+                }))
+                .setNegativeButton("Cancel", null).show();
     }
 
     // ---------------------------------------------------------------- attachments

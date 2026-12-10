@@ -883,6 +883,24 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         confirm("Remove friend?", "Remove " + nameOf(u) + " from your friends?", "Remove", () -> perform("remove", u));
     }
 
+    /** Reports a person from their profile preview (POST /api/privacy/report). Sent immediately, not through the offline queue. */
+    private void doReport(JSONObject u) {
+        final String[] labels = {"Spam", "Harassment or abuse", "Fake account", "Inappropriate content", "Something else"};
+        final String[] keys = {"spam", "harassment", "fake_account", "inappropriate_content", "other"};
+        final long uid = idOf(u);
+        new AlertDialog.Builder(this).setTitle("Report " + nameOf(u))
+                .setItems(labels, (d, which) -> io.execute(() -> {
+                    try {
+                        request("POST", "/api/privacy/report",
+                                new JSONObject().put("reportedUserId", uid).put("reason", keys[which]).put("blockUser", false));
+                        runOnUiThread(() -> Toast.makeText(this, "Report submitted. Our team will review it.", Toast.LENGTH_LONG).show());
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(this, "Couldn't submit the report. Check your connection and try again.", Toast.LENGTH_LONG).show());
+                    }
+                }))
+                .setNegativeButton("Cancel", null).show();
+    }
+
     private void doBlock(JSONObject u) {
         confirm("Block " + nameOf(u) + "?",
                 "They won't be able to follow you or see your non-public content, and any friendship or pending request with them will be removed.",
@@ -1280,6 +1298,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
                 break;
         }
         if (inPreview && !"blocked".equals(rel)) row.addView(smallBtn("Block", false, v -> doBlock(u), C_DANGER));
+        if (inPreview) row.addView(smallBtn("Report", false, v -> doReport(u), C_DANGER));   // Google Play UGC policy: in-app report
         return row;
     }
 

@@ -1,0 +1,12 @@
+# Release checklist
+- [ ] CI green on the release branch (voice regression tests + AAB build + "Verify AAB is signed")
+- [ ] Download `necpra-play-aab-<n>` artifact; upload to Play Console → Internal testing
+- [ ] Install from Play on ≥3 real devices (low-end Android 7–8, mid Android 12–13, recent Android 15/16)
+- [ ] Fresh install: sign-up, Google sign-in, login, logout, push notification received (app closed)
+- [ ] Messaging: send/receive, offline queue then reconnect, attachment, E2E decrypt after reinstall/key backup
+- [ ] Report + Block from 1:1 chat, group member, Status; confirm a UserReport row is created
+- [ ] Delete account in-app (empty wallet) and via the public page URL
+- [ ] Wallet: top-up STK, failure path, withdraw; no destructive tests on production
+- [ ] Permissions prompts appear only when features are used; denying them does not crash
+- [ ] (Only if enabling R8) build with `-PNECPA_MINIFY=true`, repeat all of the above on that build
+- [ ] versionCode higher than anything already uploaded

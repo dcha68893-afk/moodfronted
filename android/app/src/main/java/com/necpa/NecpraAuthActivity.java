@@ -54,8 +54,8 @@ import java.util.concurrent.Executors;
  *  - "Continue with Google" is not re-implemented here: it returns ACTION_GOOGLE and the page runs the existing
  *    Google sign-in (js/google-auth.js, Capacitor SocialLogin plugin).
  *  - Landing copy only states things that exist in the code. No ratings, user counts or demo data. Real app
- *    screenshots are optional: drop landing_messaging.png, landing_friends.png, landing_accommodation.png,
- *    landing_marketplace.png, landing_groups.png and landing_status.png into res/drawable-nodpi/ and they appear in
+ *    screenshots are optional: drop landing_messaging.png, landing_friends.png, landing_duka.png,
+ *    landing_groups.png and landing_status.png into res/drawable-nodpi/ and they appear in
  *    the matching card; without them the card is text only (nothing fake is drawn).
  */
 public class NecpraAuthActivity extends AppCompatActivity {
@@ -172,10 +172,10 @@ public class NecpraAuthActivity extends AppCompatActivity {
         brand.setGravity(Gravity.CENTER);
         brand.setPadding(0, dp(10), 0, dp(14));
         hero.addView(brand);
-        TextView head = tv("One app for Messaging, Friends, Accommodation and Marketplace.", 22, Color.WHITE, true);
+        TextView head = tv("One app for Messaging, Friends, Groups and Duka Smart.", 22, Color.WHITE, true);
         head.setGravity(Gravity.CENTER);
         hero.addView(head);
-        TextView subT = tv("Chat privately, meet people, find a place to stay and shop without switching apps.", 15, Color.parseColor("#DBEAFE"), false);
+        TextView subT = tv("Chat privately, meet people and run your shop without switching apps.", 15, Color.parseColor("#DBEAFE"), false);
         subT.setGravity(Gravity.CENTER);
         subT.setPadding(0, dp(10), 0, dp(14));
         hero.addView(subT);
@@ -195,9 +195,8 @@ public class NecpraAuthActivity extends AppCompatActivity {
         String[][] features = {
             {"messaging", "Private messaging", "Direct messages are end-to-end encrypted, with delivered and read receipts and typing indicators."},
             {"friends", "Friends", "Send and accept friend requests, search for people and message them straight away."},
-            {"accommodation", "Accommodation", "Search rooms and rentals, check availability and book, or list your own place."},
-            {"marketplace", "Marketplace", "Browse listings, save the ones you like and sell your own."},
             {"groups", "Groups & communities", "Bring people together in groups with roles and invites."},
+            {"duka", "Duka Smart", "Manage products and stock, record sales, track expenses, suppliers and debts, and keep working offline."},
             {"status", "Status", "Share a status that friends can view and reply to."}
         };
         for (String[] f : features) content.addView(featureCard(f[0], f[1], f[2]), cardLp());
@@ -276,7 +275,7 @@ public class NecpraAuthActivity extends AppCompatActivity {
         agree.setPadding(dp(20), dp(12), dp(24), 0);
         CheckBox cb = new CheckBox(this);
         agree.addView(cb);
-        TextView t1 = tv("I am 13 or older and agree to the ", 14, sub, false);
+        TextView t1 = tv("I am 18 or older and agree to the ", 14, sub, false);
         agree.addView(t1);
         agree.addView(linkText("Terms", SITE + "/legal/terms.html"));
         agree.addView(tv(" and ", 14, sub, false));
@@ -291,11 +290,11 @@ public class NecpraAuthActivity extends AppCompatActivity {
             if (!Patterns.EMAIL_ADDRESS.matcher(e).matches()) { showMessage("Please enter a valid email address", true); return; }
             if (p.length() < 8) { showMessage("Password must be at least 8 characters", true); return; }
             if (!p.equals(p2)) { showMessage("Passwords do not match", true); return; }
-            if (!cb.isChecked()) { showMessage("You must confirm you are 13 or older and accept the Terms and Privacy Policy", true); return; }
+            if (!cb.isChecked()) { showMessage("You must confirm you are 18 or older and accept the Terms and Privacy Policy", true); return; }
             doRegister(n, u, e, p);
         });
         outlineButton("Continue with Google", v -> { if (!busy) finishWith(ACTION_GOOGLE); });
-        TextView googleNote = tv("By continuing with Google you confirm you are 13 or older and agree to the Terms and Privacy Policy.", 12, sub, false);
+        TextView googleNote = tv("By continuing with Google you confirm you are 18 or older and agree to the Terms and Privacy Policy.", 12, sub, false);
         googleNote.setPadding(dp(24), dp(8), dp(24), 0);
         content.addView(googleNote);
         TextView sw = linkText("Already have an account? Log in", null);
