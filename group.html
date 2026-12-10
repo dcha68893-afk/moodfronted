@@ -579,6 +579,9 @@ async function refreshCurrentGroupMembers(gid){
   try{
     const r=await api('/chats/'+encodeURIComponent(gid));
     const fresh=unwrap(r?.data?.chat||r?.data);
+    /* /chats/:id lists members as plain users with NO role, so admins other than the owner were never recognised (Make admin -> still shown as a member,
+       Demote / admin-only tools missing). The members endpoint carries the role; merge it in. */
+    if(fresh&&Array.isArray(fresh.participants)){try{const rr=await api('/group-admin/'+encodeURIComponent(gid)+'/members');const rows=Array.isArray(rr?.data)?rr.data:(Array.isArray(rr)?rr:null);if(rows){const roles={};rows.forEach(x=>{roles[String(x.id)]=x.role});fresh.participants=fresh.participants.map(p=>{const role=roles[memberIdOf(p)];return role?{...p,role}:p})}}catch(_){}}
     if(fresh&&Array.isArray(fresh.participants)&&S.current&&String(S.current.id)===String(gid)){
       S.current.participants=fresh.participants;
       S.current.participantCount=fresh.participantCount??fresh.participants.length;

@@ -8,6 +8,8 @@
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
   function frameFor(page) { return doc.getElementById(page + 'Iframe'); }
   // Words that name one of DUKA's OWN tabs. While DUKA is open these belong to DUKA ("open money" = its Money tab, "open settings" = My shop), not to module navigation.
+  var MSG_WORDS = /\b(?:messages?|chats?|conversations?|unread|starred?|favou?rites?|archived?|archive|forward|repl(?:y|ies)|respond|react|reactions?|copy|edit|delete|mazungumzo|ujumbe|meseji|nyota|hisia|nakili|sambaza|jibu|bandika|nyamazisha|hifadhi|piga simu|call|video|voice|mute|unmute|pin|mark|encrypt(?:ed|ion)?|decrypt|simbwa|offline|sync(?:ed)?|synchron\w+|attachment|photos?|pictures?|pdf|summari[sz]e|summary|fupisha|muhtasari|suggest|scam|suspicious|messaged|texted|text|tell|send|tuma|write|amesema|said|say|search|find|tafuta|select|chagua|older|earlier|rudi|info|taarifa|clear|safisha|received|receive|delivered|pending|failed|record|recording|microphone|notifications?|loading|empty|ring|dial|phone|secure|safe|private|number|total|display|let|know|newest|wrote|texted|alisema|ameandika|ameniandikia)\b/i;
+  var MSG_MONEY = /\b(?:money|pesa|cash|airtime|ksh|kes|shillings?|usd|dollars?|payment|pay|lipa|wallet|m-?pesa|loan|transfer|savings?|bill|invoice)\b|\d+\s*(?:ksh|kes|bob|shillings?)/i;
   var DUKA_WORDS = /\b(?:expenses?|spent|spend|spending|gharama|matumizi|nimetumia|nimelipa|nilitumia|nililipa|group buy(?:ing)?|group orders?|buy together|ununuzi wa pamoja|oda (?:ya|za) pamoja|kuuza|kuongeza|nawezaje|ninawezaje|ongeza|owe[sd]?|owing|debts?|debtors?|unpaid|madeni|deni|anadaiwa|nadaiwa|ananidai|balance|stock|stoku|restock|sell|sold|sale|sales|uza|nimeuza|mauzo|profit|faida|report|ripoti|basket|cart|kikapu|checkout|held|hold|supplier|wasambazaji|product|products|bidhaa|customers?|wateja|mteja|paid|payment|refund|waste|spoiled|spoilage|receive|pokea|duka|shop|bill|bili|sync|usawazishaji|price|bei)\b/i;
   var DUKA_OWN = /^(?:please\s+|tafadhali\s+)?(?:open|go to|show(?: me)?|take me to|switch to|fungua|nenda kwa|nionyeshe)\s+(?:the\s+|my\s+)?(?:money|settings|shop settings|my shop|sales|products|expenses|reports?|suppliers?|debts|waste|sell|dashboard|buy together|financing)(?:\s+(?:tab|screen|page|section))?$/i;
 
@@ -154,7 +156,7 @@
     { re: /^(?:open|show|go to|fungua) (?:the |my )?(?:pay later|lipa baadaye)$/, say: ['I could not find a Pay Later screen to open.', 'Sikupata ukurasa wa Lipa Baadaye.'] },
     { re: /^(?:open|show|go to|fungua) (?:the |my )?(?:reports?|ripoti)$/, page: 'tools', to: 'open reports' },
     { re: /^(?:change )?(?:the )?(?:app )?language(?: to \w+)?$|^badilisha lugha(?: .+)?$/, say: ['You can speak English or Kiswahili. Change the voice language in voice settings.', 'Unaweza kuongea Kiingereza au Kiswahili. Badilisha lugha kwenye mipangilio ya sauti.'] },
-    { re: /^(?:video |voice )?call (?!this |it )\S+(?: \S+)?$|^(?:mpigie|pigia) .+$/, say: ['I cannot place calls by voice.', 'Siwezi kupiga simu kwa sauti.'] },
+    { re: /^(?:video |voice )?call (?!this |it )\S+(?: \S+)?$|^(?:please )?(?:make|start|place|begin|do) (?:a |an )?(?:video |voice )?call(?: to| with)? \S+(?: \S+)?$|^(?:ring|dial|phone) \S+(?: \S+)?$|^(?:piga simu|pigia simu|mpigie|pigia)(?: kwa)? .+$/, say: ['I cannot place calls by voice.', 'Siwezi kupiga simu kwa sauti.'] },
     { re: /^(?:open |show |play )?(?:the )?daily challenge$/, page: 'games', say: ['The Daily challenge is inside Trivia and Block Puzzle. Say play trivia or play block puzzle.', 'Changamoto ya kila siku iko ndani ya Trivia na Block Puzzle.'] },
     { re: /^(?:play |open )?water ?sort$/, say: ['I do not have a Water Sort game I can open.', 'Sina mchezo wa Water Sort ninaoweza kufungua.'] }
   ];
@@ -194,6 +196,16 @@
       V.speak(T('I am listening. What would you like to do?', 'Nasikiliza. Unataka kufanya nini?'), { force: true }); return true;
     }
     text = clean(text).replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:(?:can|could|would|will)\s+you\s+)(?:please\s+)?/i, ''); result = Object.assign({}, result, { transcript: text }); // "can you open settings" is the command "open settings"
+    // GROUPS FIRST: on the Groups screen its own words (members, admins, polls, invite link, send to group...) must not be taken by Messenger, Wallet or Chama.
+    // The Groups module answers false for anything it does not recognise, so nothing else changes.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'group' && cfg.allowedPages.indexOf('group') >= 0) {
+      if (await forward('group', result)) { V.audit('voice.nav', { module: 'group', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
+    // MESSENGER FIRST: on the Messages screen its own words (chats, unread, starred, forward, pin, mute, summarise, encryption help...) must not be taken by other modules.
+    // Money words are excluded so "send 500 to John" still goes to Wallet; the Messenger answers false for anything it does not recognise.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'messages' && cfg.allowedPages.indexOf('messages') >= 0 && MSG_WORDS.test(text) && !MSG_MONEY.test(text)) {
+      if (await forward('messages', result)) { V.audit('voice.nav', { module: 'messages', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
     // FRIENDS FIRST: on the Friends screen its own words must not be taken by Wallet ("requests", "blocked"), Messenger ("block John"), Groups or Settings.
     // From other screens only words that clearly name a Friends feature are claimed. parse() returns null for everything else, so nothing changes for it.
     var FR = root.NecpraVoiceFriends;
