@@ -10,13 +10,16 @@
 
   var RULES = [
     { id: 'wake', re: /^(?:hey |ok |okay )?(?:necpra |kynecta )?(?:open voice|start voice|voice mode|voice on|listen|fungua sauti|washa sauti|sikiliza)[.!]?$/i },
-    { id: 'stop', re: /\b(stop listening|hands[- ]?free off|acha kusikiliza|zima sauti)\b/i },
-    { id: 'back', re: /\b(go back|previous screen|rudi nyuma|rudi)\b/i },
-    { id: 'down', re: /\b(scroll down|go down|shuka chini|telemka)\b/i },
-    { id: 'up', re: /\b(scroll up|go up|panda juu)\b/i },
-    { id: 'read', re: /\b(read (this|the) page|read (it|screen)|soma ukurasa|soma skrini)\b/i },
-    { id: 'help', re: /\b(help|what can i say|msaada|nisaidie)\b/i },
-    { id: 'cancel', re: /\b(cancel (that|what i was doing)|ghairi)\b/i }
+    { id: 'stop', re: /\b(?:stop listening|stop hands[- ]?free|hands[- ]?free (?:off|stop)|(?:turn|switch) off hands[- ]?free(?: mode)?|(?:exit|disable|end|quit|leave) hands[- ]?free(?: mode)?|acha kusikiliza|usisikilize(?: tena)?|zima (?:hands[- ]?free|sauti)|nimemaliza)\b|^(?:ok(?:ay)?\s+|please\s+)?(?:stop|enough|that(?:'s| is| will be) all|i(?:'m| am) done|thank you that(?:'s| is) all|sitisha|tosha)$/i },
+    { id: 'pause', re: /^(?:ok(?:ay)?\s+|please\s+)?(?:pause(?: listening)?|wait|hold on|hold up|simamisha|subiri|ngoja)$/i },
+    { id: 'top', re: /\b(?:scroll to (?:the )?top|go to (?:the )?top|top of (?:the )?page|juu kabisa|mwanzo wa ukurasa)\b/i },
+    { id: 'bottom', re: /\b(?:scroll to (?:the )?bottom|go to (?:the )?bottom|bottom of (?:the )?page|chini kabisa|mwisho wa ukurasa)\b/i },
+    { id: 'back', re: /\b(?:go back|previous (?:screen|page)|go to the previous (?:screen|page)|take me back|rudi nyuma|nirudishe(?: nyuma)?)\b|^(?:back|rudi|nyuma)$/i },
+    { id: 'down', re: /\b(?:scroll down(?: a bit| more)?|go down|page down|next page|shuka chini|telemka|nenda chini)\b/i },
+    { id: 'up', re: /\b(?:scroll up(?: a bit| more)?|go up|page up|panda juu|nenda juu)\b/i },
+    { id: 'read', re: /\b(?:read (?:this|the) (?:page|screen)(?: out| to me| aloud)?|read (?:it|screen)(?: out)?(?: to me)?|read this to me|read out (?:the |this )?(?:page|screen)|what(?:'s| is) on (?:the |my )?screen|what does this (?:page|screen) say|soma ukurasa|soma skrini|nisomee(?: ukurasa| skrini)?)\b/i },
+    { id: 'help', re: /\b(?:help|what can i say|msaada|nisaidie)\b|^(?:commands|what are the commands|what can you do|show commands|list commands|amri)$/i },
+    { id: 'cancel', re: /\b(?:cancel(?: that| what i was doing)?|never ?mind|forget it|ghairi|sahau)\b/i }
   ];
   function visibleText() {
     var page = root.__currentPage, f = page && doc.getElementById(page + 'Iframe'), d = doc;
@@ -31,6 +34,9 @@
     switch (hit.id) {
       case 'wake': return V.speak(T('I am listening. What would you like to do?', 'Nasikiliza. Unataka kufanya nini?'), { force: true }).then(function () { return true; });
       case 'stop': disable(); return V.speak(T('Hands-free is off.', 'Hands-free imezimwa.'), { force: true }).then(function () { return true; });
+      case 'pause': pause(); status(T('Paused. Tap Resume when ready.', 'Imesimama. Bonyeza Endelea ukiwa tayari.')); return V.speak(T('Paused. Tap Resume when you are ready.', 'Imesimama. Bonyeza Endelea ukiwa tayari.'), { force: true }).then(function () { return true; });
+      case 'top': root.scrollTo({ top: 0, behavior: 'smooth' }); return Promise.resolve(true);
+      case 'bottom': root.scrollTo({ top: (doc.scrollingElement || doc.documentElement).scrollHeight, behavior: 'smooth' }); return Promise.resolve(true);
       case 'back': root.history.back(); return Promise.resolve(true);
       case 'down': root.scrollBy({ top: root.innerHeight * 0.8, behavior: 'smooth' }); return Promise.resolve(true);
       case 'up': root.scrollBy({ top: -root.innerHeight * 0.8, behavior: 'smooth' }); return Promise.resolve(true);

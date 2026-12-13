@@ -81,10 +81,13 @@
   // Commands for the message box of the chat that is open right now.
   function parseComposerCommand(input) {
     var s = clean(input).replace(/[.!?,]+$/, ''), n = norm(s), m;
-    s = s.replace(LEAD2, ''); n = norm(s);
-    if (/^(?:send|send it|send now|send message|send the message|send this|tuma|tuma sasa|tuma ujumbe|tuma huo)$/.test(n)) return { type: 'send' };
-    if (/^(?:clear|clear it|clear message|clear the message|clear the box|delete it|delete message|futa|futa ujumbe|futa yote)$/.test(n)) return { type: 'clear' };
-    if (/^(?:write|type|compose|dictate|andika|ingiza|anza kuandika)(?:\s+(?:a|the|my|new))*(?:\s+(?:message|text|ujumbe|meseji))?(?:\s+(?:by voice|for me|kwa sauti))?$/.test(n) || /^(?:start dictation|voice typing|dictation)$/.test(n)) return { type: 'dictate', text: '' };
+    s = s.replace(LEAD2, ''); n = norm(s).replace(/\s+(?:please|tafadhali|sasa hivi)$/, '');
+    if (/^(?:(?:yes|yeah|yep|ok|okay|ndio|sawa)\s+)?(?:please\s+|tafadhali\s+)?(?:go ahead and\s+|just\s+)?(?:(?:hit|press|tap|click)\s+)?(?:send|tuma|itume)(?:\s+(?:it|that|this|now|message|the message|my message|huo|hiyo|ujumbe|ujumbe huo|sasa))*$/.test(n) || /^(?:submit|post)\s+(?:it|the message|my message)$/.test(n)) return { type: 'send' };
+    if (/^(?:undo(?: that| last| it| the last (?:part|bit|thing|dictation|sentence))?|take that back|scratch that|remove that|delete that|ondoa hilo|futa hilo|rudisha|tengua(?: hilo)?)$/.test(n)) return { type: 'undo' };
+    if (/^(?:delete|remove|erase|futa|ondoa)\s+(?:the\s+)?last\s+(word|sentence|neno|sentensi)$/.test(n) || /^(?:futa|ondoa)\s+(?:neno|sentensi)\s+la\s+mwisho$/.test(n) || /^(?:futa|ondoa)\s+(neno|sentensi)\s+(?:la|ya)\s+mwisho$/.test(n) || /^backspace$/.test(n)) { var w = /sentence|sentensi/.test(n) ? 'sentence' : 'word'; return { type: 'delword', unit: w }; }
+    if (/^(?:clear|erase|wipe|empty|delete|remove|futa|ondoa)(?:\s+(?:all|everything|it|the|this|my|message|text|box|yote|kila kitu|ujumbe|maandishi|kisanduku|chote))*$/.test(n) || /^(?:start over|start again|begin again|anza upya|anza tena)$/.test(n)) return { type: 'clear' };
+    if (/^(?:read (?:it )?back|read (?:me )?(?:my|the) (?:message|text)|read (?:out )?what i (?:wrote|typed|said)|what did i (?:write|type|say)|what does it say|repeat (?:the|my) message|nisomee ujumbe|soma ujumbe wangu|nisomee (?:ulichoandika|nilichoandika))$/.test(n)) return { type: 'readback' };
+    if (/^(?:write|type|compose|dictate|andika|ingiza|anza kuandika|kuandika|kusema|kuingiza)(?:\s+(?:a|the|my|new))*(?:\s+(?:message|text|ujumbe|meseji))?(?:\s+(?:by voice|for me|kwa sauti))?$/.test(n) || /^(?:start dictation|voice typing|dictation(?: mode)?|start typing by voice|type by voice|write by voice|speak a message|say a message|record a message to type|nataka kusema ujumbe|kuandika ujumbe|kuandika kwa sauti|kuandika kwa kusema)$/.test(n)) return { type: 'dictate', text: '' };
     if ((m = /^(?:write|type|andika|ingiza)\s+(?!a\s+message\b|message\b|text\b|new\b)(.+)$/i.exec(s))) return { type: 'dictate', text: tidy(m[1]) };
     return null;
   }

@@ -127,8 +127,11 @@
     var c = C();
     if (cmd.type === 'send') return sendComposer();
     if (!c || !c.isReady()) { await say('Open a chat first. Say: chat with, then a name.', 'Fungua mazungumzo kwanza. Sema: ongea na, kisha jina.'); return; }
-    if (cmd.type === 'clear') { c.clear(); await say('Cleared.', 'Imefutwa.'); return; }
-    if (cmd.type === 'dictate') { if (cmd.text) { c.insertText(cmd.text); await say('Added. Say send, or keep typing.', 'Imewekwa. Sema tuma, au endelea kuandika.'); } else await dictateFlow(activeName()); }
+    if (cmd.type === 'clear') { c.clear(); await say('Cleared. Say undo to bring it back.', 'Imefutwa. Sema rudisha kuirejesha.'); return; }
+    if (cmd.type === 'undo') { if (c.undo()) await say('Undone.', 'Imerudishwa.'); else await say('There is nothing to undo.', 'Hakuna cha kurudisha.'); return; }
+    if (cmd.type === 'delword') { if (c.deleteLast(cmd.unit)) await say(cmd.unit === 'sentence' ? 'Last sentence removed.' : 'Last word removed.', cmd.unit === 'sentence' ? 'Sentensi ya mwisho imeondolewa.' : 'Neno la mwisho limeondolewa.'); else await say('The message box is empty.', 'Kisanduku ni tupu.'); return; }
+    if (cmd.type === 'readback') { var rt = c.currentText(); if (!rt) await say('The message box is empty.', 'Kisanduku ni tupu.'); else await V.speak(rt, { force: true }); return; }
+    if (cmd.type === 'dictate') { if (cmd.text) { c.insertText(cmd.text, { format: true }); await say('Added. Say send, or keep typing.', 'Imewekwa. Sema tuma, au endelea kuandika.'); } else await dictateFlow(activeName()); }
   }
   async function openByVoice(it, all) {
     var f = findMatches(it.variants || [it.name], all);

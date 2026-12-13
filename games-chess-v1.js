@@ -175,7 +175,7 @@ function finish(r){
  else{text={stalemate:'Draw by stalemate.',material:'Draw — insufficient material.',fifty:'Draw — 50-move rule.',rep:'Draw by threefold repetition.'}[r.kind];res='draw'}
  resultText=text;
  if(mode==='room'&&window.__gameRoomComplete)window.__gameRoomComplete(res==='win'?1:0,{timeMs:Math.max(0,Date.now()-startAt)});
- if(res==='win')buzz([30,40,80]);else buzz(30);
+ if(res==='win'){buzz([30,40,80]);try{window.necpraCheer&&window.necpraCheer(r.kind==='mate'?'CHECKMATE! YOU WIN!':'YOU WIN!','big')}catch(_){}}else buzz(30);
  render();showResult()}
 
 let hintsLeft=3,puzIdx=0,puzDaily=false,hill=false,hillPick=false;
@@ -346,6 +346,7 @@ function showPuzzleDone(){
  if(first){solved.push(puzIdx);try{localStorage.setItem('mood.chess.puz.solved',JSON.stringify(solved))}catch(_){}bonus+=10}
  if(puzDaily){let d='';try{d=localStorage.getItem('mood.chess.puz.daily')||''}catch(_){}if(d!==puzDay()){try{localStorage.setItem('mood.chess.puz.daily',puzDay())}catch(_){}bonus+=20}}
  if(bonus)puzCoins(bonus);
+ try{window.necpraCheer&&window.necpraCheer(first?'BRILLIANT!':'WELL DONE!','big')}catch(_){}
  const o=ov('<div class="ch-ovc"><h2>Puzzle solved!</h2><p>Checkmate in 1'+(bonus?' \u2022 +'+bonus+' coins':'')+'</p><p>'+solved.length+' of '+PUZZLES.length+' puzzles solved</p><button class="ch-big" id="chPzNext">Next puzzle</button><button class="ch-big alt" id="chMenu">Menu</button></div>');
  o.querySelector('#chPzNext').onclick=()=>startPuzzle(puzIdx+1,false);o.querySelector('#chMenu').onclick=showMenu}
 function showMenu(){

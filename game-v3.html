@@ -658,6 +658,71 @@ const _fq=window.finishQ;window.finishQ=function(){rm('trivia');return _fq.apply
 const _home=window.home;window.home=function(){try{snapAll()}catch(_){}return _home.apply(this,arguments)};
 })();
 </script>
+<script id="necpra-cheer-backup">
+/* (1) CHEER: a shared, Play-Store-style win celebration (big praise word + confetti + fanfare + vibration) used by every game.
+   (2) PROGRESS BACKUP: Block / Trivia / Word Connect levels used to live ONLY in this browser's storage, so when the phone cleared or evicted it
+   (low storage, cleared cache, reinstall, new device) the player came back at Level 1. The furthest level is now also kept on the player's own
+   server record (games progress -> bestScores._levels) and restored on the next launch. Levels only ever go UP from the server copy, and nothing
+   is pushed before the server copy has been read, so a freshly cleared phone can never overwrite real progress with Level 1. */
+(function(){'use strict';if(window.__NECPRA_CHEER__)return;window.__NECPRA_CHEER__=1;
+const $=id=>document.getElementById(id),reduce=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}};
+const soundOn=()=>{try{return !(window.data&&window.data.sound===false)}catch(_){return true}};
+/* ---------- cheer ---------- */
+const st=document.createElement('style');st.textContent='#necpraCheer{position:fixed;left:0;right:0;top:26%;z-index:10060;display:flex;justify-content:center;pointer-events:none}#necpraCheer span{font:900 clamp(30px,10vw,52px)/1.05 system-ui,sans-serif;letter-spacing:.5px;text-align:center;padding:6px 18px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 24px var(--necpra-cheer,#ffd34e);-webkit-text-stroke:1px rgba(0,0,0,.25);animation:necpraCheer 1.15s cubic-bezier(.2,.9,.25,1.1) forwards}#necpraCheer.big span{font-size:clamp(36px,12vw,64px);background:linear-gradient(180deg,#fff7c2,#ffd34e 55%,#ff9f1c);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(255,200,60,.8))}@keyframes necpraCheer{0%{transform:scale(.3) rotate(-6deg);opacity:0}22%{transform:scale(1.18) rotate(2deg);opacity:1}38%{transform:scale(1) rotate(0)}80%{transform:scale(1) translateY(-6px);opacity:1}100%{transform:scale(1.05) translateY(-34px);opacity:0}}.necpra-conf{position:fixed;top:0;width:9px;height:14px;border-radius:2px;pointer-events:none;z-index:10059}';
+document.head.appendChild(st);
+function fanfare(big){if(!soundOn())return;try{const C=window.__necpraAC||(window.__necpraAC=new(window.AudioContext||window.webkitAudioContext)());if(C.state==='suspended')C.resume();const n=big?[523,659,784,1047,1319]:[659,880],t0=C.currentTime;n.forEach((f,i)=>{const o=C.createOscillator(),g=C.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t0+i*.09);g.gain.linearRampToValueAtTime(.16,t0+i*.09+.02);g.gain.exponentialRampToValueAtTime(.001,t0+i*.09+.35);o.connect(g);g.connect(C.destination);o.start(t0+i*.09);o.stop(t0+i*.09+.4)})}catch(_){}}
+function confetti(n){if(reduce())return;const cols=['#ffd34e','#ff5d73','#38bdf8','#22c55e','#a78bfa','#fb923c'],w=innerWidth,h=innerHeight;for(let i=0;i<n;i++){const e=document.createElement('i');e.className='necpra-conf';e.style.left=(Math.random()*w)+'px';e.style.background=cols[i%cols.length];document.body.appendChild(e);const dx=(Math.random()-.5)*160,r=360+Math.random()*540;const a=e.animate([{transform:'translate(0,-20px) rotate(0)',opacity:1},{transform:'translate('+dx+'px,'+(h*.9)+'px) rotate('+r+'deg)',opacity:.9}],{duration:1500+Math.random()*1300,delay:Math.random()*260,easing:'cubic-bezier(.25,.6,.4,1)',fill:'forwards'});a.onfinish=()=>e.remove()}}
+let hideT=0;
+window.necpraCheer=function(text,tier){try{if(!text)return;let el=$('necpraCheer');if(!el){el=document.createElement('div');el.id='necpraCheer';el.setAttribute('aria-live','polite');document.body.appendChild(el)}
+ el.className=tier==='big'?'big':'';el.innerHTML='';const s=document.createElement('span');s.textContent=String(text);el.appendChild(s);clearTimeout(hideT);hideT=setTimeout(()=>{el.innerHTML=''},1250);
+ if(tier==='big'){confetti(46);try{navigator.vibrate&&data.sound!==false&&navigator.vibrate([30,40,30,40,70])}catch(_){}}else if(tier==='mid')confetti(16);
+ if(tier)fanfare(tier==='big')}catch(_){}};
+const wrap=(name,fn)=>{const o=window[name];if(typeof o!=='function')return;window[name]=function(){const r=o.apply(this,arguments);try{fn.apply(this,arguments)}catch(_){}return r}};
+/* Block: line clears. blockPraise(n) runs after every clear; n = lines cleared at once. */
+wrap('blockPraise',function(n){const c=window.necpraCheer;if(!(n>=1))return;let perfect=false;try{perfect=!board.some(r=>r.some(v=>v>=0))}catch(_){}
+ if(perfect)return c('PERFECT CLEAR!','big');if(n>=4)return c('UNBELIEVABLE!','big');if(n===3)return c('EXCELLENT!','big');if(n===2)return c('GREAT!','mid');try{if(bcombo>=3)return c('COMBO ×'+bcombo+'!','mid')}catch(_){}c('NICE!','')});
+/* Trivia: right answers, praise grows with the streak. */
+(function(){const o=window.answerQ;if(typeof o!=='function')return;window.answerQ=function(i,el){let q=null,before=0;try{q=qs[qi];before=tstreak}catch(_){}const r=o.apply(this,arguments);try{if(q&&i===q[2]){const s=tstreak,t=s>=8?['UNSTOPPABLE!','big']:s>=5?['AMAZING!','big']:s>=3?['GREAT!','mid']:s===2?['GOOD JOB!','']:['CORRECT!',''];window.necpraCheer(t[0],t[1])}}catch(_){}return r}})();
+/* Word Connect: every word found shows "+N coin word"; turn that into a cheer. */
+(function(){const o=window.toast;if(typeof o!=='function')return;window.toast=function(m){const r=o.apply(this,arguments);try{const t=String(m||'');if(/^\+\d+\s*🪙\s/.test(t)){const w=t.replace(/^\+\d+\s*🪙\s*/,'').trim().length;window.necpraCheer(w>=6?'AMAZING!':w>=5?'GREAT!':w>=4?'GOOD!':'NICE!',w>=6?'mid':'')}}catch(_){}return r}})();
+/* Level complete card: confetti + fanfare scaled by the result. */
+wrap('necpraLevelDone',function(o){const r=Math.max(0,Number(o&&o.ratio)||0);confetti(r>=.9?70:r>=.6?45:26);fanfare(r>=.6)});
+/* ---------- progress backup ---------- */
+const LK={block:'mood.block.level',trivia:'mood.trivia.level',wcIdx:'mood.wc.level',wcLap:'mood.wc.lap'},MK='necpra.games.uid';
+const ls=k=>{try{return localStorage.getItem(k)}catch(_){return null}},lw=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(_){}};
+const api=()=>String(window.API_BASE_URL||window.BACKEND_URL||'').replace(/\/$/,'');
+const tok=()=>{try{return localStorage.getItem('accessToken')||localStorage.getItem('token')||localStorage.getItem('kynecta_auth_token')||localStorage.getItem('authToken')||sessionStorage.getItem('accessToken')||sessionStorage.getItem('token')||sessionStorage.getItem('kynecta_auth_token')||''}catch(_){return''}};
+function uid(){try{const t=tok().split('.')[1];if(!t)return'';const p=JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/')));return String(p.id||p.userId||p.user_id||p.sub||'')}catch(_){return''}}
+async function call(path,opt){const t=tok();if(!t)throw new Error('no-auth');const o=Object.assign({credentials:'include',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t}},opt||{});const r=await fetch(api()+'/api/games'+path,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+const num=(v,d)=>{v=Number(v);return isFinite(v)&&v>=0?Math.floor(v):d};
+const mine=()=>({block:Math.max(1,num(ls(LK.block),1)),trivia:Math.max(1,num(ls(LK.trivia),1)),wcIdx:num(ls(LK.wcIdx),0),wcLap:num(ls(LK.wcLap),0)});
+const wcRank=l=>l.wcLap*100000+l.wcIdx;
+let srvBest={},srvLv=null,pulled=false,lastSent='',lastPull=0,busy=false;
+async function pull(){if(busy)return;busy=true;try{const j=await call('/progress');srvBest=(j.progress&&j.progress.bestScores&&typeof j.progress.bestScores==='object')?j.progress.bestScores:{};const s=srvBest._levels;srvLv=s&&typeof s==='object'?{block:Math.max(1,num(s.block,1)),trivia:Math.max(1,num(s.trivia,1)),wcIdx:num(s.wcIdx,0),wcLap:num(s.wcLap,0)}:null;
+  const me=uid(),prev=ls(MK);let changed=false;const cur=mine();
+  if(me&&prev&&prev!==me){/* another account used this phone: the server record of THIS account is the truth */
+   const t=srvLv||{block:1,trivia:1,wcIdx:0,wcLap:0};lw(LK.block,t.block);lw(LK.trivia,t.trivia);lw(LK.wcIdx,t.wcIdx);lw(LK.wcLap,t.wcLap);changed=true}
+  else if(srvLv){
+   if(srvLv.block>cur.block){lw(LK.block,srvLv.block);changed=true}
+   if(srvLv.trivia>cur.trivia){lw(LK.trivia,srvLv.trivia);changed=true}
+   if(wcRank(srvLv)>wcRank(cur)){lw(LK.wcIdx,srvLv.wcIdx);lw(LK.wcLap,srvLv.wcLap);changed=true}}
+  if(me)lw(MK,me);
+  pulled=true;lastPull=Date.now();
+  if(changed){try{window.updateHome&&window.updateHome()}catch(_){}try{window.toast&&window.toast('Your progress was restored')}catch(_){}}
+ }catch(_){}busy=false}
+async function push(unload){if(!pulled)return;const m=mine(),sv=srvLv||{block:1,trivia:1,wcIdx:0,wcLap:0};
+ const out={block:Math.max(m.block,sv.block),trivia:Math.max(m.trivia,sv.trivia)};const useLocalWc=wcRank(m)>=wcRank(sv);out.wcIdx=useLocalWc?m.wcIdx:sv.wcIdx;out.wcLap=useLocalWc?m.wcLap:sv.wcLap;
+ const key=JSON.stringify(out);if(key===lastSent||(srvLv&&JSON.stringify(srvLv)===key))return;
+ try{if(!unload&&Date.now()-lastPull>60000){await pull();}
+  const bs=Object.assign({},srvBest,{_levels:Object.assign({t:Date.now()},out)});
+  await call('/progress',{method:'POST',keepalive:!!unload,body:JSON.stringify({bestScores:bs})});lastSent=key;srvBest=bs;srvLv=out}catch(_){}}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(_){}
+setTimeout(pull,600);setInterval(()=>push(false),5000);
+addEventListener('pagehide',()=>push(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)push(true);else pull()});
+window.__necpraGamesBackup={pull,push,mine};
+})();
+</script>
 <!-- FIX (GAMES SLOW TO SHOW): these two scripts used to be added by game.html only AFTER this whole page had finished loading (a second,
      sequential download step). They are part of this page now and load with it. Same files and versions; both already wait for the
      document themselves (readyState check), and game.html skips them because the ids below already exist. -->

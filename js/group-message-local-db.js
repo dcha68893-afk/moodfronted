@@ -72,11 +72,37 @@
   // caches re-open cleanly under the newly active account.
   global.addEventListener('kyn:accountSwitchWipe', () => { closed = false; });
 
+  // DURABLE STORAGE (ROOT CAUSE OF "ENCRYPTED MESSAGE" RETURNING AFTER DAYS AWAY): this database is the ONLY place a decrypted message
+  // is kept - the server only holds ciphertext, and a one-time ratchet key cannot decrypt the same message twice. Without a
+  // persistence grant the browser is free to evict the whole origin (IndexedDB included) under storage pressure or after a long
+  // period of inactivity, and every message then falls back to the lock label with no way to recover it. Ask the browser to keep
+  // the data. Best effort: it is granted automatically for installed apps / engaged sites, and some browsers only answer after a
+  // user gesture, so it is asked again on the first interaction and whenever the app becomes visible until it is granted.
+  (function () {
+    if (global.__kynPersistAsked) return; global.__kynPersistAsked = true;
+    async function ask() {
+      try {
+        const s = global.navigator && global.navigator.storage; if (!s || typeof s.persist !== 'function') return;
+        if (typeof s.persisted === 'function' && await s.persisted()) { global.__kynStoragePersisted = true; return; }
+        global.__kynStoragePersisted = !!(await s.persist());
+        if (!global.__kynStoragePersisted) console.warn('[MessageCache] persistent storage not granted yet - saved messages can be evicted by the browser under storage pressure');
+      } catch (_) {}
+    }
+    const again = () => { if (!global.__kynStoragePersisted) ask(); };
+    ask();
+    try { ['pointerdown', 'keydown'].forEach(ev => global.addEventListener(ev, again, { once: true, passive: true, capture: true })); } catch (_) {}
+    try { global.document.addEventListener('visibilitychange', () => { if (global.document.visibilityState === 'visible') again(); }); } catch (_) {}
+  })();
   function withStore(mode) {
     return openDb().then((db) => {
       if (!db) return null;
       try {
-        const tx = db.transaction(MESSAGES_STORE, mode);
+        let tx;
+        if (mode === 'readwrite') {
+          // Strict durability so a message read just before the app is killed really reaches disk (see message-local-db.js).
+          try { tx = db.transaction(MESSAGES_STORE, mode, { durability: 'strict' }); } catch (_) { tx = db.transaction(MESSAGES_STORE, mode); }
+          tx.onabort = () => { try { console.warn('[GroupMessageCache] write aborted:', tx.error && tx.error.name); } catch (_) {} };
+        } else { tx = db.transaction(MESSAGES_STORE, mode); }
         return { tx, store: tx.objectStore(MESSAGES_STORE) };
       } catch (_) { return null; }
     });

@@ -2753,7 +2753,7 @@
                 if (el && s.privacy && s.privacy.profileVisibility) el.value = s.privacy.profileVisibility;
 
                 el = document.getElementById('lastSeenToggle');
-                if (el && s.privacy) el.checked = s.privacy.lastSeen !== false;
+                if (el && s.privacy) el.checked = s.privacy.lastSeen !== false && s.privacy.lastSeen !== 'nobody';
 
             }
 

@@ -5,7 +5,7 @@
   var V = root.NecpraVoice, UI = root.NecpraVoiceUI, R = root.NecpraVoiceRemote, I = root.NecpraVoiceIntents;
   if (!V || !UI || !R || !I) return;
   var T = UI.T, doc = root.document, busy = false;
-  var GAMES = { block: /block|blocks|tetris|puzzle|vitalu/, trivia: /trivia|quiz|maswali/, crossword: /cross\s*word|word\s*connect|maneno/, chess: /chess|chesi/ };
+  var GAMES = { block: /block|blocks|tetris|puzzle|vitalu/, trivia: /trivia|quiz|maswali/, crossword: /cross\s*word|word\s*connect|word\s*games?|maneno/, chess: /chess|chesi/ };
   var NAME = { block: 'Block Puzzle', trivia: 'Trivia Master', crossword: 'Crossword', chess: 'Chess' };
 
   function clean(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
@@ -29,12 +29,14 @@
     var s = clean(input).replace(/[.!?,]+$/, ''), n = I.norm(s), m;
     n = n.replace(/^(?:hey |hi |ok |okay |so |now )?(?:please |tafadhali )?(?:can you |could you |would you )?(?:i want to |i wanna |let me |let s |nataka |naomba )?/, '');
     if ((m = /^(?:play|start|open|launch|begin|fungua|cheza|anza)\s+(?:a\s+game\s+of\s+|the\s+game\s+|a\s+game\s+|game\s+|the\s+|some\s+|a\s+)?(.+)$/.exec(n))) for (var g in GAMES) if (GAMES[g].test(m[1])) return { type: 'play', game: g };
+    if (/^(?:exit|leave|quit|close|stop|end|finish|toka)\s+(?:the\s+|this\s+|my\s+|kwenye\s+)?(?:game|match|round|puzzle|quiz|mchezo)$/.test(n) || /^(?:take me|nipeleke|nirudishe)\s+(?:back\s+)?(?:to\s+|kwa\s+)?(?:the\s+)?(?:arcade|games? list|game menu|orodha ya michezo)$/.test(n)) return { type: 'home' };
+    if (n.split(' ').length <= 9 && !/^(?:how|why|can|do|does|should|set|go|change|skip|start|play|open|restart|replay|next|reset)\b/.test(n) && /^(?:what(?:s| is)?|which|my|nipo|niko|level|kiwango|show|tell me)\b/.test(n) && /\b(?:level|kiwango)\b/.test(n)) { var lg = null; for (var gk in GAMES) if (GAMES[gk].test(n)) lg = gk; return { type: 'level', game: lg }; }
     if (/^(?:go\s+)?(?:back\s+)?(?:to\s+)?(?:the\s+)?(?:arcade|home|games|game list|menu|main menu|orodha ya michezo|nyumbani)$/.test(n) || /^(?:go home|exit game|quit game|leave game|toka kwenye mchezo)$/.test(n)) return { type: 'home' };
     if ((m = /^(?:answer|choose|pick|select|option|jibu|chagua)\s+(?:is\s+)?(?:option\s+|number\s+|namba\s+)?([a-d1-4]|one|two|three|four|first|second|third|fourth|moja|mbili|tatu|nne)$/.exec(n)) && NUM[m[1]] != null) return { type: 'answer', index: NUM[m[1]] };
     if ((m = /^(?:answer|choose|pick|select|the answer is|jibu ni|jibu|chagua)\s+(.{2,})$/.exec(n))) return { type: 'answer-text', text: m[1].replace(/^(?:is\s+)?/, '') };
-    if (/^(?:mute|silence|sound off|turn off (?:the )?sound|zima sauti)$/.test(n)) return { type: 'sound', on: false };
-    if (/^(?:unmute|sound on|turn on (?:the )?sound|washa sauti)$/.test(n)) return { type: 'sound', on: true };
-    if (/^(?:how many coins|my coins|coins|what(?:s| is) my balance|sarafu zangu|nina sarafu ngapi)(?: do i have)?$/.test(n)) return { type: 'coins' };
+    if (/^(?:mute|silence|sound off|turn off (?:the )?(?:game )?sound|zima sauti(?: ya mchezo)?|nyamazisha)$/.test(n)) return { type: 'sound', on: false };
+    if (/^(?:unmute|sound on|turn on (?:the )?(?:game )?sound|washa sauti ya mchezo|rudisha sauti)$/.test(n)) return { type: 'sound', on: true };
+    if (/^(?:how many (?:game )?coins|(?:show|read|check)\s+(?:me\s+)?my\s+(?:game\s+)?coins|my (?:game )?coins|(?:what(?:s| is) )?my (?:game )?coin balance|(?:game )?coins?(?: balance)?|what(?:s| is) my balance|sarafu zangu|nina sarafu ngapi|salio la sarafu)(?: do i have)?$/.test(n)) return { type: 'coins' };
     if (/^(?:my best score|best score|high score|what(?:s| is) my best|alama yangu bora)$/.test(n)) return { type: 'best' };
     if (/^(?:read (?:the )?question|repeat (?:the )?question|soma swali|rudia swali)$/.test(n)) return { type: 'question' };
     var mv = chessMove(n); if (mv) return { type: 'chess-move', from: mv[0], to: mv[1] };
@@ -62,6 +64,14 @@
     var meta = { module: 'games', lang: lang }, w = W(), d = D();
     if (!w || !d) { await say('The games are still loading. Try again in a moment.', 'Michezo bado inapakia. Jaribu tena baadaye.'); return true; }
     if (p.type === 'list') { await say('You can play Block Puzzle, Trivia Master, Crossword and Chess.', 'Unaweza kucheza Block Puzzle, Trivia Master, Crossword na Chess.'); return true; }
+    if (p.type === 'level') {
+      var lk = { block: 'mood.block.level', trivia: 'mood.trivia.level' }, lsv = function (k, d) { try { return Math.max(d, Number(w.localStorage.getItem(k)) || d); } catch (_) { return d; } };
+      var cg = p.game || (activeScreen() !== 'home' ? activeScreen() : null), wcl = lsv('mood.wc.lap', 0) * 45 + lsv('mood.wc.level', 0) + 1, lv = { block: lsv(lk.block, 1), trivia: lsv(lk.trivia, 1), crossword: wcl };
+      if (cg && lv[cg] != null) await say('You are on ' + NAME[cg] + ' level ' + lv[cg] + '.', 'Uko ' + NAME[cg] + ' level ' + lv[cg] + '.');
+      else if (cg === 'chess') await say('Chess has no levels. You can pick a difficulty when you start a game.', 'Chess haina level. Unaweza kuchagua ugumu unapoanza mchezo.');
+      else await say('Block Puzzle level ' + lv.block + ', Trivia Master level ' + lv.trivia + ', Crossword level ' + lv.crossword + '.', 'Block Puzzle level ' + lv.block + ', Trivia Master level ' + lv.trivia + ', Crossword level ' + lv.crossword + '.');
+      return true;
+    }
     if (p.type === 'coins') { await say('You have ' + (arcadeText('coins') || 'no') + ' coins.', 'Una sarafu ' + (arcadeText('coins') || '0') + '.'); return true; }
     if (p.type === 'best') { await say('Your best score is ' + (arcadeText('best') || 'not set yet') + '.', 'Alama yako bora ni ' + (arcadeText('best') || 'bado haijawekwa') + '.'); return true; }
     if (p.type === 'sound') { var b = d.getElementById('sndBtn'); if (!b) { await say('There is no sound button here.', 'Hakuna kitufe cha sauti hapa.'); return true; } b.click(); await say(p.on ? 'Sound toggled on.' : 'Sound toggled off.', p.on ? 'Sauti imewashwa.' : 'Sauti imezimwa.'); return true; }

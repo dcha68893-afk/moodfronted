@@ -10,9 +10,28 @@
   function sendBtn() { return doc.getElementById('sendBtn'); }
   function ready() { var b = box(); return !!(b && !b.disabled); }
 
-  function insertText(text) {
-    var b = box(); text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim(); if (!b || b.disabled || !text) return false;
-    var cur = b.value, sep = cur && !/\s$/.test(cur) ? ' ' : '';
+  var lastBefore = null;
+  /* Spoken punctuation and a few emoji words -> real characters, so a dictated message reads like a typed one.
+   * "hello comma how are you question mark" -> "Hello, how are you?"   (English and Kiswahili: koma, nukta, alama ya kuuliza, mstari mpya...) */
+  var PUNCT = [
+    [/\s*\b(?:new paragraph|aya mpya)\b\s*/gi, '\n\n'], [/\s*\b(?:new line|next line|line break|mstari mpya)\b\s*/gi, '\n'],
+    [/\s*\b(?:question mark|alama ya kuuliza)\b/gi, '?'], [/\s*\b(?:exclamation (?:mark|point)|alama ya mshangao)\b/gi, '!'],
+    [/\s*\b(?:nukta mbili|colon)\b/gi, ':'], [/\s*\b(?:semi ?colon|nukta koma)\b/gi, ';'],
+    [/\s*\b(?:full stop|period|nukta|kituo)\b/gi, '.'], [/\s*\b(?:comma|koma)\b/gi, ','],
+    [/\b(?:smiley(?: face)?|smile emoji)\b/gi, '🙂'], [/\b(?:laughing emoji|laugh emoji|crying with laughter)\b/gi, '😂'], [/\b(?:thumbs up(?: emoji)?)\b/gi, '👍'],
+    [/\b(?:heart emoji|red heart)\b/gi, '❤️'], [/\b(?:crying emoji|sad emoji)\b/gi, '😢'], [/\b(?:fire emoji)\b/gi, '🔥'], [/\b(?:clapping emoji|clap emoji)\b/gi, '👏']
+  ];
+  function formatDictation(text, before) {
+    var t = String(text == null ? '' : text).replace(/[ \t]+/g, ' ').trim(); if (!t) return '';
+    PUNCT.forEach(function (r) { t = t.replace(r[0], r[1]); });
+    t = t.replace(/([,.;:!?])(?=[^\s\d\n,.;:!?)"'])/g, '$1 ').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\b(i)\b(?='|\s|$)/g, 'I').replace(/[ \t]{2,}/g, ' ').trim();
+    t = t.replace(/(^|[.!?]\s+|\n)([a-z])/g, function (_, a, c) { return a + c.toUpperCase(); });
+    if (before && /[.!?]\s*$/.test(before) && /^[a-z]/.test(t)) t = t.charAt(0).toUpperCase() + t.slice(1);
+    return t;
+  }
+  function insertText(text, o) {
+    var b = box(); if (!b || b.disabled) return false; text = (o && o.format) ? formatDictation(text, b.value) : String(text == null ? '' : text).replace(/\s+/g, ' ').trim(); if (!text) return false;
+    var cur = b.value, sep = cur && !/\s$/.test(cur) && !/^[,.;:!?\n]/.test(text) ? ' ' : ''; lastBefore = cur;
     if (!cur) text = text.charAt(0).toUpperCase() + text.slice(1);
     b.value = cur + sep + text;
     b.dispatchEvent(new Event('input', { bubbles: true })); // runs the page's own typing/auto-size listeners
@@ -21,7 +40,16 @@
   }
   function currentText() { var b = box(); return b ? b.value.trim() : ''; }
   function setText(t) { var b = box(); if (!b || b.disabled) return false; b.value = String(t == null ? '' : t); b.dispatchEvent(new Event('input', { bubbles: true })); return true; }
-  function clear() { var b = box(); if (!b) return false; b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); try { b.focus(); } catch (_) {} return true; }
+  function clear() { var b = box(); if (!b) return false; lastBefore = b.value; b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); try { b.focus(); } catch (_) {} return true; }
+
+  function undo() { var b = box(); if (!b || b.disabled || lastBefore == null) return false; b.value = lastBefore; lastBefore = null; b.dispatchEvent(new Event('input', { bubbles: true })); try { b.focus(); } catch (_) {} return true; }
+  function deleteLast(unit) {
+    var b = box(); if (!b || b.disabled) return false; var cur = b.value; if (!cur.trim()) return false; lastBefore = cur;
+    var t = cur.replace(/\s+$/, '');
+    if (unit === 'sentence') { var body = t.replace(/[.!?]+$/, ''), i = Math.max(body.lastIndexOf('.'), body.lastIndexOf('!'), body.lastIndexOf('?'), body.lastIndexOf('\n')); t = i >= 0 ? body.slice(0, i + 1) + ' ' : ''; }
+    else t = t.replace(/\S+$/, '').replace(/\s+$/, '') + (/\S+\s+\S+$/.test(cur.trim()) ? ' ' : '');
+    b.value = t; b.dispatchEvent(new Event('input', { bubbles: true })); try { b.focus(); } catch (_) {} return true;
+  }
   // Same pathway as tapping the send arrow.
   function sendNow() { var b = box(), s = sendBtn(); if (!b || !s || s.disabled || !b.value.trim()) return false; s.click(); return true; }
   // The chat panel renders a moment after openChat(); wait for a usable message box, then focus it so typing works immediately.
@@ -40,7 +68,7 @@
       .then(function (r) {
         dictating = false; setMic(false);
         if (!r || !r.ok || !r.transcript) return { ok: false, cancelled: !!(r && r.cancelled), message: r && r.message, transcript: r && r.transcript || '' };
-        insertText(r.transcript); return { ok: true, text: r.transcript, uncertain: r.uncertain || [] };
+        insertText(r.transcript, { format: true }); return { ok: true, text: r.transcript, uncertain: r.uncertain || [] };
       }, function () { dictating = false; setMic(false); return { ok: false, message: T('Voice failed.', 'Sauti imeshindwa.') }; });
   }
 
@@ -63,5 +91,5 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch); else watch();
 
-  root.NecpraVoiceComposer = { insertText: insertText, currentText: currentText, setText: setText, clear: clear, sendNow: sendNow, focusSoon: focusSoon, dictate: dictate, isReady: ready, _mount: mountMic };
+  root.NecpraVoiceComposer = { formatDictation: formatDictation, undo: undo, deleteLast: deleteLast, insertText: insertText, currentText: currentText, setText: setText, clear: clear, sendNow: sendNow, focusSoon: focusSoon, dictate: dictate, isReady: ready, _mount: mountMic };
 })(typeof window !== 'undefined' ? window : globalThis);

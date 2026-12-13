@@ -591,6 +591,13 @@
         return 'medium';
     }
 
+    const LEGACY_TWINS = {
+        'notifications.notificationSound': 'ringtone_enabled',
+        'notifications.enabled': 'notification_enabled',
+        'privacy.readReceipts': 'read_receipts',
+        'chat.autoDownloadMedia': 'auto_download_media'
+    };
+
     function normalizeIncomingSettings(raw) {
         const merged = mergeDeep(DEFAULTS, raw || {});
         const theme = merged.appearance?.theme || raw?.theme || 'light';
@@ -1274,11 +1281,20 @@
         set(path, value, options) {
             const opts = options || {};
             if (!path) return;
+            // privacy.lastSeen is an audience string ('everyone' | 'friends' | 'nobody'); the Profile switch sends a boolean. A boolean false
+            // is falsy, so normalizeIncomingSettings() replaced it with 'everyone' and the switch snapped back on.
+            if (path === 'privacy.lastSeen' && typeof value === 'boolean') value = value ? 'everyone' : 'nobody';
 
             const current = getByPath(_data, path);
             if (!opts.force && isEqual(current, value)) return;
 
             setByPath(_data, path, clone(value));
+            // ROOT-CAUSE FIX (A SETTING THAT WILL NOT TURN BACK ON / LOOKS APPLIED THEN REVERTS): normalizeIncomingSettings() treats the
+            // legacy server fields (ringtone_enabled, notification_enabled, read_receipts, auto_download_media) as a veto -
+            // `raw.ringtone_enabled !== false && notifications.notificationSound !== false`. Once the server snapshot had stored one of
+            // them as false, enabling the modern key from Settings was overwritten back to false on the very next normalise, so the
+            // switch flipped on screen but never took effect. An explicit user change must also update its legacy twin.
+            if (typeof value === 'boolean' && LEGACY_TWINS[path]) _data[LEGACY_TWINS[path]] = value;
             _data = normalizeIncomingSettings(_data);
             persist();
             applyToDOM(_data);

@@ -33,7 +33,10 @@
     '.nv-set select{min-height:40px;max-width:46%;border-radius:10px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg);font:inherit;font-size:.9rem;padding:0 8px}',
     '.nv-set input[type=checkbox]{-webkit-appearance:none;appearance:none;width:46px;height:26px;border-radius:13px;background:var(--nv-line);position:relative;flex:0 0 auto;cursor:pointer;margin:0;transition:background .2s}.nv-set input[type=checkbox]:checked{background:var(--nv-acc)}',
     '.nv-set input[type=checkbox]:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.nv-set input[type=checkbox]:checked:before{transform:translateX(20px)}',
-    '.nv-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#b91c1c;color:#fff;font-size:1.6rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}',
+    '.nv-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:64px;height:64px;padding:0;border-radius:50%;border:3px solid #fff;background:linear-gradient(160deg,#34d399,#0f9d6b);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;overflow:visible;display:flex;align-items:center;justify-content:center}.nv-fab svg{width:100%;height:100%;border-radius:50%;display:block}',
+    '.nv-fab:before{content:"";position:absolute;right:2px;bottom:3px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid #fff;z-index:1}.nv-fab:active{transform:scale(.95)}',
+    '.nv-ava{width:44px;height:44px;border-radius:50%;flex:none;display:block;background:linear-gradient(160deg,#34d399,#0f9d6b)}.nv-hd{display:flex;align-items:center;gap:10px;min-width:0}.nv-hd small{display:block;font-weight:500;font-size:.78rem;color:var(--nv-mut)}',
+    '.nv-trow{display:flex;gap:8px;width:100%;margin-top:12px;align-items:center}.nv-trow input{flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)}.nv-trow button{flex:0 0 auto;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-bg);color:var(--nv-fg);font:inherit;font-weight:700;cursor:pointer}.nv-trow button.pri{background:var(--nv-fg);color:var(--nv-bg);border-color:var(--nv-fg);padding:0 14px}',
     '.nv-bar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482500;background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:600}',
     '.nv-bar .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;flex:none}.nv-bar span.t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-bar button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700}',
     '@media (prefers-reduced-motion:reduce){.nv-wave i,.nv-ov,.nv-sheet,.nv-orb{transition:none;animation:none!important}}'
@@ -42,6 +45,13 @@
 
   function T(en, s) { return V.localize(en, s); }
   function el(tag, attrs, text) { var e = doc.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
+
+  /* A friendly human assistant face (woman with a headset), drawn inline so it needs no image file. Used on the floating button and in the panel header. */
+  function avatarSvg() {
+    var d = doc.createElement('span'); d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'display:block;width:100%;height:100%';
+    d.innerHTML = '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false"><defs><linearGradient id="nvbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0f9d6b"/></linearGradient><clipPath id="nvcl"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#nvcl)"><rect width="64" height="64" fill="url(#nvbg)"/><path d="M8 64c1-13 10-19 24-19s23 6 24 19z" fill="#1e3a5f"/><path d="M26 46l6 8 6-8z" fill="#fff"/><rect x="28" y="38" width="8" height="9" rx="3" fill="#c98a5e"/><ellipse cx="32" cy="28" rx="11" ry="13" fill="#e0a373"/><path d="M20 28c-1-12 6-18 13-18 8 0 13 6 11 18-2-6-5-9-10-9-6 0-11 3-14 9z" fill="#2b1b12"/><path d="M20 27c-2 9 0 17 3 20 0-6 1-12 2-16-3-1-4-2-5-4z" fill="#2b1b12"/><circle cx="27.5" cy="29" r="1.4" fill="#2b1b12"/><circle cx="36.5" cy="29" r="1.4" fill="#2b1b12"/><path d="M28 34c1.2 1.6 6.8 1.6 8 0" fill="none" stroke="#9b4a3a" stroke-width="1.6" stroke-linecap="round"/><path d="M20.5 28a11.5 11.5 0 0 1 23 0" fill="none" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/><rect x="17.5" y="26" width="4" height="8" rx="2" fill="#f8fafc"/><rect x="42.5" y="26" width="4" height="8" rx="2" fill="#f8fafc"/><path d="M44 33c0 6-4 8-9 9" fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"/><circle cx="34.5" cy="42" r="2" fill="#f8fafc"/></g></svg>';
+    return d;
+  }
   function liveRegion() { var r = doc.getElementById('nv-live'); if (!r) { r = el('div', { id: 'nv-live', 'aria-live': 'polite', role: 'status', style: 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden' }); doc.body.appendChild(r); } return r; }
   // An answer must never depend on the phone being able to speak: the live region above is invisible (screen readers only), so every announcement is ALSO
   // shown as a short on-screen message. (Not while the capture sheet is open: it already shows its own status text.)
@@ -105,7 +115,8 @@
       var sh = el('div', { class: 'nv-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nv-t', 'data-s': 'requesting' });
       sh.appendChild(el('div', { class: 'nv-grab', 'aria-hidden': 'true' }));
       var head = el('div', { class: 'nv-h' });
-      head.appendChild(el('h2', { class: 'nv-title', id: 'nv-t' }, o.title || T('Voice', 'Sauti')));
+      if (mode === 'command' && o.assistant) { var hd = el('div', { class: 'nv-hd' }), av = el('span', { class: 'nv-ava' }); av.appendChild(avatarSvg()); hd.appendChild(av); var hb = el('div'); hb.appendChild(el('h2', { class: 'nv-title', id: 'nv-t' }, o.title || T('Voice', 'Sauti'))); hb.appendChild(el('small', {}, T('Your NECPRA assistant', 'Msaidizi wako wa NECPRA'))); hd.appendChild(hb); head.appendChild(hd); }
+      else head.appendChild(el('h2', { class: 'nv-title', id: 'nv-t' }, o.title || T('Voice', 'Sauti')));
       var gear = el('button', { class: 'nv-x', type: 'button', 'aria-label': T('Voice settings', 'Mipangilio ya sauti'), 'aria-expanded': 'false' }, '⚙'); head.appendChild(gear); sh.appendChild(head);
 
       var mainBox = el('div', { class: 'nv-main' }); sh.appendChild(mainBox);
@@ -113,7 +124,7 @@
       var st = el('span', { class: 'nv-state', 'data-s': 'requesting', role: 'status' }, STATE_LABEL('requesting')); mainBox.appendChild(st);
       if (o.prompt) mainBox.appendChild(el('p', { class: 'nv-prompt' }, o.prompt));
       var wave = el('div', { class: 'nv-wave', 'aria-hidden': 'true' }), bars = []; for (var i = 0; i < 27; i++) { var b = el('i'); bars.push(b); wave.appendChild(b); } mainBox.appendChild(wave);
-      var txt = el('div', { class: 'nv-text', 'data-ph': T('Say what you want to do…', 'Sema unachotaka kufanya…'), 'aria-label': T('What I heard', 'Nilichosikia'), tabindex: '0' }); mainBox.appendChild(txt);
+      var txt = el('div', { class: 'nv-text', 'data-ph': T('What I hear shows here…', 'Sema unachotaka kufanya…'), 'aria-label': T('What I heard', 'Nilichosikia'), tabindex: '0' }); mainBox.appendChild(txt);
       var chipPick = '', chips = null;
       if (mode === 'command' && o.hints !== false) {
         chips = el('div', { class: 'nv-chips', role: 'group', 'aria-label': T('Suggestions', 'Mapendekezo') });
@@ -123,6 +134,16 @@
           chips.appendChild(c);
         });
         mainBox.appendChild(chips);
+      }
+      var typing = false, tInput = null;
+      if (mode === 'command' && o.assistant) {
+        var trow = el('div', { class: 'nv-trow' }); tInput = el('input', { type: 'text', 'aria-label': T('Type your request', 'Andika ombi lako'), placeholder: T('Or type here, e.g. open wallet', 'Au andika hapa, mfano fungua wallet'), enterkeyhint: 'send', autocomplete: 'off' });
+        var tMic = el('button', { type: 'button', 'aria-label': T('Speak', 'Ongea') }, '\ud83c\udf99'), tGo = el('button', { type: 'button', class: 'pri' }, T('Send', 'Tuma'));
+        trow.appendChild(tInput); trow.appendChild(tMic); trow.appendChild(tGo); mainBox.appendChild(trow);
+        var goType = function () { var v = tInput.value.trim(); if (!v) return; chipPick = v; if (V.isListening()) V.cancel(); else { aborted = true; V.cancelSpeech(); close(typedResult(v)); } };
+        var toTyping = function () { if (typing) return; typing = true; if (V.isListening()) V.cancel(); st.textContent = T('Type your request', 'Andika ombi lako'); };
+        tInput.onfocus = toTyping; tInput.oninput = toTyping; tGo.onclick = goType; tInput.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goType(); } };
+        tMic.onclick = function () { tInput.value = ''; typing = false; if (!V.isListening()) runListen(false); };
       }
       var message = el('div', { class: 'nv-msg', role: 'alert' }); mainBox.appendChild(message);
       var setBox = el('div', { class: 'nv-set', hidden: 'hidden' }); sh.appendChild(setBox);
@@ -215,13 +236,21 @@
       var aborted = false;
       function abortBeforeStart() { aborted = true; V.cancelSpeech(); close({ ok: false, cancelled: true, reason: 'cancelled', transcript: '', segments: [], uncertain: [] }); }
       bCancel.onclick = function () { if (V.isListening()) V.cancel(); else abortBeforeStart(); };
-      // The prompt is spoken BEFORE the microphone opens, so the phone never transcribes its own voice.
-      var pre = (o.spokenPrompt || o.prompt) ? V.speak(o.spokenPrompt || o.prompt) : Promise.resolve(false);
-      pre.then(function () {
-        if (aborted) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
-        return V.start({ mode: mode, lang: o.lang, pauseMs: o.pauseMs, autoFinish: o.autoFinish });
-      }).then(function (r) {
-        if (aborted) return;
+      // The prompt is spoken BEFORE the microphone opens, so the phone never transcribes its own voice. It must never make the person wait: the
+      // assistant panel speaks nothing first (the prompt is on screen), and any other spoken prompt is cut after 2.5 s so the microphone opens.
+      var pre = (o.silentPrompt || !(o.spokenPrompt || o.prompt)) ? Promise.resolve(false) : Promise.race([V.speak(o.spokenPrompt || o.prompt), new Promise(function (r) { root.setTimeout(function () { r(false); }, 2500); })]).then(function (x) { V.cancelSpeech(); return x; });
+      var listenGen = 0;
+      function runListen(first) {
+        var gen = ++listenGen, p0 = first ? pre : Promise.resolve(false);
+        if (!first) V.cancelSpeech();
+        p0.then(function () {
+          if (aborted) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
+          if (typing && first) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
+          return V.start({ mode: mode, lang: o.lang, pauseMs: o.pauseMs, autoFinish: o.autoFinish });
+        }).then(function (r) {
+          if (gen !== listenGen) return;
+          if (aborted) return;
+          if (typing && r.cancelled && !chipPick) { st.setAttribute('data-s', 'idle'); sh.setAttribute('data-s', 'idle'); st.textContent = T('Type your request', 'Andika ombi lako'); return; }
         V.cancelSpeech();
         if (chipPick) return close(typedResult(chipPick));   // the person tapped a suggestion instead of speaking
         if (r.ok) return close(r);
@@ -229,7 +258,7 @@
         // failure: keep the sheet open so nothing is lost, explain, and offer retry or use of the partial text
         closed = false; message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
         st.setAttribute('data-s', 'error'); sh.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf); bRepeat.hidden = false; bRepeat.removeAttribute('hidden');
-        if (mode === 'command' || r.error === 'offline' || r.error === 'offline-nopack' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
+        if ((mode === 'command' && !o.assistant) || r.error === 'offline' || r.error === 'offline-nopack' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
           var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button', style: 'flex:0 0 auto;min-width:72px' }, T('Go', 'Nenda'));
           var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, typedResult(v))); };
           tGo.onclick = goTyped; tIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goTyped(); } };
@@ -240,6 +269,8 @@
         bCancel.onclick = function () { V.clearRecovery(); close(Object.assign({}, r, { cancelled: true })); };
         bRepeat.onclick = function () { V.clearRecovery(); closed = true; root.clearTimeout(slowT); ov.remove(); sheetOpen = false; doc.removeEventListener('keydown', key, true); offs.forEach(function (f) { f(); }); capture(Object.assign({}, o, { offerRecovery: false })).then(function (x) { resolve(r.transcript && x && x.ok ? Object.assign({}, x, { transcript: (r.transcript + ' ' + x.transcript).trim() }) : x); }); };
       });
+      }
+      runListen(true);
     });
   }
 
@@ -331,7 +362,7 @@
     } catch (_) {}
   }
   function openGlobal() {
-    return capture({ mode: 'command', autoFinish: true, title: T('Speak to NECPRA', 'Ongea na NECPRA'), prompt: T('Say what you want to do. I finish by myself when you pause.', 'Sema unachotaka kufanya. Nitamaliza mwenyewe ukinyamaza.') })
+    return capture({ mode: 'command', autoFinish: true, assistant: true, silentPrompt: true, title: T('NECPRA Assistant', 'Msaidizi wa NECPRA'), prompt: T('Hi! Speak now, or type below. How can I help?', 'Habari! Ongea sasa, au andika hapa chini. Nikusaidie vipi?') })
       .then(function (r) {
         if (!r.ok || !r.transcript) return r;
         V.audit('voice.transcript', { module: 'global', outcome: 'captured', lang: r.lang, durationMs: r.durationMs, chars: r.transcript.length });
@@ -363,7 +394,8 @@
       });
   }
   function mountFab(o) {
-    o = o || {}; if (fab) return fab; fab = el('button', { class: 'nv-fab', type: 'button', style: (o.side === 'left' ? 'right:auto;left:16px;' : '') + (o.bottom ? 'bottom:' + o.bottom + ';' : ''), 'aria-label': T('Voice assistant. Activate to speak.', 'Msaidizi wa sauti. Bonyeza kuongea.') }, '🎤');
+    o = o || {}; if (fab) return fab; fab = el('button', { class: 'nv-fab', type: 'button', style: (o.side === 'left' ? 'right:auto;left:16px;' : '') + (o.bottom ? 'bottom:' + o.bottom + ';' : ''), 'aria-label': T('NECPRA assistant. Tap to speak or type.', 'Msaidizi wa NECPRA. Bonyeza kuongea au kuandika.'), title: T('Ask NECPRA', 'Uliza NECPRA') });
+    fab.appendChild(avatarSvg());
     fab.onclick = function () { openGlobal(); }; doc.body.appendChild(fab);
     // Keyboard / switch-access activation: Alt+V. (TalkBack and Voice Access can also tap the labelled button by name.)
     doc.addEventListener('keydown', function (e) { if (e.altKey && (e.key === 'v' || e.key === 'V') && !V.isListening()) { e.preventDefault(); openGlobal(); } });

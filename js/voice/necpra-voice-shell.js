@@ -201,6 +201,38 @@
     if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'group' && cfg.allowedPages.indexOf('group') >= 0) {
       if (await forward('group', result)) { V.audit('voice.nav', { module: 'group', outcome: 'executed-in-module', lang: result.lang }); return true; }
     }
+    // STATUS FIRST: on the Status screen its own commands ("show John status", "show my status", "who viewed my status", react, reply, next,
+    // open vibes, search, filter...) used to be answered by the generic "Opening Status." page rule or taken by other modules, so nothing
+    // happened on screen. The Status module answers false for anything it does not recognise, so everything else carries on unchanged.
+    // Money words are left to Wallet.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'status' && cfg.allowedPages.indexOf('status') >= 0 && !MSG_MONEY.test(text)) {
+      if (await forward('status', result)) { V.audit('voice.nav', { module: 'status', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
+    // HANDS-FREE by voice from any screen. Turning it ON still shows the consent dialog (never silent); OFF is immediate.
+    var hfT = clean(text).replace(/[.!?,]+$/, '').toLowerCase();
+    if (root.NecpraHandsFree && /hands[- ]?free/.test(hfT)) {
+      if (/^(?:please\s+|tafadhali\s+)?(?:(?:turn|switch)\s+off|disable|deactivate|stop|exit|quit|end|zima|acha|ondoa)\s+(?:the\s+)?hands[- ]?free(?:\s+mode)?$|^hands[- ]?free(?:\s+mode)?\s+off$/.test(hfT)) { root.NecpraHandsFree.disable(); V.speak(T('Hands-free is off.', 'Hands-free imezimwa.'), { force: true }); V.audit('voice.nav', { module: 'handsfree', outcome: 'off', lang: result.lang }); return true; }
+      if (/^(?:please\s+|tafadhali\s+)?(?:(?:i\s+(?:want|need)\s+|nataka\s+|naomba\s+)?(?:to\s+)?(?:(?:(?:turn|switch)\s+on|switch to|enable|activate|start|open|begin|use|washa|anzisha|wezesha|weka|fungua)\s+)?)?(?:the\s+)?hands[- ]?free(?:\s+mode)?(?:\s+on)?$/.test(hfT)) { root.NecpraHandsFree.enable({}); V.audit('voice.nav', { module: 'handsfree', outcome: 'on-requested', lang: result.lang }); return true; }
+    }
+    // ADMIN FIRST: on the Admin screen (admins only) its own words reach the Admin module before Money ("seller payments"), Settings ("open settings", "notifications"),
+    // Status ("stats") and Friends ("users"). Navigation only; the module answers false for anything it does not recognise.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'admin' && cfg.allowedPages.indexOf('admin') >= 0 && (root.__necpraIsAdmin === true || (root.__necpraIsAdmin == null && !!(doc.body && doc.body.classList.contains('is-admin'))))) {
+      if (await forward('admin', result)) { V.audit('voice.nav', { module: 'admin', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
+    // GAMES FIRST: on the Games screen its own wording (play / quit / level / sound / coins / answers) belongs to the arcade before generic rules
+    // ("washa sauti" used to start Hands-Free, "coin balance" read the wallet). The arcade answers false for anything it does not recognise.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'games' && cfg.allowedPages.indexOf('games') >= 0 && (!MSG_MONEY.test(text) || /\bcoins?\b/i.test(text))) {
+      if (await forward('games', result)) { V.audit('voice.nav', { module: 'games', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
+    // SETTINGS FIRST: on the Settings screen, switch / drop-down / section / question wording belongs to Settings before generic rules and other modules.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'settings' && cfg.allowedPages.indexOf('settings') >= 0 && (!MSG_MONEY.test(text) || /\b(?:settings?|mipangilio)\b/i.test(text))) {
+      if (await forward('settings', result)) { V.audit('voice.nav', { module: 'settings', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
+    // MONEY FIRST: on the Money screen its own wallet / goals / chama / request words must reach the Money module before the generic
+    // page rules ("Opening Wallet"), server answers and other modules. Money answers false for anything it does not recognise.
+    if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'money' && cfg.allowedPages.indexOf('money') >= 0 && root.NecpraVoiceMoneyNLU && root.NecpraVoiceMoneyNLU.parse(text, { here: true })) {
+      if (await forward('money', result)) { V.audit('voice.nav', { module: 'money', outcome: 'executed-in-module', lang: result.lang }); return true; }
+    }
     // MESSENGER FIRST: on the Messages screen its own words (chats, unread, starred, forward, pin, mute, summarise, encryption help...) must not be taken by other modules.
     // Money words are excluded so "send 500 to John" still goes to Wallet; the Messenger answers false for anything it does not recognise.
     if (!result.__understood && !result.usedAlternative && cfg.getPage() === 'messages' && cfg.allowedPages.indexOf('messages') >= 0 && MSG_WORDS.test(text) && !MSG_MONEY.test(text)) {
@@ -279,7 +311,7 @@
     // Settings by voice from ANY screen: "open privacy settings", "turn off read receipts", "dark mode". Runs before parseNav, which would only open
     // the bare Settings page (or Messenger for "chat settings") and lose the request.
     if (cfg.allowedPages.indexOf('settings') >= 0 && (/^(?:please\s+|tafadhali\s+)?(?:open|go to|show|take me to|fungua|nenda kwa|nipeleke|nionyeshe)\s+(?:the\s+|my\s+)?(?:(?:profile|security|privacy|notifications?|appearance|storage|backup|advanced|danger)(?:\s+settings?)?|(?:help|contact us|terms(?: of service| and conditions)?)|(?:chat|friends?|groups?|status|mood)\s+settings?|mipangilio ya .+)$/i.test(clean(text)) ||
-        (/^(?:please\s+)?(?:(?:turn|switch|set)\s+(?:on|off)\s+|(?:enable|disable|washa|zima)\s+)/i.test(clean(text)) && /(receipts?|last seen|typing|online status|profile photo|notifications?|sounds?|vibrat|previews?|dark mode|light mode|theme|wallpaper|auto.?download|enter|suggestions?|discovery|read)/i.test(text)) || /^(?:dark mode|light mode|use dark mode|use light mode)$/i.test(clean(text)))) {
+        (/^(?:please\s+)?(?:(?:turn|switch|set)\s+(?:on|off)\s+|(?:enable|disable|activate|deactivate|washa|zima)\s+)/i.test(clean(text)) && /(receipts?|last seen|typing|online status|profile photo|notifications?|sounds?|vibrat|previews?|dark mode|light mode|theme|wallpaper|auto.?download|enter|suggestions?|discovery|read)/i.test(text)) || /^(?:dark mode|light mode|use dark mode|use light mode)$/i.test(clean(text)))) {
       if (cfg.getPage() !== 'settings') cfg.navigate('settings');
       V.audit('voice.nav', { module: 'shell', outcome: 'executed', lang: result.lang });
       return forward('settings', result);

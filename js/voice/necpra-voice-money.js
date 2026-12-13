@@ -22,7 +22,7 @@
   async function ready() { try { await A.refresh(); } catch (_) {} return A.state(); }
 
   async function handle(payload) {
-    var it = M.parse(payload.transcript); if (!it) return false;
+    var it = M.parse(payload.transcript, { here: true }); if (!it) return false;
     if (busy) { await plain('I am still working on your last request.', 'Bado nashughulikia ombi lako la awali.'); return true; }
     busy = true;
     try {

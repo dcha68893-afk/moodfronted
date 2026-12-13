@@ -2651,7 +2651,7 @@ export function loadProfileSection(container) {
                     </div>
                     <div class="setting-control">
                         <label class="toggle-switch">
-                            <input type="checkbox" id="lastSeenToggle" ${settings.lastSeen !== false ? 'checked' : ''}>
+                            <input type="checkbox" id="lastSeenToggle" ${settings.lastSeen !== false && !(window.AppSettings && typeof window.AppSettings.get === 'function' && window.AppSettings.get('privacy.lastSeen') === 'nobody') ? 'checked' : ''}>
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -2779,7 +2779,13 @@ function setupProfileEventListeners() {
     const lastSeenToggle = document.getElementById('lastSeenToggle');
     if (lastSeenToggle) {
         lastSeenToggle.addEventListener('change', () => {
-            window.__updateSetting('profile', 'lastSeen', lastSeenToggle.checked);
+            // The server and the sync snapshot keep Last Seen as the audience string privacy.lastSeen. Send that FIRST (it reaches
+            // PUT /api/settings/privacy); the profile boolean alone was ignored by the server and the next full-settings sync put
+            // 'everyone' back, so Last Seen came back on after a reload.
+            // Read the switch ONCE: the first update re-renders the section, which can flip this checkbox back before the second call.
+            const lastSeenOn = !!lastSeenToggle.checked;
+            window.__updateSetting('privacy', 'lastSeen', lastSeenOn ? 'everyone' : 'nobody');
+            window.__updateSetting('profile', 'lastSeen', lastSeenOn);
         });
     }
 }
@@ -4838,7 +4844,16 @@ window.updateSaveButton = updateSaveButton;
 document.addEventListener('DOMContentLoaded', async function() {
     try {
         debugLog('DOM loaded, initializing UI');
-        
+
+        // ROOT-CAUSE FIX ("LOADING SETTINGS - CONNECTING TO PARENT..." STUCK ON SCREEN UNTIL A MENU ITEM IS CLICKED): the core's own
+        // DOMContentLoaded handler can finish initializeUI() - which renders the first section - BEFORE this listener runs.
+        // This handler then drew the loading placeholder over the finished page, and the initializeUI() call below is a no-op
+        // once the UI is initialised, so nothing ever replaced it. Never draw the placeholder over a UI that is already up.
+        if (uiInitialized) {
+            debugLog('UI already initialised - skipping loading placeholder');
+            return;
+        }
+
         showLoadingState();
         
         // Check immediate readiness

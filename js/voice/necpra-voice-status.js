@@ -15,8 +15,14 @@
   async function waitFor(fn, ms) { var end = Date.now() + (ms || 3000); while (Date.now() < end) { var v = fn(); if (v) return v; await sleep(120); } return null; }
   function click(el) { if (!el) return false; el.click(); return true; }
   function setVal(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
-  function viewerOpen() { return !!q('[data-viewer] [data-react]'); }
-  function vibesOpen() { return !!q('[data-vibes] [data-rclose]'); }
+  // ROOT-CAUSE FIX: the viewer, Vibes, composer, comments and interests panels are NOT emptied when they are closed - ProfessionalStatus.js only
+  // removes their "open" class and leaves the old buttons in the DOM. These checks used to look for the buttons alone, so after ANY panel had been
+  // closed the voice module still believed it was open: "show my status" said "Opening your status." while nothing opened, "close" clicked an
+  // invisible button, and "post a status" typed into (and could publish from) a closed, stale composer. Only buttons inside an open panel count.
+  function openEl(sel) { return qa(sel).filter(function (e) { var c = e.closest('[data-viewer],[data-vibes],[data-composer],[data-interests]'); return c && c.classList.contains('open'); })[0] || null; }
+  // An own-status viewer has no reaction buttons (you cannot react to yourself), so the close button is what marks any open viewer.
+  function viewerOpen() { return !!openEl('[data-viewer] [data-vclose]'); }
+  function vibesOpen() { return !!openEl('[data-vibes] [data-rclose]'); }
   function people() { return qa('.ns-person[data-user]').map(function (el) { var n = q('.ns-person-name', el); return { id: el.getAttribute('data-user'), name: clean(n && n.textContent), el: el }; }).filter(function (x) { return x.name; }); }
   async function confirmYes(title, yes) { var i = await UI.choose({ title: title, options: [{ label: yes }], voiceAnswer: ask(T('Say yes to confirm, or cancel.', 'Sema ndiyo kuthibitisha, au ghairi.')) }); return i === 0; }
   function toastText() { var t = q('.ns-toast'); return clean(t && t.textContent); }
@@ -24,20 +30,23 @@
   var EMOJI = { love: '❤️', heart: '❤️', like: '❤️', moyo: '❤️', laugh: '😂', funny: '😂', haha: '😂', cheka: '😂', fire: '🔥', moto: '🔥', 'heart eyes': '😍', wow: '😍', clap: '👏', applause: '👏', makofi: '👏', hundred: '💯' };
 
   function parse(input) {
-    var s = clean(input).replace(/[.!?,]+$/, ''), n = I.norm(s), m;
+    var s = clean(input).replace(/[.!?,]+$/, '').replace(/\s+(?:please|pls|tafadhali|sasa|now)$/i, '').replace(/\b([a-z]+)\s+s\s+(status|statuses|moment|moments|story|stories)\b/i, "$1's $2"), n = I.norm(s), m;
     s = s.replace(/^(?:(?:hey|hi|ok|okay|so|now)\s+)?(?:please\s+|tafadhali\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:please\s+)?(?:i\s+(?:want|wanna|need|would like)\s+to\s+|let me\s+|nataka\s+|naomba\s+)?/i, ''); n = I.norm(s);
-    if ((m = /^(?:post|share|add|put|weka|chapisha)\s+(?:a\s+|new\s+)*(?:status|moment|story|hali)\s*(?:saying|that|:|kwamba)?\s*(.*)$/i.exec(s)) || (m = /^(?:update|change|set|badilisha)\s+my\s+status\s+(?:to|kuwa)\s+(.+)$/i.exec(s))) return { type: 'post', text: clean(m[1]) };
+    if ((m = /^(?:post|share|add|put|weka|chapisha|kuweka|kuchapisha|kuandika)\s+(?:a\s+|new\s+|another\s+)*(?:status|moment|story|hali)\s*(?:saying|that says|that|says|:|kwamba|inayosema)?\s*(.*)$/i.exec(s)) || (m = /^(?:update|change|set|badilisha)\s+my\s+status\s+(?:to|kuwa)\s+(.+)$/i.exec(s))) return { type: 'post', text: clean(m[1]) };
     if ((m = /^(?:post|share|put|add|weka|chapisha)\s+(.+?)\s+(?:to|on|in|as|into|kwenye|kama)\s+(?:my\s+|a\s+|new\s+)*(?:status|moment|story|hali)$/i.exec(s))) {   // "post hello to status", "post this word on my status"
       var body = clean(m[1]).replace(/^(?:the\s+)?(?:following\s+)?(?:words?|text|message|this)\s*(?:saying|that|:)?\s*/i, '');
       if (/^(?:this|the|that)?\s*(?:word|words|text|message|thing)?$/i.test(body)) body = '';   // "post this word to status": the words come next, ask for them
       return { type: 'post', text: clean(body) };
     }
-    if (/^(?:new|create|add|start)\s+(?:a\s+)?(?:status|moment)$/.test(n)) return { type: 'post', text: '' };
+    if (/^(?:new|create|add|start|write|make|andika|unda|tengeneza)\s+(?:a\s+|new\s+|another\s+)*(?:status|moment|story|hali)(?:\s+mpya)?$|^(?:hali|status)\s+mpya$/.test(n)) return { type: 'post', text: '' };
     // Your OWN status: "show my status" (used to find nothing because "my" is not a person) and "who viewed my status" (viewer names only the owner may see).
-    if (/^(?:who|nani)\b.*\b(?:viewed|seen|saw|watched|looked at|views?|ameona|wameona|wametazama|walioona|walitazama)\b.*\b(?:my|yangu)\b.*\b(?:status|statuses|moment|story|hali)\b/.test(n) || /^(?:how many (?:views|people (?:viewed|saw|watched))|my status views|views on my status|idadi ya waliotazama hali yangu)\b/.test(n)) return { type: 'viewers' };
-    if (/^(?:(?:show|open|view|watch|play|see|fungua|nionyeshe|angalia)\s+)?(?:my|yangu)\s+(?:own\s+)?(?:status|statuses|moment|moments|story|stories|hali)$/.test(n) || /^(?:fungua|angalia|nionyeshe)\s+hali\s+yangu$/.test(n)) return { type: 'mine' };
-    if ((m = /^(?:show|open|view|watch|play|see|fungua|nionyeshe|angalia)\s+(?:me\s+)?(.+?)(?:'s|s'|’s)?\s+(?:status|statuses|moment|moments|story|stories|hali)$/i.exec(s))) return { type: 'view', name: clean(m[1].replace(/^(?:the|my)\s+/i, '')) };
-    if ((m = /^(?:show|open|view|watch|play|fungua|angalia)\s+(?:the\s+)?(?:status|moment|story|hali)\s+(?:of|from|ya|kutoka kwa)\s+(.+)$/i.exec(s))) return { type: 'view', name: clean(m[1]) };
+    if (/^(?:who|nani)\b.*\b(?:viewed|seen|saw|watched|looked at|views?|ameona|wameona|wametazama|walioona|walitazama)\b.*\b(?:my|yangu)\b.*\b(?:status|statuses|moment|story|hali)\b/.test(n) || /^(?:who|nani)\s+(?:viewed|seen|saw|watched|has seen|has viewed|ameona|ametazama|wameona|wametazama)\s+(?:this|it|hii)$/.test(n) || /^(?:how many (?:views|people (?:viewed|saw|watched))|my status views|views on my status|idadi ya waliotazama hali yangu)\b/.test(n)) return { type: 'viewers' };
+    if (/^(?:(?:show|open|view|watch|play|see|fungua|nionyeshe|angalia|kuangalia|kuona)\s+)?(?:me\s+)?(?:my|yangu)\s+(?:own\s+)?(?:status|statuses|moment|moments|story|stories|hali)$/.test(n) || /^(?:fungua|angalia|nionyeshe|kuona|kutazama|tazama|kuangalia|kufungua)\s+hali\s+yangu$/.test(n)) return { type: 'mine' };
+    var NOT_PERSON = /^(?:discover|gundua|friends?|marafiki|my|all|photos?|pictures?|picha|videos?|text|maandishi|polls?|kura|public|following|for you|new|recent|latest|mpya|vibes?|moments?|statuses|status|hali|everyone|everybody)$/i;
+    if ((m = /^(?:show|open|view|watch|play|see|fungua|nionyeshe|angalia|tazama|kuona|kutazama)\s+(?:me\s+)?(.+?)(?:'s|s'|’s)?\s+(?:status|statuses|moment|moments|story|stories|hali)$/i.exec(s)) && !NOT_PERSON.test(clean(m[1]).replace(/^(?:the|my)\s+/i, ''))) return { type: 'view', name: clean(m[1].replace(/^(?:the|my)\s+/i, '')) };
+    if ((m = /^(?:show|open|view|watch|play|see|fungua|nionyeshe|angalia|tazama|kuona|kutazama)\s+(?:me\s+)?(?:the\s+)?(?:status|moment|story|hali)\s+(?:of|from|ya|za|kutoka kwa)\s+(.+)$/i.exec(s))) return { type: 'view', name: clean(m[1]) };
+    if ((m = /^(.+?)(?:'s|s'|’s)?\s+(?:status|moment|story|hali)$/i.exec(s)) && !NOT_PERSON.test(clean(m[1])) && !/^(?:my|yangu|the|is|are|any|anyone|anybody|who|whose|nani|kuna|je|like|love|heart|penda|react|delete|remove|futa|close|reply|next|previous|save|follow|funga|close|exit|stop|toka)\b/i.test(clean(m[1])) && clean(m[1]).split(' ').length <= 3) return { type: 'view', name: clean(m[1]) };   // bare "mary status"
+    if (/^(?:who|nani)\b.*\b(?:ameona|wameona|ametazama|wametazama|walioona|walitazama)\b.*\bhali yangu\b/.test(n)) return { type: 'viewers' };
     if (/^(?:follow|follow (?:this )?(?:creator|account)|mfuate|mfuatilie)$/.test(n)) return { type: 'vibe-follow', on: true };
     if (/^(?:unfollow|unfollow (?:this )?(?:creator|account)|acha kumfuata)$/.test(n)) return { type: 'vibe-follow', on: false };
     if (/^(?:save|save (?:this )?(?:vibe|video)|hifadhi|hifadhi vibe)$/.test(n)) return { type: 'vibe-save' };
@@ -45,18 +54,18 @@
     if (/^(?:(?:open|show|change|choose|edit|fungua|badilisha)\s+)?(?:my\s+)?(?:interests?|topics|mapendeleo)$/.test(n) || /^(?:change|edit|choose) (?:my )?interests?$/.test(n)) return { type: 'interests' };
     if (/^(?:next|next status|skip|inayofuata|mbele)$/.test(n)) return { type: 'next' };
     if (/^(?:previous|previous status|go back one|last status|iliyopita|nyuma kidogo)$/.test(n)) return { type: 'prev' };
-    if (/^(?:close|exit|stop|funga|toka)(?:\s+(?:the\s+)?(?:status|viewer|vibes?|story|moment))?$/.test(n)) return { type: 'close' };
+    if (/^(?:close|exit|stop|funga|toka)(?:\s+(?:the\s+)?(?:status|viewer|vibes?|story|moment|hali|this|it|hii))?$/.test(n)) return { type: 'close' };
     if ((m = /^(?:react|respond|send)\s+(?:with\s+)?(?:a\s+)?(.+?)(?:\s+(?:reaction|emoji))?$/i.exec(s)) && EMOJI[I.norm(m[1])]) return { type: 'react', emoji: EMOJI[I.norm(m[1])] };
     if (/^(?:love|like|heart|penda|penda hii)(?:\s+(?:this|it|hii))?(?:\s+(?:status|vibe|moment))?$/.test(n)) return { type: 'react', emoji: '❤️' };
     if ((m = /^(?:reply|respond|jibu)(?:\s+(?:with|saying|kwamba))?\s+(.+)$/i.exec(s))) return { type: 'reply', text: clean(m[1]) };
-    if (/^(?:delete|remove|futa)\s+(?:this|my|hii)\s*(?:status|moment|story|hali)?$/.test(n)) return { type: 'delete' };
+    if (/^(?:delete|remove|futa)\s+(?:(?:this|my|hii)\s*(?:status|moment|story|hali)?|(?:status|moment|story|hali)\s+(?:yangu|hii))$/.test(n)) return { type: 'delete' };
     if (/^(?:open |go to |show |fungua )?(?:the )?(?:vibes?|vibu)$/.test(n)) return { type: 'vibes' };
     if ((m = /^(?:show|open|go to|switch to|fungua|nenda kwa)\s+(?:the\s+)?(for you|friends|public|following)\s+(?:vibes?|feed|tab)$/i.exec(s))) return { type: 'vibe-tab', tab: ({ 'for you': 'forYou' })[m[1].toLowerCase()] || m[1].toLowerCase() };
-    if (/^(?:show|open|go to|switch to|fungua)\s+(?:the\s+)?(?:discover|gundua)(?:\s+(?:tab|statuses|moments))?$/.test(n)) return { type: 'tab', tab: 'discover' };
+    if (/^(?:(?:show|open|go to|switch to|take me to|fungua|nenda kwa|nenda|nipeleke)\s+(?:to\s+)?(?:the\s+)?)?(?:discover|gundua)(?:\s+(?:tab|statuses|moments))?$/.test(n)) return { type: 'tab', tab: 'discover' };
     if (/^(?:show|open|go to|switch to|fungua)\s+(?:my\s+|the\s+)?(?:friends?|marafiki)(?:\s+(?:tab|statuses|moments))?$/.test(n) && /status|moment|tab|hali/.test(n)) return { type: 'tab', tab: 'friends' };
     if (/^(?:browse|show|open)\s+(?:all\s+)?(?:moments|statuses)$/.test(n)) return { type: 'browse' };
     if ((m = /^(?:search|find|look for|tafuta)\s+(?:for\s+)?(?:statuses?\s+|moments?\s+)?(?:about\s+|with\s+|by\s+)?(.+)$/i.exec(s)) && !/\b(chat|group|friend|message|ujumbe)\b/i.test(m[1])) return { type: 'search', query: clean(m[1]) };
-    if ((m = /^(?:show|filter(?: by)?|only|onyesha)\s+(?:only\s+)?(all|photos?|pictures?|videos?|text|polls?)(?:\s+(?:moments|statuses))?$/i.exec(s))) return { type: 'filter', kind: /photo|picture/i.test(m[1]) ? 'image' : /video/i.test(m[1]) ? 'video' : /poll/i.test(m[1]) ? 'poll' : /text/i.test(m[1]) ? 'text' : 'all' };
+    if ((m = /^(?:show|filter(?: by)?|only|onyesha)\s+(?:only\s+)?(all|photos?|pictures?|picha|videos?|text|maandishi|polls?|kura)(?:\s+(?:moments|statuses|hali))?(?:\s+(?:only|tu))?$/i.exec(s))) return { type: 'filter', kind: /photo|picture|picha/i.test(m[1]) ? 'image' : /video/i.test(m[1]) ? 'video' : /poll|kura/i.test(m[1]) ? 'poll' : /text|maandishi/i.test(m[1]) ? 'text' : 'all' };
     if (/^(?:how many|nina)\b.*\b(statuses|moments|hali)\b/.test(n) || (/\b(any|is there|are there|anyone|kuna|je kuna)\b/.test(n) && /\b(new\s+)?(status|statuses|moments?|hali)\b/.test(n) && !/\b(post|add|create|upload|weka|ongeza|search|find|tafuta)\b/.test(n))) return { type: 'count' };
     if (/^(?:who(?:'s| has| posted)|nani).*\b(status|posted|moments?)\b/.test(n)) return { type: 'who' };
     return null;
@@ -68,12 +77,12 @@
     if (p.type === 'browse') { if (!click(q('[data-browse]'))) return false; await say('Showing all moments.', 'Inaonyesha hali zote.'); return true; }
     if (p.type === 'vibes') { if (!click(q('[data-open-vibes]'))) return false; await say('Opening Vibes.', 'Inafungua Vibes.'); return true; }
     if (p.type === 'vibe-tab') { if (!vibesOpen()) click(q('[data-open-vibes]')); var vt = await waitFor(function () { return q('[data-vibe-tab="' + p.tab + '"]'); }, 3000); if (!vt) { await say('Vibes are not ready yet.', 'Vibes bado hazijawa tayari.'); return true; } vt.click(); await say('Showing ' + p.tab.replace('forYou', 'For You') + ' vibes.', 'Inaonyesha vibes.'); return true; }
-    if (p.type === 'close') { var c = q('[data-vclose]') || q('[data-rclose]') || q('[data-cclose]') || q('[data-iclose]'); if (!click(c)) { await say('Nothing to close.', 'Hakuna cha kufunga.'); return true; } return true; }
-    if (p.type === 'next' || p.type === 'prev') { if (vibesOpen()) { doc.dispatchEvent(new KeyboardEvent('keydown', { key: p.type === 'next' ? 'ArrowDown' : 'ArrowUp', bubbles: true })); await sleep(400); return true; } }
+    if (p.type === 'close') { var c = openEl('[data-vclose]') || openEl('[data-rclose]') || openEl('[data-cclose]') || openEl('[data-iclose]'); if (!click(c)) { await say('Nothing to close.', 'Hakuna cha kufunga.'); return true; } return true; }
+    if (p.type === 'next' || p.type === 'prev') { if (vibesOpen()) { if (!q('[data-rlike]')) { await say('There are no vibes playing right now.', 'Hakuna vibes zinazochezwa sasa.'); return true; } doc.dispatchEvent(new KeyboardEvent('keydown', { key: p.type === 'next' ? 'ArrowDown' : 'ArrowUp', bubbles: true })); await sleep(400); return true; } }
     if (p.type === 'vibe-follow' || p.type === 'vibe-save' || p.type === 'vibe-comments') {
       if (!vibesOpen()) { await say('Open Vibes first. Say open vibes.', 'Fungua Vibes kwanza. Sema fungua vibes.'); return true; }
-      if (p.type === 'vibe-comments') { if (!click(q('[data-rcomment]'))) return false; await say('Opening comments.', 'Nafungua maoni.'); return true; }
-      if (p.type === 'vibe-save') { if (!click(q('[data-rsave]'))) return false; await sleep(200); await say(toastText() || 'Done.', toastText() || 'Imekamilika.'); return true; }
+      if (p.type === 'vibe-comments') { if (!click(q('[data-rcomment]'))) { await say('There is no vibe playing to show comments for.', 'Hakuna vibe inayochezwa ya kuonyesha maoni.'); return true; } await say('Opening comments.', 'Nafungua maoni.'); return true; }
+      if (p.type === 'vibe-save') { if (!click(q('[data-rsave]'))) { await say('There is no vibe playing to save.', 'Hakuna vibe inayochezwa ya kuhifadhi.'); return true; } await sleep(200); await say(toastText() || 'Done.', toastText() || 'Imekamilika.'); return true; }
       var fb = q('[data-rfollow]'); if (!fb) { await say('There is no creator to follow here.', 'Hakuna mtayarishaji wa kumfuata hapa.'); return true; }
       var isF = fb.classList.contains('following'); if (isF === p.on) { await say(p.on ? 'You already follow this creator.' : 'You do not follow this creator.', p.on ? 'Tayari unamfuata mtayarishaji huyu.' : 'Humfuati mtayarishaji huyu.'); return true; }
       fb.click(); await sleep(300); await say(p.on ? 'Following.' : 'Unfollowed.', p.on ? 'Unamfuata.' : 'Umeacha kumfuata.'); return true;
@@ -90,11 +99,11 @@
     }
     if (p.type === 'mine' || p.type === 'viewers') {
       // A viewer already open on SOMEONE ELSE's status (it has a reply box; your own has none) is closed first, so we never read another person's viewers.
-      if (viewerOpen() && q('[data-viewer] [data-reply]')) { click(q('[data-vclose]')); await sleep(350); }
+      if (viewerOpen() && q('[data-viewer] [data-reply]')) { click(openEl('[data-vclose]')); await sleep(350); }
       if (!viewerOpen()) {
         var mine = q('[data-my-status]'); if (!mine) return false; mine.click();
         var opened = await waitFor(viewerOpen, 3500);
-        if (!opened) { click(q('[data-cancel]')); await say('You have no active status to open. Post one first, for example say "post a status".', 'Huna hali inayoonekana. Chapisha moja kwanza, mfano sema "chapisha hali".'); return true; }
+        if (!opened) { click(openEl('[data-cancel]')); await say('You have no active status to open. Post one first, for example say "post a status".', 'Huna hali inayoonekana. Chapisha moja kwanza, mfano sema "chapisha hali".'); return true; }
       }
       if (p.type === 'mine') { V.audit('status.mine', Object.assign({ outcome: 'executed' }, meta)); await say('Opening your status.', 'Inafungua hali yako.'); return true; }
       var vb = q('[data-viewers]'); if (!vb) { await say('I could not open the viewers list.', 'Sikuweza kufungua orodha ya waliotazama.'); return true; }
@@ -115,16 +124,16 @@
       one.x.el.click(); V.audit('status.view', Object.assign({ outcome: 'executed' }, meta)); return true;
     }
     if (p.type === 'post') {
-      var open = q('[data-composer] [data-content]'); if (!open) { if (!click(q('[data-compose]'))) return false; open = await waitFor(function () { return q('[data-composer] [data-content]') || q('[data-content]'); }, 3000); }
+      var open = openEl('[data-composer] [data-content]'); if (!open) { if (!click(q('[data-compose]'))) return false; open = await waitFor(function () { return openEl('[data-composer] [data-content]'); }, 3000); }
       if (!open) { await say('I could not open the status composer.', 'Sikuweza kufungua kisanduku cha hali.'); return true; }
       var text = p.text;
-      if (!text) { var rc = await R.capture({ mode: 'dictation', title: T('New status', 'Hali mpya'), prompt: T('What do you want to post?', 'Unataka kuchapisha nini?') }); if (!rc || rc.cancelled || !rc.transcript) { click(q('[data-cancel]')); return true; } text = clean(rc.transcript); }
+      if (!text) { var rc = await R.capture({ mode: 'dictation', title: T('New status', 'Hali mpya'), prompt: T('What do you want to post?', 'Unataka kuchapisha nini?') }); if (!rc || rc.cancelled || !rc.transcript) { click(openEl('[data-cancel]')); return true; } text = clean(rc.transcript); }
       setVal(open, text);
-      if (!(await confirmYes(T('Post this status? “', 'Chapisha hali hii? “') + text.slice(0, 120) + '”', T('Yes, post', 'Ndiyo, chapisha')))) { click(q('[data-cancel]')); await say('Cancelled. Nothing was posted.', 'Imeghairiwa. Hakuna kilichochapishwa.'); return true; }
+      if (!(await confirmYes(T('Post this status? “', 'Chapisha hali hii? “') + text.slice(0, 120) + '”', T('Yes, post', 'Ndiyo, chapisha')))) { click(openEl('[data-cancel]')); await say('Cancelled. Nothing was posted.', 'Imeghairiwa. Hakuna kilichochapishwa.'); return true; }
       var pub = q('[data-publish]'); if (!pub) { await say('The post button is not available.', 'Kitufe cha kuchapisha hakipo.'); return true; }
       pub.click(); V.audit('status.post', Object.assign({ outcome: 'executed', chars: text.length }, meta)); await sleep(1800); var tt = toastText(); await say(tt ? tt : 'Status posted.', tt ? tt : 'Hali imechapishwa.'); return true;
     }
-    if (!viewerOpen()) { await say('Open a status first, for example say "show Denis status".', 'Fungua hali kwanza, kwa mfano sema "nionyeshe hali ya Denis".'); return true; }
+    if (!viewerOpen()) { var ex = (people()[0] || {}).name || 'John'; await say('Open a status first, for example say "show ' + ex + ' status".', 'Fungua hali kwanza, kwa mfano sema "nionyeshe hali ya ' + ex + '".'); return true; }
     if (p.type === 'react') { var rb = qa('[data-react]').filter(function (b) { return b.getAttribute('data-react') === p.emoji; })[0]; if (!rb) { await say('That reaction is not available here.', 'Majibu hayo hayapatikani hapa.'); return true; } rb.click(); V.audit('status.react', Object.assign({ outcome: 'executed' }, meta)); await sleep(500); await say(toastText() || 'Reaction sent.', toastText() || 'Jibu limetumwa.'); return true; }
     if (p.type === 'reply') {
       var ri = q('[data-reply]'), sb = q('[data-send]'); if (!ri || !sb) { await say('Replies are turned off for this status.', 'Majibu yamezimwa kwa hali hii.'); return true; }
@@ -145,10 +154,10 @@
   function parseQuestion(input) {
     var s = clean(input).toLowerCase().replace(/[’']/g, "'").replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length > 240) return null;
-    var q = /^(how|what|why|where|who|when|which|can|could|do|does|is|are|will|should|nawezaje|ninawezaje|nini|ni|kwa nini|nani|wapi|je|inawezekana|naweza)\b/.test(s) || /^vibes? ni nini\b/.test(s);
+    var q = /^(how|what|why|where|who|when|which|can|could|do|does|is|are|will|should|nawezaje|ninawezaje|nini|ni|kwa nini|nani|wapi|je|inawezekana|naweza)\b/.test(s) || /^(?:muda|marafiki|mapendeleo|nilizotazama|nilizoona|haipakii|hali yangu|my status|my video|my statuses|status duration|hali hukaa|friends tab|status stuck|status not|hali (?:inakaa|huisha|hudumu|zinakaa|zinaisha))\b/.test(s) || /\b(?:vs|versus)\b/.test(s) || /^vibes? ni nini\b/.test(s);
     if (!q) return null;
     var has = function (re) { return re.test(s); };
-    if (has(/\b(upload|uploading|not uploading|failed|stuck|stopping|buffer|disappear|disappeared|unrelated|wrong content|unavailable|not available|trouble|problem|error|haipakii|imepotea|haionekani)\b/) || /\bcan'?t\b.*\bsee\b|\bcannot\b.*\bsee\b/.test(s)) return {type:'troubleshoot'};
+    if (has(/\b(not uploading|failed|stuck|stopping|buffer|disappear|disappeared|unrelated|wrong content|unavailable|not available|not showing|not appearing|not loading|not working|missing|trouble|problem|error|haipakii|imepotea|haionekani)\b/) || /\bcan'?t\b.*\bsee\b|\bcannot\b.*\bsee\b/.test(s)) return {type:'troubleshoot'};
     if (has(/\b(friend|friends|marafiki)\b/) && has(/\b(discover|difference|tofauti|friends tab)\b/)) return {type:'friends-discover'};
     if (has(/\b(for you|friends|public|following)\b/) && has(/\b(feed|vibes?|tab|onyesha|show|view|switch|difference|tofauti)\b/)) return {type:'vibe-tabs'};
     if (has(/\b(vibes?|vibu)\b/) && has(/\b(what is|what are|meaning|ni nini|about|explain)\b/)) return {type:'vibe-about'};
@@ -159,19 +168,20 @@
     if (has(/\b(follow|unfollow|creator|mtayarishaji)\b/)) return {type:'vibe-follow'};
     if (has(/\b(like|heart|love|penda)\b/) && has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-like'};
     if (has(/\b(vibes?|videos?|clips?)\b/) && has(/\b(topic|about|find|search|tafuta)\b/)) return {type:'vibe-search'};
-    if (has(/\b(photo|picture|image|video|media|picha)\b/) && has(/\b(post|upload|share|add|create|weka|chapisha|can i|how)\b/)) return {type:'media-post'};
+    if (has(/\b(photo|picture|image|video|media|picha)\b/) && has(/\b(post|upload|share|add|create|weka|kuweka|chapisha|kuchapisha|kupakia|pakia|can i|how)\b/)) return {type:'media-post'};
     if (has(/\b(vibes?|videos?|clips?)\b/)) return {type:'vibe-about'};
+    if (has(/\bwho can (?:view|watch|see|open)\b/) && has(/\b(my|mine|yangu|status|hali)\b/)) return {type:'privacy'};
+    if (has(/\b(already watched|watched before|seen before|viewed before|nilizotazama|nilizoona)\b/) || has(/\b(?:i have|i've|i already|i)\s+(?:viewed|watched|seen)\b/) || has(/\bstatuses? i\b.*\b(?:viewed|watched|seen)\b/)) return {type:'watched'};
     if (has(/\b(viewed|views|watch|watched|seen|waliotazama|ametazama|wameona|wametazama)\b/) && has(/\b(my|mine|yangu|status|hali)\b/)) return {type:'views'};
     if (has(/\b(reply|replies|reaction|reactions|sharing|share)\b/) && has(/\b(disable|turn off|allow|stop|off|zim|zima)\b/)) return {type:'controls'};
-    if (has(/\b(react|reaction|emoji|reply|replies|respond|jibu|maoni)\b/)) return {type:'engagement'};
+    if (has(/\b(react|reaction|emoji|reply|replies|respond|jibu|kujibu|kuitikia|maoni)\b/)) return {type:'engagement'};
     if (has(/\b(delete|remove|futa)\b/) && has(/\b(status|moment|hali)\b/)) return {type:'delete-help'};
-    if (has(/\b(already watched|watched before|seen before|viewed before|nilizotazama|nilizoona)\b/)) return {type:'watched'};
-    if (has(/\b(change|edit|after posting|already posted|baada ya kuchapisha)\b/) && has(/\b(audience|privacy|who can see)\b/)) return {type:'audience-after'};
+    if (has(/\b(change|edit|after posting|already posted|baada ya kuchapisha|kubadilisha)\b/) && has(/\b(audience|privacy|who can see|hadhira)\b/)) return {type:'audience-after'};
     if (has(/\b(close friends|marafiki wa karibu)\b/)) return {type:'close-friends'};
-    if (has(/\b(audience|privacy|private|close friends|hide|selected people|only me|who can see|nani anaweza kuona|faragha|all my contacts|all contacts|contacts)\b/)) return {type:'privacy'};
-    if (has(/\b(how long|duration|expire|expiry|expires|remain|last|muda|masaa|sekunde)\b/) && has(/\b(status|moment|text|image|photo|video|hali)\b/)) return {type:'duration'};
+    if (has(/\b(audience|privacy|private|close friends|hide|selected people|only me|only to me|to me only|just me|only myself|who sees|can see|sees my|anaona|who can see|nani anaweza kuona|faragha|all my contacts|all contacts|contacts)\b/)) return {type:'privacy'};
+    if (has(/\b(how long|how many seconds|duration|expire|expiry|expires|remain|last|stay|muda|masaa|sekunde)\b/) && has(/\b(status|statuses|moment|moments|text|image|photo|video|hali)\b/)) return {type:'duration'};
     if (has(/\b(poll|polls|kura|uchaguzi)\b/)) return {type:'poll'};
-    if (has(/\b(sticker|stickers|mention|mentions|tag|link|stika|kiungo)\b/)) return {type:'extras'};
+    if (has(/\b(stickers?|mentions?|tags?|links?|stika|kiungo)\b/)) return {type:'extras'};
     if (has(/\b(background|colour|color|font|text style|style|rangi|fonti)\b/)) return {type:'style'};
     if (has(/\b(caption|maelezo)\b/)) return {type:'caption'};
     if (has(/\b(text status|post a status|create a status|write a status|chapisha hali|kuchapisha hali|andika hali|kuandika hali)\b/)) return {type:'text-post'};
@@ -181,7 +191,7 @@
     if (has(/\b(filter|only|photos|pictures|videos|text|polls|chujio)\b/) && (has(/\b(status|statuses|moment|moments|hali)\b/) || has(/\b(only photos|only pictures|only videos|only text|only polls)\b/))) return {type:'filter'};
     if (has(/\b(next|previous|move|navigate|inayofuata|iliyopita)\b/) && has(/\b(status|moment|story|hali)\b/)) return {type:'navigation'};
     if (has(/\b(my status|own status|status yangu|hali yangu)\b/) && has(/\b(view|open|show|see|angalia|fungua)\b/)) return {type:'my-status'};
-    if (has(/\b(friend|friends|rafiki|marafiki)\b/) && has(/\b(status|moment|story|hali)\b/) && has(/\b(view|open|show|see|watch|angalia|fungua)\b/)) return {type:'friend-status'};
+    if (has(/\b(friend|friends|rafiki|marafiki)\b/) && has(/\b(status|moment|story|hali)\b/) && has(/\b(view|open|show|see|watch|angalia|fungua|kuona|kutazama|tazama)\b/)) return {type:'friend-status'};
     if (has(/\b(status|moment|story|hali)\b/) && has(/\b(post|create|write|publish|chapisha|weka)\b/)) return {type:'text-post'};
     return null;
   }
