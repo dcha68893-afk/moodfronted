@@ -170,10 +170,44 @@
     };
   }
 
+  // Installed Android app: the app's own plugin (NecpraNativePlugin.speech*) driving the phone's SpeechRecognizer. The WebView has no Web Speech API and
+  // the community plugin above was never installed, so without this "Assistant -> Talk" heard nothing.
+  function NativeSpeechProvider() {
+    function plugin() { return root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.NecpraNative; }
+    return {
+      name: 'necpra-native-speech',
+      available: function () { var P = plugin(); return (P && typeof P.speechAvailable === 'function') ? P.speechAvailable().then(function (r) { return !!(r && r.available); }, function () { return false; }) : Promise.resolve(false); },
+      ensurePermission: function () { return plugin().speechPermission().then(function (r) { return !!(r && r.granted); }, function () { return false; }); },
+      createRun: function (cfg, cb) {
+        var P = plugin(), last = '', lastAlts = [], ended = false, subs = [], gotFinal = false;
+        function finishRun() {
+          if (ended) return; ended = true;
+          if (last && !gotFinal) { var t = last, al = lastAlts; last = ''; lastAlts = []; cb.final(t, null, al); }
+          subs.forEach(function (s) { try { s.remove(); } catch (_) {} }); cb.end();
+        }
+        return {
+          start: function () {
+            Promise.all([
+              P.addListener('speechState', function (d) { if (d && d.status === 'started') cb.audio(); else if (d && d.status === 'stopped') finishRun(); }),
+              P.addListener('speechSpeech', function () { cb.activity(); }),
+              P.addListener('speechPartial', function (d) { var t = d && d.matches && d.matches[0]; if (t != null) { last = t; lastAlts = (d.matches || []).slice(1, 5); cb.interim(t); } }),
+              P.addListener('speechFinal', function (d) { var m = (d && d.matches) || []; if (m[0]) { gotFinal = true; last = ''; cb.final(m[0], null, m.slice(1, 5)); } }),
+              P.addListener('speechError', function (d) { cb.error(d && d.error || 'generic'); })
+            ]).then(function (s) { subs = s; return P.speechStart({ language: cfg.lang }); })
+              .catch(function (e) { ended = true; cb.error(/permission/i.test(String(e && e.message)) ? 'not-allowed' : 'generic'); cb.end(); });
+          },
+          stop: function () { P.speechStop().catch(function () {}); },
+          abort: function () { ended = true; last = ''; P.speechCancel().catch(function () {}); subs.forEach(function (s) { try { s.remove(); } catch (_) {} }); }
+        };
+      }
+    };
+  }
+
   var providers = [];
   function registerProvider(p) { providers.unshift(p); } // newest registered wins
   registerProvider(BrowserProvider());
   registerProvider(CapacitorProvider());
+  registerProvider(NativeSpeechProvider());   // newest wins: the app's own recogniser is tried first, then the others
   function pickProvider() {
     var i = 0;
     function next() {

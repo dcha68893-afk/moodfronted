@@ -71,8 +71,13 @@
   // ---------------------------------------------------------------------------------------------
   var NECPRA_RESUME_PAGES = /^\/?(chat|friend|group|status|money|settings|duka|Tools|message|game|profile|upload)\.html$/i;
   var NECPRA_ROUTE_KEY = 'necpra_last_route';
+  // Privacy choice (privacy-consent.js): remembering the last screen is a preference the user can switch off.
+  function necpraRouteMemoryAllowed() {
+    try { var c = JSON.parse(localStorage.getItem('necpra_consent_v1') || 'null'); return !(c && c.preferences === false); } catch (_) { return true; }
+  }
   function necpraRememberRoute() {
     try {
+      if (!necpraRouteMemoryAllowed()) { localStorage.removeItem('necpra_last_route'); return; }
       var path = window.location.pathname;
       if (!NECPRA_RESUME_PAGES.test(path)) return;
       if (/[?&](invite|token|reset|code|logout|reason|force)=/i.test(window.location.search)) return;
@@ -1361,10 +1366,19 @@
     if (!nativeAuthFlag()) return;
     window.__necpraAuthLaunchInstalled = true;
 
-    var reason = null;
-    try { reason = new URLSearchParams(window.location.search).get('reason'); } catch (_) {}
+    var reason = null, leaving = false;
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      reason = qs.get('reason');
+      leaving = qs.get('logout') === '1' || qs.get('force') === '1';
+    } catch (_) {}
+    // FIX (logged straight back in after logout): only ?reason= counted as "leaving", so after an explicit logout (?logout=1) any token still
+    // in storage made this return and the page's own session check re-entered the app. A logout/force visit never auto-continues.
+    if (leaving) {
+      ['authToken', 'necpa_token', 'token', 'accessToken', 'USER_TOKEN', 'refreshToken', 'REFRESH_TOKEN', 'isLoggedIn', 'kynecta_ever_authenticated'].forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
+    }
     // A stored token means the page's own session check will take the user straight into the app.
-    if (!reason && hasStoredWebToken()) return;
+    if (!reason && !leaving && hasStoredWebToken()) return;
     try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the web landing
     var opts = reason ? { start: 'login', reason: 'Your session expired. Please log in again.' } : {};
     openNativeAuthScreen(opts).then(function (opened) {

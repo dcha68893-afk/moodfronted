@@ -8,6 +8,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import java.util.ArrayList;
 
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
@@ -40,7 +45,8 @@ import java.util.concurrent.Executor;
 @CapacitorPlugin(
         name = "NecpraNative",
         permissions = {
-                @Permission(strings = { Manifest.permission.CAMERA }, alias = "camera")
+                @Permission(strings = { Manifest.permission.CAMERA }, alias = "camera"),
+                @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "microphone")
         }
 )
 public class NecpraNativePlugin extends Plugin {
@@ -472,6 +478,138 @@ public class NecpraNativePlugin extends Plugin {
      * throws SecurityException unless the runtime permission has been granted, and
      * nothing was ever requesting it. Ask first.
      */
+    // ---------------------------------------------------------------------
+    // Speech recognition for the voice assistant (the Android WebView has no Web Speech API, and no speech plugin was installed,
+    // so "Assistant -> Talk" never captured anything in the installed app). Uses the phone's own recogniser (Google/Samsung/etc).
+    // JS side: js/voice/necpra-voice-engine.js NativeSpeechProvider. Events: speechState / speechSpeech / speechPartial / speechFinal / speechError.
+    // ---------------------------------------------------------------------
+    private SpeechRecognizer speechRec;
+    private boolean speechCancelled = false;
+
+    @PluginMethod
+    public void speechAvailable(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("available", SpeechRecognizer.isRecognitionAvailable(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void speechPermission(PluginCall call) {
+        if (getPermissionState("microphone") == PermissionState.GRANTED) {
+            JSObject r = new JSObject();
+            r.put("granted", true);
+            call.resolve(r);
+            return;
+        }
+        requestPermissionForAlias("microphone", call, "microphonePermissionCallback");
+    }
+
+    @PermissionCallback
+    private void microphonePermissionCallback(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", getPermissionState("microphone") == PermissionState.GRANTED);
+        call.resolve(r);
+    }
+
+    private static String speechErrorName(int code) {
+        switch (code) {
+            case 1: case 2: return "network";                 // NETWORK_TIMEOUT, NETWORK
+            case 3: return "audio-capture";                   // AUDIO
+            case 6: case 7: return "no-speech";               // SPEECH_TIMEOUT, NO_MATCH
+            case 9: return "not-allowed";                     // INSUFFICIENT_PERMISSIONS
+            case 12: case 13: return "language-not-supported";
+            default: return "generic";                        // CLIENT(5), SERVER(4), BUSY(8), ...
+        }
+    }
+
+    private JSObject speechMatches(Bundle b) {
+        JSObject o = new JSObject();
+        JSArray arr = new JSArray();
+        ArrayList<String> m = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (m != null) for (String t : m) arr.put(t);
+        o.put("matches", arr);
+        return o;
+    }
+
+    private void speechState(String status) {
+        JSObject o = new JSObject();
+        o.put("status", status);
+        notifyListeners("speechState", o);
+    }
+
+    @PluginMethod
+    public void speechStart(final PluginCall call) {
+        final String lang = call.getString("language", "en-US");
+        final Activity act = getActivity();
+        if (act == null) { call.reject("No activity", "NO_ACTIVITY"); return; }
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (speechRec != null) { try { speechRec.destroy(); } catch (Exception ignored) {} speechRec = null; }
+                    speechCancelled = false;
+                    speechRec = SpeechRecognizer.createSpeechRecognizer(getContext());
+                    speechRec.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(Bundle params) { speechState("started"); }
+                        @Override public void onBeginningOfSpeech() { notifyListeners("speechSpeech", new JSObject()); }
+                        @Override public void onRmsChanged(float rmsdB) { }
+                        @Override public void onBufferReceived(byte[] buffer) { }
+                        @Override public void onEndOfSpeech() { }
+                        @Override public void onPartialResults(Bundle b) { notifyListeners("speechPartial", speechMatches(b)); }
+                        @Override public void onResults(Bundle b) {
+                            notifyListeners("speechFinal", speechMatches(b));
+                            speechState("stopped");
+                        }
+                        @Override public void onError(int error) {
+                            if (!speechCancelled) {
+                                JSObject o = new JSObject();
+                                o.put("error", speechErrorName(error));
+                                notifyListeners("speechError", o);
+                            }
+                            speechState("stopped");
+                        }
+                        @Override public void onEvent(int eventType, Bundle params) { }
+                    });
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                    i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+                    speechRec.startListening(i);
+                    call.resolve();
+                } catch (Exception e) {
+                    call.reject("Could not start speech recognition: " + e.getMessage(), "SPEECH_START_FAILED");
+                }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void speechStop(final PluginCall call) {
+        final Activity act = getActivity();
+        if (act == null) { call.resolve(); return; }
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try { if (speechRec != null) speechRec.stopListening(); } catch (Exception ignored) {}
+                call.resolve();
+            }
+        });
+    }
+
+    @PluginMethod
+    public void speechCancel(final PluginCall call) {
+        final Activity act = getActivity();
+        if (act == null) { call.resolve(); return; }
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                speechCancelled = true;
+                try { if (speechRec != null) { speechRec.cancel(); speechRec.destroy(); } } catch (Exception ignored) {}
+                speechRec = null;
+                call.resolve();
+            }
+        });
+    }
+
     @PluginMethod
     public void takePhoto(PluginCall call) {
         if (getPermissionState("camera") != PermissionState.GRANTED) {

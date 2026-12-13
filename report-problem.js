@@ -128,7 +128,7 @@
     function uploadOne(file, item) {
       var fd = new FormData(); fd.append('file', file);
       return fetch(base() + '/api/files/upload', { method: 'POST', credentials: 'include', headers: { Authorization: 'Bearer ' + token() }, body: fd })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
         .then(function (x) {
           if (!x.ok || x.j.success === false) throw new Error((x.j && x.j.message) || 'Upload failed');
           var d = x.j.data || x.j;
@@ -172,21 +172,52 @@
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (x) {
           if (x.ok && x.j.success !== false) { card.innerHTML = '<div style="padding:24px 8px;text-align:center"><div style="font-size:34px">&#10003;</div><div style="font-weight:700;margin:8px 0">Report sent</div><div style="font-size:14px;color:#666">The admin team will review it and you will get an update.</div><button id="__pr_ok" style="margin-top:16px;padding:11px 26px;border:0;border-radius:10px;background:#f97316;color:#fff;font-weight:700">Done</button></div>'; card.querySelector('#__pr_ok').onclick = close; }
+          else if (x.status >= 500 || x.status === 429) {
+            // FIX (report lost on a server error): a 5xx used to show "Internal server error" and the report was thrown away, so it never reached the
+            // admin. Keep it on this device and resend automatically (on open, when back online, and every minute) until the server accepts it.
+            queueReport(body);
+            msg.style.color = '#2c7a3f';
+            msg.textContent = 'We could not reach the admin team just now. Your report is saved on this device and will be sent automatically.';
+            send.textContent = 'Saved';
+          }
           else { msg.textContent = (x.j && x.j.message) || 'Could not send. Try again.'; send.disabled = false; send.textContent = 'Send report'; }
         }).catch(function () {
           // offline: keep it (with its already-uploaded files and message snapshot) and send when back online
-          try { var q = JSON.parse(localStorage.getItem('__pr_queue') || '[]'); q.push(body); localStorage.setItem('__pr_queue', JSON.stringify(q)); } catch (_) {}
-          msg.style.color = '#2c7a3f'; msg.textContent = 'Report received.'; send.textContent = 'Sent';
+          queueReport(body);
+          msg.style.color = '#2c7a3f'; msg.textContent = 'You are offline. Your report is saved on this device and will be sent as soon as you are back online.'; send.textContent = 'Saved';
         });
     };
   }
 
   window.openProblemReport = openSheet;
-  window.addEventListener('online', function () {
-    var q; try { q = JSON.parse(localStorage.getItem('__pr_queue') || '[]'); } catch (_) { q = []; } if (!q.length) return;
-    localStorage.removeItem('__pr_queue');
-    q.forEach(function (b) { fetch(base() + '/api/admin/problem-reports', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(b) }).catch(function () {}); });
-  });
+
+  // ---- Offline / server-error queue --------------------------------------------------------------------------------------------------------
+  // Reports that could not be delivered are kept in localStorage ("__pr_queue") and resent. A report is only removed once the server answered
+  // 2xx (or a 4xx, which means it will never be accepted as written); network errors and 5xx keep it queued.
+  function queueReport(body) {
+    try { var q = JSON.parse(localStorage.getItem('__pr_queue') || '[]'); q.push(body); localStorage.setItem('__pr_queue', JSON.stringify(q.slice(-20))); } catch (_) {}
+  }
+  var flushing = false;
+  function flushQueue() {
+    if (flushing) return;
+    var q; try { q = JSON.parse(localStorage.getItem('__pr_queue') || '[]'); } catch (_) { q = []; }
+    if (!q.length || !token()) return;
+    flushing = true;
+    var keep = [];
+    q.reduce(function (p, b) {
+      return p.then(function () {
+        return fetch(base() + '/api/admin/problem-reports', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(b) })
+          .then(function (r) { if (r.status >= 500 || r.status === 401 || r.status === 429) keep.push(b); })
+          .catch(function () { keep.push(b); });
+      });
+    }, Promise.resolve()).then(function () {
+      try { if (keep.length) localStorage.setItem('__pr_queue', JSON.stringify(keep)); else localStorage.removeItem('__pr_queue'); } catch (_) {}
+      flushing = false;
+    });
+  }
+  window.addEventListener('online', flushQueue);
+  setTimeout(flushQueue, 4000);
+  setInterval(flushQueue, 60000);
 
   // Small unobtrusive flag button (hidden on the login page).
   function addButton() {

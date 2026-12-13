@@ -21,7 +21,9 @@
     var tok=(typeof t==="string"&&t)||(a&&(a.accessToken||a.access_token))||"";
     if(!tok&&localStorage.getItem("isLoggedIn")==="true")tok=localStorage.getItem("authToken")||localStorage.getItem("accessToken")||localStorage.getItem("token")||localStorage.getItem("necpa_token")||"";
     var signedIn=typeof tok==="string"&&tok.length>20;
-    var leaving=/[?&](reason|logout|force)=/.test(location.search),rn=0;
+    var leaving=/[?&](reason|logout|force)=/.test(location.search),rn=0;/* FIX (logged straight back in after logout): arriving with ?logout=1 means the person chose to sign out. Remove every token/marker that can restore a
+       session BEFORE anything below (or the page's own session check) reads storage. Saved accounts for the switcher are kept on purpose. */
+    if(/[?&]logout=1(&|$)/.test(location.search)){try{["kynecta_auth","kynecta_ever_authenticated","isLoggedIn","authToken","accessToken","token","necpa_token","USER_TOKEN","kynecta_token","auth_token","kyn_token","kyn_access_token","refreshToken","REFRESH_TOKEN","TOKEN_EXPIRY","currentUser","user","necpa_user","necpra_last_route"].forEach(function(k){localStorage.removeItem(k)});sessionStorage.removeItem("necpa_resume");tok="";signedIn=false}catch(_){}}
     try{var rr=JSON.parse(sessionStorage.getItem("necpa_resume")||"null");if(rr&&Date.now()-rr.t<20000)rn=rr.n||0}catch(_){}
     var resume=!!(inst&&signedIn&&!leaving&&window.top===window.self&&rn<3);/* rn: loop breaker, at most 3 auto-resumes per 20s */
     window.__NECPRA_RUNTIME__={mode:inst?"installed":"browser",installed:!!inst,native:nat0,platform:plat,signedIn:signedIn,resume:resume};
@@ -44,7 +46,7 @@
         location.replace("chat.html");
     }}catch(_){}})();
     </script>
-<script src="/session-restore.js"></script><script src="/app-protect.js"></script>
+<script src="/session-restore.js"></script><script src="/app-protect.js"></script><script src="/privacy-consent.js" defer></script>
     <script>
     (function () {
         try {
@@ -2744,6 +2746,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                         <a href="/help/">Help</a>
                         <a href="/contact/">Contact</a>
                         <a href="/legal/privacy.html">Privacy</a>
+                        <a href="#" onclick="if(window.NecpraConsent){NecpraConsent.open();}return false;">Privacy &amp; cookies</a>
                         <a href="/legal/terms.html">Terms</a>
                     </nav>
                 </div>
@@ -3190,6 +3193,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                         <a href="legal/terms.html" class="footer-link" data-modal="terms">Terms</a>
                         <a href="#" class="footer-link" data-modal="contact">Contact</a>
                         <a href="#" class="footer-link" data-modal="help">Help</a>
+                        <a href="#" class="footer-link" onclick="if(window.NecpraConsent){NecpraConsent.open();}return false;">Cookies</a>
                     </div>
                 </div>
             </div>

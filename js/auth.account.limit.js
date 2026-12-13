@@ -177,6 +177,14 @@
             if (!/[?&]logout=1/.test(location.search)) return;
             if (window.AuthStorage && typeof window.AuthStorage.clearAuth === 'function') window.AuthStorage.clearAuth();
             else localStorage.removeItem('kynecta_auth');
+            // AuthStorage.clearAuth() does not know these: the refresh token, the ever-authenticated marker and the remembered screen are
+            // what let the app sign this device straight back in after a logout.
+            ['refreshToken', 'REFRESH_TOKEN', 'TOKEN_EXPIRY', 'kynecta_ever_authenticated', 'necpra_last_route'].forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
+            try { sessionStorage.removeItem('necpa_resume'); } catch (_) {}
+            try {
+                var nat = window.NecpraNative;
+                if (nat && typeof nat.authClearSession === 'function') Promise.resolve(nat.authClearSession()).catch(function () {});
+            } catch (_) {}
         } catch (_) {}
     }
 

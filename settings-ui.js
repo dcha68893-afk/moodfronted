@@ -1008,6 +1008,27 @@ export function buildSettingsMenu() {
         menuContainer.appendChild(menuItem);
     });
     
+    // Privacy & cookies: lets the person see what is stored on this device and change the choice they made on first open.
+    const privacyItem = document.createElement('a');
+    privacyItem.href = '#';
+    privacyItem.className = 'menu-item';
+    privacyItem.id = 'menu-privacy-cookies';
+    privacyItem.innerHTML = `
+        <div class="menu-icon"><i class="fas fa-user-shield"></i></div>
+        <div class="menu-text">Privacy &amp; cookies</div>
+    `;
+    privacyItem.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const openIt = () => { try { window.NecpraConsent && window.NecpraConsent.open(); } catch (_) {} };
+        if (window.NecpraConsent) { openIt(); return; }
+        const sc = document.createElement('script');
+        sc.src = '/privacy-consent.js';
+        sc.onload = openIt;
+        document.head.appendChild(sc);
+    });
+    menuContainer.appendChild(privacyItem);
+
     // Log out (handleLogout() existed in settings-core.js but nothing in the UI called it)
     const logoutItem = document.createElement('a');
     logoutItem.href = '#';

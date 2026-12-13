@@ -6397,6 +6397,31 @@ async function saveSettings() {
 }
 
 // =============================================
+// FULL LOCAL SESSION WIPE (used by logout)
+// Saved accounts (the "switch account" list) are kept on purpose; everything that can silently sign this device in again is removed.
+// =============================================
+function wipeEverySessionTraceOnThisDevice() {
+    var SESSION_KEYS = [
+        'kynecta_auth', 'kynecta_ever_authenticated', 'isLoggedIn',
+        'authToken', 'accessToken', 'token', 'necpa_token', 'USER_TOKEN', 'kynecta_token', 'auth_token', 'kyn_token', 'kyn_access_token',
+        'refreshToken', 'REFRESH_TOKEN', 'TOKEN_EXPIRY', 'AUTH_STATE', 'necpa_auth_state', 'necpa_auth_sync', 'auth_cross_tab_sync',
+        'currentUser', 'user', 'necpa_user', 'userId', 'currentUserId', 'necpra_last_route',
+        'kyn_persist_kyn_e2e_pw_session', 'kyn_persist_kyn_e2e_pw_legacy_session'
+    ];
+    var wins = [window];
+    try { if (window.parent && window.parent !== window) wins.push(window.parent); } catch (_) {}
+    try { if (window.top && wins.indexOf(window.top) === -1) wins.push(window.top); } catch (_) {}
+    wins.forEach(function (w) {
+        // Use the app's own clear first (it also keeps the per-account state the account switcher needs)...
+        try { if (w.AuthStorage && typeof w.AuthStorage.clearAuth === 'function') w.AuthStorage.clearAuth(); } catch (_) {}
+        try { if (w.AppRuntimeAuthority && typeof w.AppRuntimeAuthority.clearSession === 'function') w.AppRuntimeAuthority.clearSession({ emit: false, reason: 'user_logout' }); } catch (_) {}
+    });
+    // ...then remove anything it does not know about (refresh token, remembered screen, markers). localStorage is shared by all of them.
+    SESSION_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
+    try { sessionStorage.removeItem('necpa_resume'); sessionStorage.removeItem('kyn_e2e_pw_session'); sessionStorage.removeItem('kyn_e2e_pw_legacy_session'); } catch (_) {}
+}
+
+// =============================================
 // HANDLE LOGOUT - USES authorizedRequest
 // =============================================
 async function handleLogout() {
@@ -6415,25 +6440,34 @@ async function handleLogout() {
             const _f = localStorage.getItem('necpra_fcm_token');
             if (_f) _logoutBody.fcmToken = _f;
         } catch (_) {}
-        try { await authorizedRequest('/api/auth/logout', { method: 'POST', body: _logoutBody }); }
+        // FIX (logout hung / came back signed in): the revoke call used to be awaited with no limit, and the local wipe below only cleared
+        // kynecta_auth + the ever-authenticated marker. The legacy token keys, isLoggedIn, the refresh token and the remembered screen all stayed,
+        // so the landing page (index.html?logout=1) and the installed app's launch check still found a session and re-entered the app.
+        // Now: the server revoke is time-boxed (3s, best effort), then EVERYTHING that can restore a session on this device is removed.
+        try {
+            await Promise.race([
+                authorizedRequest('/api/auth/logout', { method: 'POST', body: _logoutBody }),
+                new Promise(function (_, rej) { setTimeout(function () { rej(new Error('logout revoke timed out')); }, 3000); })
+            ]);
+        }
         catch (revokeError) { console.warn('[settings-core] Server logout failed, clearing local session anyway:', revokeError && revokeError.message); }
         
-        await MessageTransport.send('SESSION_INVALIDATED', {});
+        try { await MessageTransport.send('SESSION_INVALIDATED', {}); } catch (_) {}
         try { await MessageTransport.send('LOGOUT', {}); } catch (_) {}
 
-        // FIX (logged straight back in after logout): the installed Android app keeps its own copy of the session in the
-        // native Keystore and re-publishes it to the web layer on the next start. Wipe it here too.
+        // The installed Android app keeps its own copy of the session in the native Keystore and re-publishes it to the web layer on the
+        // next start. Wipe it here too.
         try {
             var _nat = (window.top && window.top.NecpraNative) || window.NecpraNative;
             if (_nat && typeof _nat.authClearSession === 'function') {
                 await Promise.race([Promise.resolve(_nat.authClearSession()).catch(function () {}), new Promise(function (r) { setTimeout(r, 1500); })]);
             }
         } catch (_) {}
-        try { localStorage.removeItem('kynecta_ever_authenticated'); localStorage.removeItem('kynecta_auth'); } catch (_) {}
+        wipeEverySessionTraceOnThisDevice();
         // Safety net: if the app shell did not take us to the landing page, go there ourselves.
         setTimeout(function () {
             try { (window.top || window).location.replace('/index.html?logout=1'); } catch (_) { window.location.replace('/index.html?logout=1'); }
-        }, 1200);
+        }, 400);
         
         isAuthenticated = false;
         clearSession();
