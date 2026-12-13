@@ -585,7 +585,11 @@ public class NecpraBlockActivity extends NecpraGameActivity {
         volatile boolean locked;
         boolean fitNeeded = true;
         float time, shake, camD = 22f, camShift, camLookZ, camLookY = 0f;
-        final float camEl = (float) Math.toRadians(60);
+        // FIX (block-puzzle-looks-like-a-small-box): at 60 degrees the far edge of the board was ~30% narrower than the tray
+        // in front of it, and the camera had to back off to fit the (wider) tray, so the whole board looked small and
+        // far away with empty bands on both sides. A steeper, more top-down angle removes most of that perspective
+        // shrink, which lets the board fill the screen width like other block-puzzle games.
+        final float camEl = (float) Math.toRadians(72);
 
         NecpraGl.Mesh cube, plate, tile, pad, disc, ring;
         NecpraGl.Particles burst = new NecpraGl.Particles(1500, 9f);
@@ -661,7 +665,7 @@ public class NecpraBlockActivity extends NecpraGameActivity {
         void fit(NecpraGl gl) {
             float topPx = topBarHeight() + dp(104), botPx = insetBottom + dp(92);
             float yTop = 1f - 2f * topPx / gl.height, yBot = -1f + 2f * botPx / gl.height;
-            float x0 = -5.6f, x1 = 5.6f, zN = TRAY_Z + 1.5f, zF = -5.5f;
+            float x0 = -5.5f, x1 = 5.5f, zN = TRAY_Z + 1.5f, zF = -5.5f;
             float[][] cs = {{x0, 0, zN}, {x1, 0, zN}, {x0, 0.7f, zF}, {x1, 0.7f, zF}, {x0, 0.7f, zN}, {x1, 0.7f, zN}};
             camLookZ = (zN + zF) / 2f;
             gl.ndcShiftY = 0;
@@ -678,7 +682,7 @@ public class NecpraBlockActivity extends NecpraGameActivity {
                     maxY = Math.max(maxY, p[1]);
                 }
                 camD = d;
-                if (maxX - minX <= 2f * 0.96f && (maxY - minY) <= (yTop - yBot) * 0.99f) {
+                if (maxX - minX <= 2f * 0.99f && (maxY - minY) <= (yTop - yBot) * 0.99f) {
                     camShift = (yTop + yBot) / 2f - (maxY + minY) / 2f;
                     break;
                 }
