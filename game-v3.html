@@ -195,7 +195,7 @@ button:active,.answer:active{transform:scale(.96)}
 #block .cell{border-radius:6px}
 #block .cell.filled{filter:saturate(1.25) brightness(1.08)}
 #block .piece i{filter:saturate(1.25) brightness(1.08)}
-#block .tray{height:132px}
+#block .tray{flex:1 0 160px;height:auto;min-height:160px;max-height:320px}
 #block .score{font-size:46px;letter-spacing:1px}
 @media(max-width:420px){#block .board,#block .tray,#block .block-dock{width:99vw}}
 /* Trivia: question and answers keep their size and stack downward */
@@ -391,7 +391,9 @@ function renderHold(){const h=$('blockHold');if(!h)return;h.innerHTML='';h.class
 function storeBlockPiece(el){if(!el||holdPiece){beep(180,.08,'square');toast(holdPiece?'HOLD is already occupied':'No piece to hold');return}holdPiece={shape:+el.dataset.shape,color:+el.dataset.color};el.remove();pieces=pieces.filter(x=>x!==el);renderHold();toast('Piece stored in HOLD');beep(650,.08);if(!pieces.length)newPieces()}
 function takeHoldPiece(){if(!holdPiece)return;const p=makePiece(shapes[holdPiece.shape],holdPiece.color);p.dataset.shape=holdPiece.shape;p.dataset.color=holdPiece.color;$('tray').appendChild(p);pieces.push(p);p.addEventListener('pointerdown',startDrag,{passive:false});holdPiece=null;renderHold();toast('Piece returned from HOLD');beep(620,.08)}
 function renderBlock(){let b=$('board');b.innerHTML='';for(let r=0;r<10;r++)for(let c=0;c<10;c++){let d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;if(board[r][c]>=0){d.classList.add('filled');d.style.background=`linear-gradient(145deg,#fff 0%,${bc[board[r][c]]} 14%,${bc[board[r][c]]} 58%,#6b1d00 100%)`;if(lastPlacedCells.has(r*10+c))d.classList.add('just-placed')}b.appendChild(d)}lastPlacedCells.clear();const target=$('blockTarget');if(target)target.textContent=blockClassic()?'∞':blockLevelTarget();}
-function makePiece(s,col){let mr=Math.max(...s.map(x=>x[0])),mc=Math.max(...s.map(x=>x[1])) ,cell=Math.max(30,Math.min(38,innerWidth*.085)),d=document.createElement('div');d.className='piece';d.dataset.cellSize=cell;d.style.gridTemplateColumns=`repeat(${mc+1},${cell}px)`;d.style.gridTemplateRows=`repeat(${mr+1},${cell}px)`;s.forEach(([r,c])=>{let x=document.createElement('i');x.style.gridRow=r+1;x.style.gridColumn=c+1;x.style.background=`linear-gradient(135deg,#fff9 0%,${bc[col]} 18%,${bc[col]} 62%,#0007 100%)`;d.appendChild(x)});return d}
+/* Every piece must be fully visible: each gets one third of the tray, so only large shapes are drawn smaller. */
+function blockPieceCell(rows,cols){const t=$('tray'),w=((t&&t.clientWidth)||Math.min(innerWidth*.99,680))/3-14,h=((t&&t.clientHeight)||160)-24,base=Math.max(30,Math.min(54,innerWidth*.085));return Math.floor(Math.min(base,(w-(cols-1)*4)/cols,(h-(rows-1)*4)/rows))}
+function makePiece(s,col){let mr=Math.max(...s.map(x=>x[0])),mc=Math.max(...s.map(x=>x[1])) ,cell=blockPieceCell(mr+1,mc+1),d=document.createElement('div');d.className='piece';d.dataset.cellSize=cell;d.style.gridTemplateColumns=`repeat(${mc+1},${cell}px)`;d.style.gridTemplateRows=`repeat(${mr+1},${cell}px)`;s.forEach(([r,c])=>{let x=document.createElement('i');x.style.gridRow=r+1;x.style.gridColumn=c+1;x.style.background=`linear-gradient(135deg,#fff9 0%,${bc[col]} 18%,${bc[col]} 62%,#0007 100%)`;d.appendChild(x)});return d}
 function can(s,r,c){return s.every(([dr,dc])=>r+dr>=0&&r+dr<10&&c+dc>=0&&c+dc<10&&board[r+dr][c+dc]<0)}
 function hasAnyBlockMove(){const trayMove=pieces.some(p=>{const s=shapes[+p.dataset.shape];for(let r=0;r<10;r++)for(let c=0;c<10;c++)if(can(s,r,c))return true;return false});if(trayMove)return true;if(holdPiece){const s=shapes[holdPiece.shape];for(let r=0;r<10;r++)for(let c=0;c<10;c++)if(can(s,r,c))return true}return false}
 /* FIX (BLOCK-PUZZLE-BLANK): newPieces()/triviaDifficultyTime() call gameDifficulty() but it was never defined anywhere, so initBlock threw and the board/tray stayed empty. Same storage key games-v4-enhancements.js uses for the Difficulty button. */
@@ -737,6 +739,6 @@ window.__necpraGamesBackup={pull,push,mine};
 <!-- FIX (GAMES SLOW TO SHOW): these two scripts used to be added by game.html only AFTER this whole page had finished loading (a second,
      sequential download step). They are part of this page now and load with it. Same files and versions; both already wait for the
      document themselves (readyState check), and game.html skips them because the ids below already exist. -->
-<script id="mood-v4-loader" src="/games-v4-enhancements.js?v=4.4" defer></script>
+<script id="mood-v4-loader" src="/games-v4-enhancements.js?v=4.5" defer></script>
 <script id="mood-arcade-v5" src="/games-commercial-v5.js?v=5.4" defer></script>
 </body></html>

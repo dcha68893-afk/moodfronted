@@ -26,6 +26,9 @@
     'unstable': ['The microphone keeps stopping. What I heard so far is kept.', 'Kipaza sauti kinaendelea kuzimika. Nilichosikia kimehifadhiwa.'],
     'offline-nopack': ['You are offline and this phone or browser has no offline speech recognition ready. Type your command below. For offline voice, download the offline language in your phone speech settings (Google voice typing), then try again.', 'Huna mtandao na simu au kivinjari hiki hakina utambuzi wa sauti bila intaneti. Andika amri hapa chini. Ili kutumia sauti bila mtandao, pakua lugha ya nje ya mtandao kwenye mipangilio ya sauti ya simu, kisha ujaribu tena.'],
     'busy': ['Voice is already listening.', 'Sauti tayari inasikiliza.'],
+    'service': ['The phone speech service is failing, so your words are not reaching the app. Update or enable Google (Speech Recognition and Synthesis) on your phone, then try again, or type below.', 'Huduma ya sauti ya simu inashindwa, kwa hivyo maneno yako hayafiki kwenye programu. Sasisha au washa huduma ya sauti ya Google, kisha jaribu tena, au andika hapa chini.'],
+    'no-sound': ['No speech reached the app. Check that the microphone is allowed for NECPRA and that no other app is using it, or type below.', 'Hakuna sauti iliyofika kwenye programu. Hakikisha NECPRA imeruhusiwa kutumia kipaza sauti na hakuna programu nyingine inayokitumia, au andika hapa chini.'],
+    'no-words': ['I heard sound but got no words back from the speech service. Check your internet and the voice language, then try again.', 'Nimesikia sauti lakini huduma ya utambuzi haikurudisha maneno. Angalia mtandao na lugha ya sauti, kisha jaribu tena.'],
     'generic': ['Voice recognition failed. What I heard so far is kept.', 'Utambuzi wa sauti umeshindwa. Nilichosikia kimehifadhiwa.']
   };
 
@@ -243,7 +246,7 @@
       id: uid(), mode: opts.mode === 'command' ? 'command' : 'dictation', lang: (flipNext && opts.mode === 'command' && !opts.lang && settings.lang === 'auto') ? (flipNext = false, otherLang()) : resolveLang(opts.lang),
       pauseMs: opts.pauseMs || (opts.mode === 'command' ? Math.min(settings.pauseMs, 2000) : settings.pauseMs), autoFinish: opts.autoFinish != null ? !!opts.autoFinish : (opts.mode === 'command'),
       segments: [], interim: '', startedAt: now(), lastActivity: now(), heard: false, restarts: 0, quickEnds: 0,
-      run: null, finishing: false, closed: false, timers: {}, netRetries: 0, provider: null, reason: null
+      faults: 0, run: null, finishing: false, closed: false, timers: {}, netRetries: 0, provider: null, reason: null
     };
     sess.promise = new Promise(function (res) { sess.resolve = res; });
     setState('requesting');
@@ -285,7 +288,7 @@
         var n = now(); t = stripReplay(sess.segments, t, n); // provider replay / cumulative result, not a repeat by the user
         if (!t) { emitText(); return; }
         sess.segments.push({ text: t, confidence: conf, uncertain: conf != null && conf < 0.5, at: n, alts: (t === rawT && alts && alts.length) ? alts.map(clean).filter(Boolean) : null });
-        sess.heard = true; sess.lastActivity = n; sess.netRetries = 0; persistRecovery(); emitText(); resetSilence(sess);
+        sess.heard = true; sess.lastActivity = n; sess.netRetries = 0; sess.faults = 0; persistRecovery(); emitText(); resetSilence(sess);
         emit('final', { text: t, confidence: conf, sessionId: sess.id });
         if (FINISH_RE.test(joinText(sess.segments, ''))) finish('voice-finish');
       },
@@ -303,6 +306,8 @@
           var offline = root.navigator && root.navigator.onLine === false;
           if (offline || ++sess.netRetries > 2) return close(fail(offline ? 'offline' : 'network', sess, true));
         }
+        // A failing recogniser used to be restarted silently until the idle limit, then reported as "no speech".
+        if (code === 'generic' && !sess.heard && ++sess.faults >= 3) return close(fail('service', sess, true));
         if (now() - began < 500) { if (++sess.quickEnds >= 5) return close(fail('unstable', sess, true)); } else sess.quickEnds = 0;
         if (++sess.restarts > MAX_RESTARTS) return close(done(sess, 'session-limit'));
         root.setTimeout(function () { startRun(sess); }, code === 'network' ? 800 : 150); // seamless continuation: earlier words stay in sess.segments
@@ -345,7 +350,7 @@
   function done(sess, reason) {
     var r = build(sess, { ok: true, reason: reason || sess.reason || 'finish' });
     if (r.reason === 'cancelled') r.ok = false;
-    if (!r.transcript && r.reason !== 'cancelled') { r.ok = false; r.reason = 'no-speech'; }
+    if (!r.transcript && r.reason !== 'cancelled') { r.ok = false; r.reason = 'no-speech'; r.message = msg(sess.heard ? 'no-words' : 'no-sound', sess.lang); }
     if (r.ok) removeKey('sessionStorage', RECOVERY_KEY);
     return r;
   }
