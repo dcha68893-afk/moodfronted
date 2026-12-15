@@ -549,13 +549,31 @@ public class NecpraNativePlugin extends Plugin {
                     speechCancelled = false;
                     speechRec = SpeechRecognizer.createSpeechRecognizer(getContext());
                     speechRec.setRecognitionListener(new RecognitionListener() {
-                        @Override public void onReadyForSpeech(Bundle params) { speechState("started"); }
-                        @Override public void onBeginningOfSpeech() { notifyListeners("speechSpeech", new JSObject()); }
+                        // Some Android speech-service implementations do not reliably deliver
+                        // onReadyForSpeech before the first speech callback. Treat the first real
+                        // recognizer callback as readiness so the JS startup watchdog cannot expire
+                        // while the recognizer is already capturing the user's voice.
+                        private boolean readySent = false;
+                        private void signalReady() {
+                            if (!readySent) {
+                                readySent = true;
+                                speechState("started");
+                            }
+                        }
+                        @Override public void onReadyForSpeech(Bundle params) { signalReady(); }
+                        @Override public void onBeginningOfSpeech() {
+                            signalReady();
+                            notifyListeners("speechSpeech", new JSObject());
+                        }
                         @Override public void onRmsChanged(float rmsdB) { }
                         @Override public void onBufferReceived(byte[] buffer) { }
                         @Override public void onEndOfSpeech() { }
-                        @Override public void onPartialResults(Bundle b) { notifyListeners("speechPartial", speechMatches(b)); }
+                        @Override public void onPartialResults(Bundle b) {
+                            signalReady();
+                            notifyListeners("speechPartial", speechMatches(b));
+                        }
                         @Override public void onResults(Bundle b) {
+                            signalReady();
                             notifyListeners("speechFinal", speechMatches(b));
                             speechState("stopped");
                         }

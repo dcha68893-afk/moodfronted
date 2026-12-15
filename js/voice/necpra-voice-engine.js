@@ -192,9 +192,9 @@
           start: function () {
             Promise.all([
               P.addListener('speechState', function (d) { if (d && d.status === 'started') cb.audio(); else if (d && d.status === 'stopped') finishRun(); }),
-              P.addListener('speechSpeech', function () { cb.activity(); }),
-              P.addListener('speechPartial', function (d) { var t = d && d.matches && d.matches[0]; if (t != null) { last = t; lastAlts = (d.matches || []).slice(1, 5); cb.interim(t); } }),
-              P.addListener('speechFinal', function (d) { var m = (d && d.matches) || []; if (m[0]) { gotFinal = true; last = ''; cb.final(m[0], null, m.slice(1, 5)); } }),
+              P.addListener('speechSpeech', function () { cb.audio(); cb.activity(); }),
+              P.addListener('speechPartial', function (d) { cb.audio(); var t = d && d.matches && d.matches[0]; if (t != null) { last = t; lastAlts = (d.matches || []).slice(1, 5); cb.interim(t); } }),
+              P.addListener('speechFinal', function (d) { cb.audio(); var m = (d && d.matches) || []; if (m[0]) { gotFinal = true; last = ''; cb.final(m[0], null, m.slice(1, 5)); } }),
               P.addListener('speechError', function (d) { cb.error(d && d.error || 'generic'); })
             ]).then(function (s) { subs = s; return P.speechStart({ language: cfg.lang }); })
               .catch(function (e) { ended = true; cb.error(/permission/i.test(String(e && e.message)) ? 'not-allowed' : 'generic'); cb.end(); });
