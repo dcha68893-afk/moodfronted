@@ -565,8 +565,12 @@ public class NecpraNativePlugin extends Plugin {
                             signalReady();
                             notifyListeners("speechSpeech", new JSObject());
                         }
-                        @Override public void onRmsChanged(float rmsdB) { }
-                        @Override public void onBufferReceived(byte[] buffer) { }
+                        // Some recognition services omit onReadyForSpeech but still deliver
+                        // audio-level/buffer callbacks once the microphone is live. Treat either
+                        // callback as readiness so the JS startup watchdog does not falsely report
+                        // that the assistant cannot hear the user.
+                        @Override public void onRmsChanged(float rmsdB) { signalReady(); }
+                        @Override public void onBufferReceived(byte[] buffer) { signalReady(); }
                         @Override public void onEndOfSpeech() { }
                         @Override public void onPartialResults(Bundle b) {
                             signalReady();
