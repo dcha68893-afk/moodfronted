@@ -590,6 +590,8 @@ public class NecpraNativePlugin extends Plugin {
                     Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                    // Prefer the downloaded on-device speech model when NECPRA is offline.
+                    i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, call.getBoolean("preferOffline", false));
                     i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                     i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
                     i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());

@@ -180,7 +180,7 @@
     return {
       name: 'necpra-native-speech',
       available: function () { var P = plugin(); return (P && typeof P.speechAvailable === 'function') ? P.speechAvailable().then(function (r) { return !!(r && r.available); }, function () { return false; }) : Promise.resolve(false); },
-      ensurePermission: function () { return plugin().speechPermission().then(function (r) { return !!(r && r.granted); }, function () { return false; }); },
+      ensurePermission: function () { var P = plugin(); if (!P || typeof P.speechPermission !== 'function') return Promise.resolve(false); return P.speechPermission().then(function (r) { return !!(r && r.granted); }, function () { return false; }); },
       createRun: function (cfg, cb) {
         var P = plugin(), last = '', lastAlts = [], ended = false, subs = [], gotFinal = false;
         function finishRun() {
@@ -196,7 +196,7 @@
               P.addListener('speechPartial', function (d) { cb.audio(); var t = d && d.matches && d.matches[0]; if (t != null) { last = t; lastAlts = (d.matches || []).slice(1, 5); cb.interim(t); } }),
               P.addListener('speechFinal', function (d) { cb.audio(); var m = (d && d.matches) || []; if (m[0]) { gotFinal = true; last = ''; cb.final(m[0], null, m.slice(1, 5)); } }),
               P.addListener('speechError', function (d) { cb.error(d && d.error || 'generic'); })
-            ]).then(function (s) { subs = s; return P.speechStart({ language: cfg.lang }); })
+            ]).then(function (s) { subs = s; return P.speechStart({ language: cfg.lang, preferOffline: !!cfg.preferOffline }); })
               .catch(function (e) { ended = true; cb.error(/permission/i.test(String(e && e.message)) ? 'not-allowed' : 'generic'); cb.end(); });
           },
           stop: function () { P.speechStop().catch(function () {}); },
@@ -313,7 +313,7 @@
         root.setTimeout(function () { startRun(sess); }, code === 'network' ? 800 : 150); // seamless continuation: earlier words stay in sess.segments
       }
     };
-    try { run = sess.run = sess.provider.createRun({ lang: sess.lang, local: !!sess.local }, cb); run.start(); }
+    try { run = sess.run = sess.provider.createRun({ lang: sess.lang, local: !!sess.local, preferOffline: root.navigator && root.navigator.onLine === false }, cb); run.start(); }
     catch (e) { sess.run = null; close(fail('generic', sess, true)); }
   }
 
