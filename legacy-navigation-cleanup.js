@@ -11,7 +11,7 @@
     root.querySelectorAll('header, nav, [role="navigation"], #landingScreen, #authPanel, .landing-screen').forEach(el => scopes.push(el));
     scopes.forEach(scope => {
       scope.querySelectorAll('a, button, [role="button"], [data-page], [data-module]').forEach(el => {
-        const label = (el.getAttribute('aria-label') || el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+        const label = (el.getAttribute('aria-label') || el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
         const href = el.getAttribute('href') || el.getAttribute('data-href') || '';
         const route = (el.getAttribute('data-page') || '') + ' ' + (el.getAttribute('data-module') || '');
         if (LEGACY.test(label) || HREF.test(href) || HREF.test(route)) el.remove();
