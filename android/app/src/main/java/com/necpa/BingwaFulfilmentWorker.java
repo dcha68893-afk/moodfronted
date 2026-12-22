@@ -45,8 +45,10 @@ public final class BingwaFulfilmentWorker extends Worker {
         try {
             JSONObject claim=new JSONObject();claim.put("workerId",Build.MODEL+"-"+Build.DEVICE);
             JSONObject order=post(base+"/api/airtime/worker/claim",token,claim);
-            if(order==null||!order.has("transaction")) return Result.success();
-            JSONObject t=order.getJSONObject("transaction");
+            if(order==null) return Result.success();
+            JSONObject data=order.optJSONObject("data");
+            JSONObject t=data==null?null:data.optJSONObject("transaction");
+            if(t==null)return Result.success();
             String phone=t.optString("recipientPhone","").replace("+","");
             String amount=t.optString("faceValue","");
             String code=template.replace("{phone}",phone).replace("{amount}",amount);
