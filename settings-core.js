@@ -14,9 +14,13 @@ function __isValidSession(session) {
   const userId = session.userId;
   if (userId === undefined || userId === null) return false;
   if (userId === 'user' || userId === 'default' || userId === '' || userId === 'null' || userId === 'undefined') return false;
-  // Accept both number and numeric string (e.g. "42" or 42)
-  if (typeof userId === 'number' && (isNaN(userId) || userId === 0)) return false;
-  if (typeof userId === 'string' && (isNaN(Number(userId)) || Number(userId) === 0)) return false;
+  // User IDs may be numeric, UUIDs, or opaque provider identifiers.
+  // Requiring Number(userId) rejected valid UUID/string IDs and caused the
+  // Settings iframe to ignore PARENT_READY, remain unauthenticated, and fail
+  // its first protected requests. Accept any non-empty string or finite
+  // non-zero number; never accept placeholder identities.
+  if (typeof userId === 'number' && (!Number.isFinite(userId) || userId === 0)) return false;
+  if (typeof userId === 'string' && !userId.trim()) return false;
   if (typeof userId !== 'number' && typeof userId !== 'string') return false;
 
   return true;
