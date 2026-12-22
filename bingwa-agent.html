@@ -17,7 +17,7 @@
     const bases=[window.__getApiOrigin&&window.__getApiOrigin(),window.API_BASE_URL,'https://nexorah-xnv6.onrender.com'].filter(Boolean);
     let response=null;
     for(const base of bases){
-      try { response=await fetch(String(base).replace(/\\/$/,'').replace(/\\/api$/,'')+'/api/admin/problem-reports?limit=1',{headers:{Authorization:'Bearer '+token}}); if(response.status!==404) break; } catch(_){}
+      try { let b=String(base); if(b.endsWith('/api/')) b=b.slice(0,-5); else if(b.endsWith('/api')) b=b.slice(0,-4); b=b.replaceAll(' ',''); response=await fetch(b+'/api/admin/problem-reports?limit=1',{headers:{Authorization:'Bearer '+token}}); if(response.status!==404) break; } catch(_){}
     }
     if(!response||!response.ok){show(response&&response.status===403?'This account does not have administrator permission.':'Could not verify admin access. Sign in again and open this page from the Admin dashboard.');return;}
     gate.style.display='none';document.getElementById('agentApp').style.display='block';
