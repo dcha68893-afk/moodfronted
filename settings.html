@@ -1,6 +1,69 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><script src="/session-restore.js"></script><script src="/app-protect.js"></script>
+<script>
+/* Settings runs inside the authenticated app shell. The shell may keep its
+   current access token in the runtime/native session coordinator rather than
+   localStorage. Settings' legacy API helper reads storage, so explicitly
+   hydrate this same-origin child from the parent session before its modules
+   make authenticated requests. Never accept session messages from another
+   origin or another window. */
+(function () {
+  'use strict';
+  function applySession(data) {
+    if (!data || typeof data !== 'object') return false;
+    var session = data.session || data.payload?.session || data.payload || data;
+    var token = session && (session.token || session.accessToken);
+    if (typeof token !== 'string' || token.length < 20) return false;
+    var user = session.user || data.user || data.payload?.user || null;
+    try {
+      localStorage.setItem('accessToken', token);
+      localStorage.setItem('authToken', token);
+      localStorage.setItem('token', token);
+      if (user && typeof user === 'object') {
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        localStorage.setItem('user', JSON.stringify(user));
+      }
+      window.__MODULE_SESSION_ACTIVE__ = true;
+      window.__MODULE_STATE__ = 'ACTIVE';
+      window.__PARENT_READY__ = true;
+      window.dispatchEvent(new CustomEvent('necpra:session-ready', { detail: { user: user } }));
+      return true;
+    } catch (_) { return false; }
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    var data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.target && data.target !== 'settings') return;
+    if (data.type === 'SESSION_DATA' || data.type === 'AUTH_READY' || data.type === 'PARENT_READY') {
+      applySession(data);
+    }
+  });
+  function requestParentSession() {
+    if (window.parent === window) return;
+    try {
+      window.parent.postMessage({
+        type: 'REQUEST_SESSION',
+        module: 'settings',
+        source: 'settings',
+        target: 'parent',
+        timestamp: Date.now()
+      }, window.location.origin);
+    } catch (_) {}
+    try {
+      var parentSession = window.parent.__PARENT_SESSION__ || window.parent.AUTH_SESSION;
+      if (parentSession) applySession(parentSession);
+    } catch (_) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', requestParentSession, { once: true });
+  } else {
+    requestParentSession();
+  }
+  window.addEventListener('pageshow', requestParentSession);
+})();
+</script>
 <!-- FIX: load the shared runtime-config-driven config.js before anything
      hardcodes the backend origin here — see chat.html for the full
      explanation of why a literal in this spot breaks under the build. -->
