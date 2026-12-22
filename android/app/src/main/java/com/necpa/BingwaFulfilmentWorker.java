@@ -18,6 +18,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +60,7 @@ public final class BingwaFulfilmentWorker extends Worker {
             }
             SubscriptionManager sm=(SubscriptionManager)getApplicationContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
             List<SubscriptionInfo> sims=sm.getActiveSubscriptionInfoList();
+            if(sims!=null) Collections.sort(sims,Comparator.comparingInt(SubscriptionInfo::getSimSlotIndex));
             if(sims==null||sims.isEmpty()){report(base,token,t.optString("id"),"uncertain","No active SIM");return Result.success();}
             // SIM 1 is the first active subscription in Android's ordered subscription list.
             TelephonyManager tm=((TelephonyManager)getApplicationContext().getSystemService(Context.TELEPHONY_SERVICE)).createForSubscriptionId(sims.get(0).getSubscriptionId());
@@ -66,12 +69,12 @@ public final class BingwaFulfilmentWorker extends Worker {
                 @Override public void onReceiveUssdResponse(TelephonyManager m,String request,String text){response[0]=text;latch.countDown();}
                 @Override public void onReceiveUssdResponseFailed(TelephonyManager m,String request,int code){error[0]=new IOException("USSD failed: "+code);latch.countDown();}
             },new android.os.Handler(android.os.Looper.getMainLooper()));
-            if(!latch.await(75,TimeUnit.SECONDS)){report(base,token,t.optString("id"),"uncertain","USSD timed out; manual review required");return Result.success();}
+            if(!latch.await(75,TimeUnit.SECONDS)){if(!report(base,token,t.optString("id"),"uncertain","USSD timed out; manual review required"))return Result.retry();return Result.success();}
             String text=response[0]==null?"":response[0];
             if(error[0]!=null||!text.toLowerCase().contains(confirmation.toLowerCase())){
-                report(base,token,t.optString("id"),"uncertain",text.isEmpty()?"No USSD response":text);return Result.success();
+                if(!report(base,token,t.optString("id"),"uncertain",text.isEmpty()?"No USSD response":text))return Result.retry();return Result.success();
             }
-            report(base,token,t.optString("id"),"delivered",text);
+            if(!report(base,token,t.optString("id"),"delivered",text))return Result.retry();
             return Result.success();
         } catch(Exception e){return Result.retry();}
     }
