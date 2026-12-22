@@ -35,7 +35,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
             getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         } catch (Exception ignored) {}
 
-        registerPlugin(NecpraNativePlugin.class);
+        registerPlugin(NecpraNativePlugin.class);\n        registerPlugin(BingwaWorkerPlugin.class);
         registerPlugin(NecpraNotifyPlugin.class);
         registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
         super.onCreate(savedInstanceState);
