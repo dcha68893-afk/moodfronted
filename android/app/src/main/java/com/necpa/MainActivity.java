@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         } catch (Exception ignored) {}
 
         registerPlugin(NecpraNativePlugin.class);
+        registerPlugin(BingwaWorkerPlugin.class);
         registerPlugin(NecpraNotifyPlugin.class);
         registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
         super.onCreate(savedInstanceState);

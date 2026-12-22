@@ -29,13 +29,7 @@ const api=async(method,path,body)=>{
 };
 const css=()=>{if(document.getElementById('digitalServicesCss'))return;const s=document.createElement('style');s.id='digitalServicesCss';s.textContent='.dsvc{padding:12px;max-width:760px;margin:0 auto;box-sizing:border-box}.dsvc *{box-sizing:border-box}.dsvc-hero{position:relative;overflow:hidden;border-radius:22px;padding:20px;margin-bottom:14px;background:linear-gradient(135deg,#0d47a1,#1565c0 48%,#00a8e8);color:#fff}.dsvc-kicker{font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.85}.dsvc-title{font-size:24px;font-weight:900;margin:4px 0}.dsvc-sub{font-size:12px;line-height:1.5;opacity:.92}.dsvc-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}.dsvc-nav button{border:1px solid #e5e7eb;background:#fff;border-radius:13px;padding:10px 5px;font-weight:900;font-size:11px;color:#344054}.dsvc-nav button.active{background:#0d47a1;color:#fff;border-color:#0d47a1}.dsvc-card{background:#fff;border:1px solid #e8eaee;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 3px 14px rgba(16,24,40,.05)}.dsvc-section-title{font-size:18px;font-weight:900;margin:0 0 4px}.dsvc-section-sub{font-size:11px;color:#667085;line-height:1.45}.dsvc-label{display:block;font-size:12px;font-weight:800;color:#344054;margin:12px 0 5px}.dsvc-input{width:100%;padding:13px;border:1px solid #d9dee7;border-radius:12px;background:#fff;font:inherit}.dsvc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.dsvc-product{position:relative;border:1px solid #dfe3e8;border-radius:14px;background:#fff;padding:12px;text-align:left;min-height:78px}.dsvc-product strong{display:block;font-size:16px}.dsvc-product small{display:block;color:#667085;margin-top:3px}.dsvc-product b{display:block;margin-top:7px;font-size:13px}.dsvc-product.sel{border:2px solid #0d47a1;background:#eef6ff;padding:11px}.dsvc-badge{position:absolute;right:7px;top:7px;font-size:8px;font-weight:900;text-transform:uppercase;background:#e8f1ff;color:#0d47a1;border-radius:8px;padding:3px 5px}.dsvc-btn{width:100%;border:0;border-radius:13px;background:#0d47a1;color:#fff;padding:14px;font-weight:900;font-size:14px;margin-top:12px}.dsvc-btn:disabled{opacity:.5}.dsvc-note{font-size:11px;color:#667085;line-height:1.45;margin-top:8px}.dsvc-alert{border-radius:13px;padding:11px;background:#fff7e6;color:#8a4b00;font-size:11px;line-height:1.45;margin-top:10px}.dsvc-soon{opacity:.62}.dsvc-status{text-align:center;padding:26px 10px}.dsvc-spin{font-size:28px;margin-bottom:8px}.dsvc-success{color:#087443;font-weight:900}.dsvc-fail{color:#b42318;font-weight:900}.dsvc-pending{color:#a15c00;font-weight:900}.dsvc-hrow{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #edf0f3;font-size:12px}.dsvc-hrow:last-child{border-bottom:0}.dsvc-source{font-size:10px;color:#98a2b3;text-align:center;margin:12px 0}@media(max-width:480px){.dsvc-grid{grid-template-columns:repeat(2,1fr)}.dsvc-nav{grid-template-columns:repeat(2,1fr)}}';document.head.appendChild(s)};
 let cfg=null,tab='home';
-const DATA_CATALOG=[
-  {id:'saf-50mb-day',label:'50 MB',validity:'24 hrs',unit:'MB',quantity:50,cost:10,badge:'Starter'},
-  {id:'saf-100mb-day',label:'100 MB',validity:'24 hrs',unit:'MB',quantity:100,cost:20,badge:'Popular'},
-  {id:'saf-250mb-day',label:'250 MB',validity:'24 hrs',unit:'MB',quantity:250,cost:50,badge:'Best value'},
-  {id:'saf-500mb-day',label:'500 MB',validity:'24 hrs',unit:'MB',quantity:500,cost:100,badge:'Heavy use'},
-  {id:'saf-1gb-week',label:'1 GB',validity:'7 days',unit:'GB',quantity:1,cost:205,badge:'Weekly'}
-];
+let DATA_CATALOG=[];
 const AIRTIME_AMOUNTS=[10,20,50,100,200,500,1000,2000,5000];
 let selectedAirtime=null,selectedData=null;
 // FIX: loadConfig() was called by renderBody() but never defined anywhere, so every tab (Overview, Airtime,
@@ -53,11 +47,16 @@ async function loadConfig(force){
   try{
     if(navigator.onLine===false)throw Object.assign(new Error('Offline'),{offlineBlocked:true});
     const r=await api('GET','/airtime/config');
-    cfg=(r&&r.data)||r||{};store.set(CFG_KEY,cfg);
+    cfg=(r&&r.data)||r||{};
+    const catalogResponse=await api('GET','/airtime/catalog');
+    const products=catalogResponse?.data?.products||[];
+    DATA_CATALOG=products.filter(p=>p.network==='safaricom').map(p=>({id:p.sku,label:p.name,validity:p.validity,unit:p.unit,quantity:p.quantity,cost:Number(p.costPrice),sellPrice:Number(p.sellPrice),badge:'Available'}));
+    store.set(CFG_KEY,{...cfg,dataCatalog:DATA_CATALOG});
   }catch(e){
     if(!noNet(e))throw e;
     const s=store.get(CFG_KEY,null);
-    cfg=s?{...s,offline:true,saved:true}:{airtime:{enabled:true},data:{},offline:true,saved:false};
+    cfg=s?{...s,offline:true,saved:true}:{airtime:{enabled:false,profitKes:2},data:{enabled:false},offline:true,saved:false};
+    DATA_CATALOG=Array.isArray(s?.dataCatalog)?s.dataCatalog:[];
   }
   return cfg;
 }
@@ -95,8 +94,8 @@ function prompted(container,r){
   body.innerHTML='<div class="dsvc-card dsvc-status"><div class="dsvc-spin">📲</div><b>M-Pesa prompt sent</b><p class="dsvc-note">'+esc(r.data.customerMessage||'Enter your M-Pesa PIN on your phone.')+'</p><p class="dsvc-note">Transaction: '+esc(tx.id)+'</p><div id="dsvcPoll">Waiting for payment…</div></div>';
   poll(container,tx.id);
 }
-const markupPercent=()=>Math.max(0,Number(cfg?.airtime?.markupPercent||0));
-const customerPrice=n=>Math.round(Number(n)*(1+markupPercent()/100)*100)/100;
+const profitKes=()=>Math.max(0,Number(cfg?.airtime?.profitKes??2));
+const customerPrice=n=>Math.round((Number(n)+profitKes())*100)/100;
 const priceLabel=n=>customerPrice(n)===Number(n)?'KES '+Number(n).toFixed(2):'Pay KES '+customerPrice(n).toFixed(2);
 function shell(container,opts){
   opts=opts||{};tab=(opts.tab==='airtime'||opts.tab==='data'||opts.tab==='history')?opts.tab:'home';css();
@@ -142,7 +141,7 @@ document.addEventListener('change',function(e){if(e.target&&e.target.id==='dsvcP
 async function airtimeView(container,c){
   const body=container.querySelector('#dsvcBody');if(!c.airtime?.enabled&&!c.offline){body.innerHTML='<div class="dsvc-card dsvc-status"><b>Airtime is unavailable.</b><div class="dsvc-note">The provider credentials are not configured on the backend.</div></div>';return}
   selectedAirtime=null;
-  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📱 Airtime</div><div class="dsvc-section-sub">Send airtime directly to a Kenyan mobile number.</div>'+phoneField()+'<label class="dsvc-label">Choose airtime</label><div class="dsvc-grid">'+AIRTIME_AMOUNTS.map(x=>'<button class="dsvc-product" data-amount="'+x+'"><strong>KES '+x+'</strong><small>Receive airtime</small><b>'+priceLabel(x)+'</b></button>').join('')+'</div><label class="dsvc-label">Custom amount</label><input id="dsvcAmount" class="dsvc-input" inputmode="decimal" placeholder="KES 10 – KES 10,000"><div class="dsvc-note">Kenya Airtime API limit: KES 10 minimum, KES 10,000 maximum.'+(markupPercent()?' Marketplace markup: '+markupPercent()+'%.':'')+'</div><button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button><div id="dsvcMsg" class="dsvc-note"></div></div>'+(c.offline?ussd('airtime'):'');
+  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📱 Airtime</div><div class="dsvc-section-sub">Send airtime directly to a Kenyan mobile number.</div>'+phoneField()+'<label class="dsvc-label">Choose airtime</label><div class="dsvc-grid">'+AIRTIME_AMOUNTS.map(x=>'<button class="dsvc-product" data-amount="'+x+'"><strong>KES '+x+'</strong><small>Receive airtime</small><b>'+priceLabel(x)+'</b></button>').join('')+'</div><label class="dsvc-label">Custom amount</label><input id="dsvcAmount" class="dsvc-input" inputmode="decimal" placeholder="KES 10 – KES 10,000"><div class="dsvc-note">Kenya Airtime API limit: KES 10 minimum, KES 10,000 maximum.'+' Includes KES '+profitKes().toFixed(2)+' NECPRA profit.'+'</div><button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button><div id="dsvcMsg" class="dsvc-note"></div></div>'+(c.offline?ussd('airtime'):'');
   body.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{selectedAirtime=Number(b.dataset.amount);body.querySelector('#dsvcAmount').value=selectedAirtime;body.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('sel',x===b))});
   body.querySelector('#dsvcAmount').oninput=e=>{selectedAirtime=Number(e.target.value);body.querySelectorAll('[data-amount]').forEach(x=>x.classList.remove('sel'))};
   body.querySelector('#dsvcBuy').onclick=()=>purchase(container,{serviceType:'airtime',amount:selectedAirtime,phone:body.querySelector('#dsvcPhone').value});
@@ -150,12 +149,12 @@ async function airtimeView(container,c){
 async function dataView(container,c){
   const body=container.querySelector('#dsvcBody');selectedData=null;
   // Offline with nothing saved we do not know whether delivery is on: allow saving, the server decides at payment time.
-  const on=!!c.data?.enabled||(c.offline&&!c.saved),pick=on||c.offline;
-  const cards=DATA_CATALOG.map(p=>'<button class="dsvc-product '+(pick?'':'dsvc-soon')+'" data-data-id="'+p.id+'" '+(pick?'':'disabled')+'><span class="dsvc-badge">'+p.badge+'</span><strong>'+p.label+'</strong><small>'+p.validity+' · Safaricom</small><b>'+(c.offline&&!c.saved?'About KES ':'Pay KES ')+customerPrice(p.cost).toFixed(2)+'</b></button>').join('');
+  const on=!!c.data?.enabled,pick=DATA_CATALOG.length>0;
+  const cards=DATA_CATALOG.map(p=>'<button class="dsvc-product" data-data-id="'+esc(p.id)+'"><span class="dsvc-badge">'+esc(p.badge)+'</span><strong>'+esc(p.label)+'</strong><small>'+esc(p.validity)+' · Safaricom</small><b>Pay KES '+Number(p.sellPrice??customerPrice(p.cost)).toFixed(2)+'</b></button>').join('')||'<div class="dsvc-alert">No data products are currently available. Please reconnect or try again later.</div>';
   body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Data bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+((on||c.offline)?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Africa\'s Talking mobile data is activated.</div>')+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Provider package availability and cost are controlled by Africa\'s Talking. Necpra marks delivery successful only after the provider callback.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: Africa\'s Talking Kenya Mobile Data</div>';
   body.querySelectorAll('[data-data-id]').forEach(b=>b.onclick=()=>{selectedData=DATA_CATALOG.find(x=>x.id===b.dataset.dataId)||null;body.querySelectorAll('[data-data-id]').forEach(x=>x.classList.toggle('sel',x===b))});
-  if(!on&&!c.offline)return;
-  body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData){body.querySelector('#dsvcMsg').textContent='Choose a package first.';return}purchase(container,{serviceType:'data',amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value,bundleName:'Safaricom '+selectedData.label+' '+selectedData.validity,quantity:selectedData.quantity,unit:selectedData.unit,validity:selectedData.validity==='7 days'?'Week':'Day'});};
+  if(!on)return;
+  body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData){body.querySelector('#dsvcMsg').textContent='Choose a package first.';return}purchase(container,{serviceType:'data',sku:selectedData.id,amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value});};
 }
 async function purchase(container,p){
   const body=container.querySelector('#dsvcBody'),btn=body.querySelector('#dsvcBuy'),msg=body.querySelector('#dsvcMsg');
