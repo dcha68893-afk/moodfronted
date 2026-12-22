@@ -62,9 +62,11 @@ public final class BingwaFulfilmentWorker extends Worker {
             SubscriptionManager sm=(SubscriptionManager)getApplicationContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
             List<SubscriptionInfo> sims=sm.getActiveSubscriptionInfoList();
             if(sims!=null) Collections.sort(sims,Comparator.comparingInt(SubscriptionInfo::getSimSlotIndex));
-            if(sims==null||sims.isEmpty()){report(base,token,workerId,t.optString("id"),"uncertain","No active SIM");return Result.success();}
-            // SIM 1 is the first active subscription in Android's ordered subscription list.
-            TelephonyManager tm=((TelephonyManager)getApplicationContext().getSystemService(Context.TELEPHONY_SERVICE)).createForSubscriptionId(sims.get(0).getSubscriptionId());
+            SubscriptionInfo agentSim=null;
+            if(sims!=null) for(SubscriptionInfo sim:sims) if(sim.getSimSlotIndex()==0){agentSim=sim;break;}
+            if(agentSim==null){report(base,token,workerId,t.optString("id"),"uncertain","Configured agent SIM 1 is not active; no USSD was sent");return Result.success();}
+            // Never fall back to SIM 2: the Bingwa agent line is configured for physical slot 1.
+            TelephonyManager tm=((TelephonyManager)getApplicationContext().getSystemService(Context.TELEPHONY_SERVICE)).createForSubscriptionId(agentSim.getSubscriptionId());
             CountDownLatch latch=new CountDownLatch(1);final String[] response={null};final Throwable[] error={null};
             tm.sendUssdRequest(code,new TelephonyManager.UssdResponseCallback(){
                 @Override public void onReceiveUssdResponse(TelephonyManager m,String request,String text){response[0]=text;latch.countDown();}
