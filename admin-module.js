@@ -386,6 +386,7 @@ const ADMIN_GROUPS_ALL = [
         ['admin-notify',   '🔔', 'Notify Users'],
     ]},
     { title: 'Insights & System', items: [
+        ['admin-bingwa', '📲', 'Bingwa Fulfilment'],
         ['admin-analytics','📈', 'Analytics'],
         ['admin-settings', '⚙️', 'Settings'],
         ['admin-audit',    '📋', 'Audit Log'],
@@ -417,6 +418,17 @@ function _groupsHtml(badges) {
 // ══════════════════════════════════════════════════════════════════════════════
 // 1. ADMIN DASHBOARD
 // ══════════════════════════════════════════════════════════════════════════════
+function renderAdminBingwa(container) {
+    if (!_isAdmin()) { container.innerHTML = _pageShell('Bingwa Fulfilment', _noAccess()); return; }
+    container.innerHTML = _pageShell('Bingwa Fulfilment', `
+      <div class="adm-section">
+        <div class="adm-section-title">Bingwa Agent Console</div>
+        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Manage paid airtime and bundle orders using the registered NECPRA Android agent phone. This feature is visible only to administrators.</p>
+        <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.parent.location.href='/bingwa-agent.html'">Open Bingwa Agent Console ↗</button>
+        <p style="font-size:11px;line-height:1.5;color:var(--adm-muted);margin-top:10px">The console must be opened inside the installed NECPRA Android app for its secure phone plugin. USSD purchase steps remain operator-assisted; never enter an M-PESA PIN in NECPRA.</p>
+      </div>`);
+}
+ 
 async function renderAdminDashboard(container) {
     if (!_isAdmin()) { container.innerHTML = _pageShell('Admin Panel', _noAccess()); return; }
     if (HIDE_MARKETPLACE_ADMIN) { // marketplace KPIs/revenue are hidden for now: just the remaining admin tools
@@ -1430,6 +1442,7 @@ window._admRecvDecide = async (id, approve) => {
 const HOME = 'admin-dashboard';
 const ADMIN_ROUTES = {
     'admin-dashboard':  renderAdminDashboard,
+    'admin-bingwa':      renderAdminBingwa,
     'admin-products':   renderAdminProducts,
     'admin-approval':   renderAdminProducts,
     'admin-sellers':    renderAdminSellers,
