@@ -3044,6 +3044,12 @@
             // Admin module + Settings module (the Admin entry now lives inside Settings)
             ['adminIframe', 'settingsIframe'].forEach(function (frameId) {
                 const f = document.getElementById(frameId);
+                // Preload Admin only after the server has verified this account as admin.
+                // It remains hidden; the first tap no longer pays the iframe/script boot cost.
+                if (frameId === 'adminIframe' && f && isVerified && isAdmin && !f.getAttribute('src')) {
+                    const src = f.getAttribute('data-src');
+                    if (src) f.setAttribute('src', src);
+                }
                 if (f && f.getAttribute('src') && f.contentWindow && isVerified) {
                     try {
                         f.contentWindow.postMessage({
