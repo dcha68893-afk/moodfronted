@@ -362,7 +362,7 @@ function _noAccess() {
 // reviews, support, notify, analytics, settings, audit log) back. Nothing was deleted; they are only removed from the menu/routes.
 const HIDE_MARKETPLACE_ADMIN = true;
 const MARKETPLACE_ADMIN_PAGES = ['admin-products', 'admin-approval', 'admin-reviews', 'admin-tickets', 'admin-support', 'admin-sellers', 'admin-buyers',
-    'admin-orders', 'admin-returns', 'admin-payouts', 'admin-coupons', 'admin-flash', 'admin-notify', 'admin-analytics', 'admin-settings', 'admin-audit'];
+    'admin-orders', 'admin-returns', 'admin-payouts', 'admin-coupons', 'admin-flash', 'admin-notify', 'admin-analytics', 'admin-audit'];
 
 // ─── Feature map (single source of truth for the dashboard + quick-nav strip) ──
 const ADMIN_GROUPS_ALL = [
@@ -387,7 +387,6 @@ const ADMIN_GROUPS_ALL = [
         ['admin-notify',   '🔔', 'Notify Users'],
     ]},
     { title: 'Insights & System', items: [
-        ['admin-bingwa', '📲', 'Bingwa Fulfilment'],
         ['admin-analytics','📈', 'Analytics'],
         ['admin-settings', '⚙️', 'Settings'],
         ['admin-audit',    '📋', 'Audit Log'],
@@ -1150,9 +1149,34 @@ async function renderAdminSettings(container) {
     if(!_isAdmin()){container.innerHTML=_pageShell('Settings',_noAccess());return;}
     container.innerHTML=_pageShell('Settings',`<div style="padding:0 12px">
       <div class="adm-section">
-        <div class="adm-section-title">NECPRA platform settings</div>
-        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Marketplace and accommodation controls are retired from this admin panel. Core app settings are managed in their respective modules.</p>
+        <div class="adm-section-title">NECPRA admin settings</div>
+        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Administrative controls for the NECPRA platform. Bingwa agent setup and paid-order fulfilment are managed here on this screen.</p>
       </div>
+      <div class="adm-section">
+        <div class="adm-section-title">Bingwa Sokoni agent · This screen</div>
+        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Connect this Android phone to paid orders and complete each purchase through the Bingwa Sokoni USSD flow. This control stays inside Settings &gt; Admin; it does not open a separate NECPRA page or browser.</p>
+        <label class="adm-settings-label" for="admBingwaToken">Bingwa worker token</label>
+        <input id="admBingwaToken" type="password" autocomplete="off" placeholder="Paste Render worker token" style="width:100%;padding:12px;border:1px solid var(--adm-line);border-radius:10px;margin:6px 0 12px;background:var(--adm-card);color:var(--adm-text)">
+        <label class="adm-settings-label" for="admBingwaWorker">Agent device ID</label>
+        <input id="admBingwaWorker" value="necpra-android-agent-1" style="width:100%;padding:12px;border:1px solid var(--adm-line);border-radius:10px;margin:6px 0 12px;background:var(--adm-card);color:var(--adm-text)">
+        <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.__admBingwaConnect()">Save securely on this phone</button>
+        <p style="font-size:11px;line-height:1.5;color:var(--adm-muted)">The Android plugin stores the worker token using Android Keystore. Never enter an M-PESA PIN in NECPRA.</p>
+      </div>
+      <div class="adm-section">
+        <div class="adm-section-title">Paid orders</div>
+        <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.__admBingwaClaim()">Check for next paid order</button>
+        <div id="admBingwaOrder" class="adm-settings-row" style="display:none;white-space:pre-wrap;margin-top:10px"></div>
+        <button id="admBingwaDial" class="adm-btn adm-btn-secondary adm-btn-full" style="display:none;margin-top:10px" onclick="window.__admBingwaOpenMenu()">Open Bingwa USSD menu (*180*5#)</button>
+      </div>
+      <div class="adm-section" id="admBingwaResultCard" style="display:none">
+        <div class="adm-section-title">Report purchase result</div>
+        <p style="font-size:12px;color:var(--adm-muted)">Only confirm delivery after receiving Safaricom's delivery confirmation.</p>
+        <textarea id="admBingwaProof" placeholder="Safaricom delivery confirmation / reference — never enter a PIN" style="width:100%;min-height:90px;padding:10px;border:1px solid var(--adm-line);border-radius:10px;background:var(--adm-card);color:var(--adm-text)"></textarea>
+        <button class="adm-btn adm-btn-success adm-btn-full" onclick="window.__admBingwaReport('delivered')">Confirm delivered</button>
+        <button class="adm-btn adm-btn-secondary adm-btn-full" onclick="window.__admBingwaReport('uncertain')">Result uncertain — review</button>
+        <button class="adm-btn adm-btn-danger adm-btn-full" onclick="window.__admBingwaReport('failed')">Purchase failed — review</button>
+      </div>
+      <div id="admBingwaStatus" role="status" aria-live="polite" class="adm-settings-row" style="margin-top:10px">Operator-assisted mode. USSD steps are completed by the agent; NECPRA does not automate PIN entry.</div>
     </div>`);
 }
 
@@ -1493,7 +1517,6 @@ window._admRecvDecide = async (id, approve) => {
 const HOME = 'admin-dashboard';
 const ADMIN_ROUTES = {
     'admin-dashboard':  renderAdminDashboard,
-    'admin-bingwa':      renderAdminBingwa,
     'admin-products':   renderAdminProducts,
     'admin-approval':   renderAdminProducts,
     'admin-sellers':    renderAdminSellers,
