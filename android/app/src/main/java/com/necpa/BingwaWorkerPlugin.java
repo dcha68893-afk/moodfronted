@@ -12,7 +12,7 @@ public class BingwaWorkerPlugin extends Plugin {
  @PluginMethod public void configure(PluginCall call){
   String token=call.getString("workerToken","").trim(),base=call.getString("apiBaseUrl","https://nexorah-xnv6.onrender.com").trim();
   if(token.length()<32){call.reject("Worker token must be at least 32 characters.");return;}
-  if(!base.startsWith("https://")||base.contains("@")){call.reject("Backend URL must use HTTPS.");return;}
+  if(!"https://nexorah-xnv6.onrender.com".equals(base.replaceAll("/+$",""))){call.reject("Only the official NECPRA backend is allowed.");return;}
   try{String enc=encrypt(token);getContext().getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putString("token",enc).putString("baseUrl",base.replaceAll("/+$","")).putBoolean("enabled",true).putBoolean("operatorAssisted",true).apply();WorkManager.getInstance(getContext()).cancelUniqueWork(NAME);
    JSObject out=new JSObject();out.put("enabled",true);out.put("mode","operator_assisted");out.put("message","Agent connection saved securely. The phone can now claim paid orders when the backend worker is enabled.");call.resolve(out);
   }catch(Exception e){call.reject("Could not securely save worker configuration",e);}
@@ -32,7 +32,7 @@ public class BingwaWorkerPlugin extends Plugin {
  private String request(String path,JSONObject body)throws Exception{
   android.content.SharedPreferences p=getContext().getSharedPreferences(PREF,Context.MODE_PRIVATE);if(!p.getBoolean("enabled",false))throw new IOException("Connect this agent phone first.");
   String enc=p.getString("token","");if(enc.isEmpty())throw new IOException("Worker token is missing.");String token=decrypt(enc),base=p.getString("baseUrl","https://nexorah-xnv6.onrender.com");
-  HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();try{c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("Accept","application/json");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Bingwa-Worker-Token",token);c.setDoOutput(true);
+  HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();try{c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("Accept","application/json");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Bingwa-Worker-Token",token);c.setDoOutput(true);
    try(OutputStream os=c.getOutputStream()){os.write(body.toString().getBytes(StandardCharsets.UTF_8));}int status=c.getResponseCode();if(status==204)return "";
    InputStream in=status>=200&&status<300?c.getInputStream():c.getErrorStream();StringBuilder sb=new StringBuilder();if(in!=null)try(BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){String line;while((line=br.readLine())!=null)sb.append(line);}
    if(status<200||status>=300){String m="Backend returned HTTP "+status;try{m=new JSONObject(sb.toString()).optString("message",m);}catch(Exception ignored){}throw new IOException(m);}return sb.toString();
