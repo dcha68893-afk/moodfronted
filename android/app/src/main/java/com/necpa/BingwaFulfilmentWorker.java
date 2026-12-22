@@ -45,7 +45,8 @@ public final class BingwaFulfilmentWorker extends Worker {
         String confirmation=p.getString("confirmationText","");
         if(token.isEmpty()||template.isEmpty()||confirmation.isEmpty()) return Result.failure();
         try {
-            JSONObject claim=new JSONObject();claim.put("workerId",Build.MODEL+"-"+Build.DEVICE);
+            String workerId=Build.MODEL+"-"+Build.DEVICE;
+            JSONObject claim=new JSONObject();claim.put("workerId",workerId);
             JSONObject order=post(base+"/api/airtime/worker/claim",token,claim);
             if(order==null) return Result.success();
             JSONObject data=order.optJSONObject("data");
@@ -54,14 +55,14 @@ public final class BingwaFulfilmentWorker extends Worker {
             String phone=t.optString("recipientPhone","").replace("+","");
             String amount=t.optString("faceValue","");
             String code=template.replace("{phone}",phone).replace("{amount}",amount);
-            if(!code.matches("\\*[0-9*]+#")) return report(base,token,t.optString("id"),"uncertain","Invalid USSD template")?Result.success():Result.retry();
+            if(!code.matches("\\*[0-9*]+#")) return report(base,token,workerId,t.optString("id"),"uncertain","Invalid USSD template")?Result.success():Result.retry();
             if(Build.VERSION.SDK_INT<26||ContextCompat.checkSelfPermission(getApplicationContext(),Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED||ContextCompat.checkSelfPermission(getApplicationContext(),Manifest.permission.READ_PHONE_STATE)!=PackageManager.PERMISSION_GRANTED){
-                report(base,token,t.optString("id"),"uncertain","Required phone permission unavailable");return Result.success();
+                report(base,token,workerId,t.optString("id"),"uncertain","Required phone permission unavailable");return Result.success();
             }
             SubscriptionManager sm=(SubscriptionManager)getApplicationContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
             List<SubscriptionInfo> sims=sm.getActiveSubscriptionInfoList();
             if(sims!=null) Collections.sort(sims,Comparator.comparingInt(SubscriptionInfo::getSimSlotIndex));
-            if(sims==null||sims.isEmpty()){report(base,token,t.optString("id"),"uncertain","No active SIM");return Result.success();}
+            if(sims==null||sims.isEmpty()){report(base,token,workerId,t.optString("id"),"uncertain","No active SIM");return Result.success();}
             // SIM 1 is the first active subscription in Android's ordered subscription list.
             TelephonyManager tm=((TelephonyManager)getApplicationContext().getSystemService(Context.TELEPHONY_SERVICE)).createForSubscriptionId(sims.get(0).getSubscriptionId());
             CountDownLatch latch=new CountDownLatch(1);final String[] response={null};final Throwable[] error={null};
@@ -69,17 +70,17 @@ public final class BingwaFulfilmentWorker extends Worker {
                 @Override public void onReceiveUssdResponse(TelephonyManager m,String request,String text){response[0]=text;latch.countDown();}
                 @Override public void onReceiveUssdResponseFailed(TelephonyManager m,String request,int code){error[0]=new IOException("USSD failed: "+code);latch.countDown();}
             },new android.os.Handler(android.os.Looper.getMainLooper()));
-            if(!latch.await(75,TimeUnit.SECONDS)){if(!report(base,token,t.optString("id"),"uncertain","USSD timed out; manual review required"))return Result.retry();return Result.success();}
+            if(!latch.await(75,TimeUnit.SECONDS)){if(!report(base,token,workerId,t.optString("id"),"uncertain","USSD timed out; manual review required"))return Result.retry();return Result.success();}
             String text=response[0]==null?"":response[0];
             if(error[0]!=null||!text.toLowerCase().contains(confirmation.toLowerCase())){
-                if(!report(base,token,t.optString("id"),"uncertain",text.isEmpty()?"No USSD response":text))return Result.retry();return Result.success();
+                if(!report(base,token,workerId,t.optString("id"),"uncertain",text.isEmpty()?"No USSD response":text))return Result.retry();return Result.success();
             }
-            if(!report(base,token,t.optString("id"),"delivered",text))return Result.retry();
+            if(!report(base,token,workerId,t.optString("id"),"delivered",text))return Result.retry();
             return Result.success();
         } catch(Exception e){return Result.retry();}
     }
-    private boolean report(String base,String token,String id,String outcome,String proof){
-        try{JSONObject b=new JSONObject();b.put("transactionId",id);b.put("outcome",outcome);b.put("ussdConfirmation",proof);post(base+"/api/airtime/worker/result",token,b);return true;}catch(Exception e){return false;}
+    private boolean report(String base,String token,String workerId,String id,String outcome,String proof){
+        try{JSONObject b=new JSONObject();b.put("transactionId",id);b.put("workerId",workerId);b.put("outcome",outcome);b.put("ussdConfirmation",proof);JSONObject result=post(base+"/api/airtime/worker/result",token,b);return result!=null&&result.optBoolean("success",false);}catch(Exception e){return false;}
     }
     private JSONObject post(String url,String token,JSONObject body)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(90000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-bingwa-worker-token",token);
