@@ -220,9 +220,9 @@ window.addEventListener('message', function (e) {
     const s = document.createElement('style'); s.id = 'adminModuleCSS';
     s.textContent = `
     @keyframes adm-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-    @keyframes adm-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+    @keyframes adm-pulse{0%,100%{opacity:1}50%{opacity:1}}
 
-    .adm-page{animation:adm-in .3s ease}
+    .adm-page{animation:none!important}
     .adm-header{background:#111;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;flex-shrink:0}
     .adm-back{width:34px;height:34px;border-radius:50%;border:none;background:rgba(255,255,255,.12);cursor:pointer;font-size:14px;color:#fff}
     .adm-title{font-weight:800;font-size:15px;flex:1}
@@ -252,7 +252,7 @@ window.addEventListener('message', function (e) {
     .adm-badge.blue{background:#dbeafe;color:#1e40af}
     .adm-badge.gray{background:#f3f4f6;color:#6b7280}
     .adm-badge.purple{background:#ede9fe;color:#5b21b6}
-    .adm-badge.live{background:#22c55e;color:#fff;animation:adm-pulse 2s infinite}
+    .adm-badge.live{background:#22c55e;color:#fff;animation:none!important}
 
     /* Row */
     .adm-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f9fafb}
@@ -1138,7 +1138,6 @@ const ADM_MODULES = [
     { key:'Status',   icon:'🟣', label:'Status',    hint:'Inappropriate or harmful status posts' },
     { key:'Games',    icon:'🎮', label:'Games',     hint:'Cheating, bugs, abuse in games' },
     { key:'Settings', icon:'⚙️', label:'Settings',  hint:'Account / privacy / 2FA problems' },
-    { key:'Market',   icon:'🛒', label:'Marketplace', hint:'Scams, payment issues, bad listings' },
     { key:'App',      icon:'📱', label:'General App', hint:'Anything not tied to one module' },
 ];
 const ADM_CATS = ['scam','harassment','bias','hate_speech','spam','inappropriate_content','fake_account','payment_issue','bug','error','other'];
