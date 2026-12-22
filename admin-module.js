@@ -219,9 +219,10 @@ window.addEventListener('message', function (e) {
     if (document.getElementById('adminModuleCSS')) return;
     const s = document.createElement('style'); s.id = 'adminModuleCSS';
     s.textContent = `
-    @keyframes adm-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes adm-in{from{opacity:1;transform:none}to{opacity:1;transform:none}}
     @keyframes adm-pulse{0%,100%{opacity:1}50%{opacity:1}}
 
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}
     .adm-page{animation:none!important}
     .adm-header{background:#111;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;flex-shrink:0}
     .adm-back{width:34px;height:34px;border-radius:50%;border:none;background:rgba(255,255,255,.12);cursor:pointer;font-size:14px;color:#fff}
@@ -421,14 +422,80 @@ function _groupsHtml(badges) {
 function renderAdminBingwa(container) {
     if (!_isAdmin()) { container.innerHTML = _pageShell('Bingwa Fulfilment', _noAccess()); return; }
     container.innerHTML = _pageShell('Bingwa Fulfilment', `
-      <div class="adm-section">
-        <div class="adm-section-title">Bingwa Agent Console</div>
-        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Manage paid airtime and bundle orders using the registered NECPRA Android agent phone. This feature is visible only to administrators.</p>
-        <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.parent.location.href='/bingwa-agent.html'">Open Bingwa Agent Console ↗</button>
-        <p style="font-size:11px;line-height:1.5;color:var(--adm-muted);margin-top:10px">The console must be opened inside the installed NECPRA Android app for its secure phone plugin. USSD purchase steps remain operator-assisted; never enter an M-PESA PIN in NECPRA.</p>
+      <div style="padding:0 12px">
+        <div class="adm-section">
+          <div class="adm-section-title">Bingwa Agent Console · This screen</div>
+          <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Connect this Android phone to paid orders and complete each purchase visibly through Bingwa Sokoni. No external browser or separate page is opened.</p>
+          <label class="adm-settings-label" for="admBingwaToken">Bingwa worker token</label>
+          <input id="admBingwaToken" type="password" autocomplete="off" placeholder="Paste Render worker token" style="width:100%;padding:12px;border:1px solid var(--adm-line);border-radius:10px;margin:6px 0 12px;background:var(--adm-card);color:var(--adm-text)">
+          <label class="adm-settings-label" for="admBingwaWorker">Agent device ID</label>
+          <input id="admBingwaWorker" value="necpra-android-agent-1" style="width:100%;padding:12px;border:1px solid var(--adm-line);border-radius:10px;margin:6px 0 12px;background:var(--adm-card);color:var(--adm-text)">
+          <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.__admBingwaConnect()">Save securely on this phone</button>
+          <p style="font-size:11px;line-height:1.5;color:var(--adm-muted)">Token is stored by the Android plugin using Android Keystore. Never enter an M-PESA PIN in NECPRA.</p>
+        </div>
+        <div class="adm-section">
+          <div class="adm-section-title">Paid orders</div>
+          <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window.__admBingwaClaim()">Check for next paid order</button>
+          <div id="admBingwaOrder" class="adm-settings-row" style="display:none;white-space:pre-wrap;margin-top:10px"></div>
+          <button id="admBingwaDial" class="adm-btn adm-btn-secondary adm-btn-full" style="display:none;margin-top:10px" onclick="window.__admBingwaOpenMenu()">Open Bingwa USSD menu (*180*5#)</button>
+        </div>
+        <div class="adm-section" id="admBingwaResultCard" style="display:none">
+          <div class="adm-section-title">Report purchase result</div>
+          <p style="font-size:12px;color:var(--adm-muted)">Only confirm delivery after receiving Safaricom's delivery confirmation.</p>
+          <textarea id="admBingwaProof" placeholder="Safaricom delivery confirmation / reference — never enter a PIN" style="width:100%;min-height:90px;padding:10px;border:1px solid var(--adm-line);border-radius:10px;background:var(--adm-card);color:var(--adm-text)"></textarea>
+          <button class="adm-btn adm-btn-success adm-btn-full" onclick="window.__admBingwaReport('delivered')">Confirm delivered</button>
+          <button class="adm-btn adm-btn-secondary adm-btn-full" onclick="window.__admBingwaReport('uncertain')">Result uncertain — review</button>
+          <button class="adm-btn adm-btn-danger adm-btn-full" onclick="window.__admBingwaReport('failed')">Purchase failed — review</button>
+        </div>
+        <div id="admBingwaStatus" role="status" aria-live="polite" class="adm-settings-row" style="margin-top:10px">Operator-assisted mode. USSD steps are completed by the agent; NECPRA does not automate PIN entry.</div>
       </div>`);
 }
- 
+let __admBingwaActiveOrder = null;
+function __admBingwaPlugin() {
+    const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BingwaWorker;
+    if (!p) throw new Error('This installed NECPRA APK does not expose the Bingwa phone plugin. Update the Android app before connecting the agent.');
+    return p;
+}
+function __admBingwaStatus(message) { const el=document.getElementById('admBingwaStatus'); if(el) el.textContent=message; }
+window.__admBingwaConnect = async function() {
+    try {
+        const token=document.getElementById('admBingwaToken')?.value.trim()||'';
+        if(token.length<32) throw new Error('Worker token must be at least 32 characters.');
+        const r=await __admBingwaPlugin().configure({workerToken:token,apiBaseUrl:'https://nexorah-xnv6.onrender.com'});
+        document.getElementById('admBingwaToken').value='';
+        __admBingwaStatus(r.message||'Agent phone connected securely.');
+    } catch(e) { __admBingwaStatus(e.message||String(e)); }
+};
+window.__admBingwaClaim = async function() {
+    try {
+        __admBingwaStatus('Checking for a paid order…');
+        const workerId=document.getElementById('admBingwaWorker')?.value.trim()||'necpra-android-agent-1';
+        const r=await __admBingwaPlugin().claimNextOrder({workerId});
+        const order=r?.data?.transaction;
+        const box=document.getElementById('admBingwaOrder');
+        if(!order||r.empty){__admBingwaActiveOrder=null;box.style.display='block';box.textContent='No paid orders are waiting. Check again after payment is confirmed.';document.getElementById('admBingwaDial').style.display='none';document.getElementById('admBingwaResultCard').style.display='none';return;}
+        __admBingwaActiveOrder=order;box.style.display='block';
+        box.textContent='Order: '+order.id+'\\nService: '+(order.bundleName||order.serviceType)+'\\nRecipient: '+order.recipientPhone+'\\nAmount: KES '+order.faceValue+'\\nSKU: '+(order.sku||'Airtime');
+        document.getElementById('admBingwaDial').style.display='block';document.getElementById('admBingwaResultCard').style.display='block';
+        __admBingwaStatus('Order claimed. Complete the USSD purchase on the agent SIM, then report the result.');
+    } catch(e) { __admBingwaStatus(e.message||String(e)); }
+};
+window.__admBingwaOpenMenu = async function() {
+    try { await __admBingwaPlugin().openBingwaMenu(); __admBingwaStatus('Dialler opened. Select the Bingwa agent SIM and complete the USSD steps yourself.'); }
+    catch(e) { __admBingwaStatus(e.message||String(e)); }
+};
+window.__admBingwaReport = async function(outcome) {
+    try {
+        if(!__admBingwaActiveOrder) throw new Error('Claim an order first.');
+        const proof=document.getElementById('admBingwaProof')?.value.trim()||'';
+        if(outcome==='delivered'&&proof.length<8) throw new Error('Enter the Safaricom delivery confirmation first.');
+        const workerId=document.getElementById('admBingwaWorker')?.value.trim()||'necpra-android-agent-1';
+        const r=await __admBingwaPlugin().reportResult({transactionId:String(__admBingwaActiveOrder.id),workerId,outcome,ussdConfirmation:proof});
+        __admBingwaActiveOrder=null;document.getElementById('admBingwaResultCard').style.display='none';document.getElementById('admBingwaDial').style.display='none';
+        document.getElementById('admBingwaOrder').textContent='Order result recorded: '+((r.data&&r.data.status)||outcome);
+        __admBingwaStatus('Result sent to NECPRA. You can claim the next paid order.');
+    } catch(e) { __admBingwaStatus(e.message||String(e)); }
+};
 async function renderAdminDashboard(container) {
     if (!_isAdmin()) { container.innerHTML = _pageShell('Admin Panel', _noAccess()); return; }
     if (HIDE_MARKETPLACE_ADMIN) { // marketplace KPIs/revenue are hidden for now: just the remaining admin tools
@@ -1081,29 +1148,14 @@ window._admSendNotif=async()=>{
 
 async function renderAdminSettings(container) {
     if(!_isAdmin()){container.innerHTML=_pageShell('Settings',_noAccess());return;}
-    const r=await _api('GET','/marketplace/admin/settings');
-    const s=r?.data?.settings||{};
-    container.innerHTML=_pageShell('Platform Settings',`<div style="padding:0 12px">
-    <div class="adm-section">
-        <div class="adm-section-title">Marketplace Config</div>
-        ${[
-            ['Platform Name',s.platform_name||'Knecta Market'],
-            ['Commission (%)',s.commission_pct||10],
-            ['Min Payout (KES)',s.min_payout_kes||100],
-            ['Default Currency',s.default_currency||'KES'],
-            ['Referral Bonus (KES)',s.referral_bonus_kes||100],
-            ['Loyalty pts per KES',s.loyalty_points_per_kes||1],
-            ['KES per point',s.loyalty_kes_per_point||0.5],
-            ['Require product approval',s.require_product_approval?'Yes':'No'],
-        ].map(([k,v])=>`<div class="adm-settings-row"><div><div class="adm-settings-label">${k}</div></div><div class="adm-settings-val">${_esc(String(v))}</div></div>`).join('')}
-    </div>
-    <div class="adm-section">
-        <div class="adm-section-title">Update Commission Rate</div>
-        <input id="admSComm" type="number" min="0" max="50" step="0.5" value="${s.commission_pct||10}" style="width:100%;border:1.5px solid #e5e7eb;border-radius:10px;padding:10px;font-size:14px;box-sizing:border-box;margin-bottom:10px">
-        <button class="adm-btn adm-btn-primary adm-btn-full" onclick="window._admSaveSettings()">Save Settings</button>
-    </div>
+    container.innerHTML=_pageShell('Settings',`<div style="padding:0 12px">
+      <div class="adm-section">
+        <div class="adm-section-title">NECPRA platform settings</div>
+        <p style="font-size:13px;line-height:1.6;color:var(--adm-muted)">Marketplace and accommodation controls are retired from this admin panel. Core app settings are managed in their respective modules.</p>
+      </div>
     </div>`);
 }
+
 window._admSaveSettings=async()=>{
     const comm=parseFloat(document.getElementById('admSComm')?.value||10);
     const r=await _api('PUT','/marketplace/admin/settings',{commission_pct:comm});
@@ -1553,9 +1605,9 @@ window.__admBoot = async function () {
     _handshake();
     const t0 = Date.now();
     let retried = 0;
-    while (Date.now() - t0 < 4000 && !_isAdmin() && S.isAdmin !== false) {
+    while (Date.now() - t0 < 1000 && !_isAdmin() && S.isAdmin !== false) {
         await new Promise(r => setTimeout(r, 150));
-        if (Date.now() - t0 > 1200 * (retried + 1) && retried < 3) { retried++; _handshake(); }
+        if (Date.now() - t0 > 450 * (retried + 1) && retried < 2) { retried++; _handshake(); }
     }
     if (!_isAdmin() && S.isAdmin !== false && _token()) {
         // No role arrived over the protocol: let the SERVER decide (403 = not an admin).
