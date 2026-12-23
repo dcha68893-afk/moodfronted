@@ -401,12 +401,14 @@
   function speak(text, opts) {
     opts = opts || {}; text = clean(text); if (!text) return Promise.resolve(false);
     lastSpoken = text;
-    if (!root.speechSynthesis || !root.SpeechSynthesisUtterance) return Promise.resolve(false);
+    var tts = nativeTts();
+    if (!tts && (!root.speechSynthesis || !root.SpeechSynthesisUtterance)) return Promise.resolve(false);
     if (!opts.force && !settings.speak) return Promise.resolve(false);
     if (opts.sensitive && !settings.speakSensitive && !opts.force) return Promise.resolve(false);
     cancelSpeech();
     var lang = opts.lang ? resolveLang(opts.lang) : replyLang(), voice = pickVoice(lang), token = speaking = {};
     emit('speaking', { speaking: true });
+    if (tts) return speakNative(tts, text, lang, token);
     return new Promise(function (resolve) {
       var parts = chunk(text), i = 0;
       (function next() {
@@ -438,7 +440,21 @@
       return outs.some(function (d) { return /head(?:phone|set)|ear(?:phone|bud|piece)|buds|airpods|bluetooth|a2dp|wired|usb audio|bt[ -]/i.test(d.label); });
     }, function () { return null; });
   }
-  function cancelSpeech() { speaking = null; try { root.speechSynthesis && root.speechSynthesis.cancel(); } catch (_) {} }
+  function cancelSpeech() { speaking = null; try { var t = nativeTts(); if (t) t.speakStop().catch(function () {}); } catch (_) {} try { root.speechSynthesis && root.speechSynthesis.cancel(); } catch (_) {} }
+  // Installed Android app: the WebView cannot speak, so use the phone's own voice through NecpraNativePlugin.
+  function nativeTts() { var P = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.NecpraNative; return P && typeof P.speak === 'function' && typeof P.speakStop === 'function' ? P : null; }
+  function speakNative(tts, text, lang, token) {
+    var parts = chunk(text), i = 0;
+    function end(ok) { if (speaking === token) { speaking = null; emit('speaking', { speaking: false }); } return ok; }
+    function next() {
+      if (speaking !== token || i >= parts.length) return Promise.resolve(end(true));
+      var piece = parts[i++], timer;
+      var limit = new Promise(function (res) { timer = root.setTimeout(function () { res({ spoken: true }); }, Math.max(5000, piece.length * 90 / (settings.rate || 1) + 4000)); });
+      return Promise.race([tts.speak({ text: piece, lang: lang, rate: settings.rate || 1, pitch: pitchFor(null) }), limit])
+        .then(function (r) { root.clearTimeout(timer); return r && r.spoken ? next() : end(false); }, function () { root.clearTimeout(timer); return end(false); });
+    }
+    return next();
+  }
   function repeatLast() { return lastSpoken ? speak(lastSpoken, { force: true }) : Promise.resolve(false); }
   function isSpeaking() { return !!speaking; }
 

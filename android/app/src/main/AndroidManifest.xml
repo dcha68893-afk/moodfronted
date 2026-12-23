@@ -202,6 +202,7 @@
     <!-- Android 11+: without this isRecognitionAvailable() is false and the voice assistant cannot hear. -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <!-- Optional: friend/group discovery by area (foreground only, asked at the moment the feature is used).
          Capacitor's WebView geolocation bridge needs both entries; Android 12+ lets the user choose approximate. -->

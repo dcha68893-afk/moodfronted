@@ -483,6 +483,79 @@ public class NecpraNativePlugin extends Plugin {
     // so "Assistant -> Talk" never captured anything in the installed app). Uses the phone's own recogniser (Google/Samsung/etc).
     // JS side: js/voice/necpra-voice-engine.js NativeSpeechProvider. Events: speechState / speechSpeech / speechPartial / speechFinal / speechError.
     // ---------------------------------------------------------------------
+    // Spoken replies: the Android WebView has no speechSynthesis, so without this the assistant is silent in the APK.
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady = false;
+    private PluginCall ttsCall;          // the reply being spoken now
+    private Runnable ttsPending;         // first reply, waiting for the engine to start
+
+    @PluginMethod
+    public void speak(final PluginCall call) {
+        final Activity act = getActivity();
+        if (act == null) { call.reject("No activity", "NO_ACTIVITY"); return; }
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                finishSpeaking(false);
+                ttsCall = call;
+                Runnable say = new Runnable() {
+                    @Override public void run() {
+                        if (ttsCall != call) return;
+                        java.util.Locale loc = java.util.Locale.forLanguageTag(call.getString("lang", "en-US"));
+                        // A phone without that voice (often sw-KE) still answers, in the default voice.
+                        if (tts.setLanguage(loc) < 0) tts.setLanguage(java.util.Locale.getDefault());
+                        tts.setSpeechRate(call.getFloat("rate", 1f));
+                        tts.setPitch(call.getFloat("pitch", 1f));
+                        if (tts.speak(call.getString("text", ""), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, call.getCallbackId()) != android.speech.tts.TextToSpeech.SUCCESS) finishSpeaking(false);
+                    }
+                };
+                if (tts != null && ttsReady) { say.run(); return; }
+                ttsPending = say;
+                if (tts != null) return;
+                tts = new android.speech.tts.TextToSpeech(getContext(), new android.speech.tts.TextToSpeech.OnInitListener() {
+                    @Override public void onInit(int status) {
+                        if (status != android.speech.tts.TextToSpeech.SUCCESS) { tts = null; finishSpeaking(false); return; }
+                        ttsReady = true;
+                        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                            @Override public void onStart(String id) { }
+                            @Override public void onDone(String id) { done(id, true); }
+                            @Override public void onError(String id) { done(id, false); }
+                            private void done(final String id, final boolean ok) {
+                                Activity a = getActivity();
+                                if (a != null) a.runOnUiThread(new Runnable() {
+                                    @Override public void run() { if (ttsCall != null && ttsCall.getCallbackId().equals(id)) finishSpeaking(ok); }
+                                });
+                            }
+                        });
+                        if (ttsPending != null) { Runnable r = ttsPending; ttsPending = null; r.run(); }
+                    }
+                });
+            }
+        });
+    }
+
+    private void finishSpeaking(boolean spoken) {
+        PluginCall c = ttsCall;
+        ttsCall = null;
+        ttsPending = null;
+        if (c == null) return;
+        JSObject r = new JSObject();
+        r.put("spoken", spoken);
+        c.resolve(r);
+    }
+
+    @PluginMethod
+    public void speakStop(final PluginCall call) {
+        final Activity act = getActivity();
+        if (act == null) { call.resolve(); return; }
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (tts != null) tts.stop();
+                finishSpeaking(false);
+                call.resolve();
+            }
+        });
+    }
+
     private SpeechRecognizer speechRec;
     private boolean speechCancelled = false;
 
