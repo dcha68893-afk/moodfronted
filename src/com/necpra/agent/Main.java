@@ -15,14 +15,14 @@ import org.json.*;
 import java.util.*;
 
 public class Main extends Activity {
- static final String EXAMPLE="{\n \"saf-1gb-1h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"1:Sh20=1GB,1hr\",\"1\"],[\"Select payment mode\",\"1\"]]},\n \"saf-250mb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"2:Sh20=250MB,24hr\",\"2\"],[\"Select payment mode\",\"1\"]]},\n \"saf-750mb-50sms-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"3:Sh50=750MB+50SMS,24hr\",\"3\"],[\"Select payment mode\",\"1\"]]},\n \"saf-400mb-7d\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"4:Sh50=400MB,7days\",\"4\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"5:Sh99=1.5GB,24hr\",\"5\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1gb-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"6:Sh55=1GB till midnight\",\"6\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-3h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"7:Sh50=1.5GB,3hr\",\"7\"],[\"Select payment mode\",\"1\"]]}\n}";
+ static final String EXAMPLE="{\n \"saf-1gb-1h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"1:Sh20=1GB,1hr\",\"1\"],[\"Select payment mode\",\"1\"]]},\n \"saf-250mb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"2:Sh20=250MB,24hr\",\"2\"],[\"Select payment mode\",\"1\"]]},\n \"saf-750mb-50sms-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"3:Sh50=750MB+50SMS,24hr\",\"3\"],[\"Select payment mode\",\"1\"]]},\n \"saf-400mb-7d\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"4:Sh50=400MB,7days\",\"4\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"5:Sh99=1.5GB,24hr\",\"5\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1gb-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"6:Sh55=1GB till midnight\",\"6\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-3h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"7:Sh50=1.5GB,3hr\",\"7\"],[\"Select payment mode\",\"1\"]]},\n \"saf-20min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"3.Sh20 (20 Mins\",\"3\"],[\"Select payment mode\",\"1\"]]},\n \"saf-50min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"4.Sh50 (50 Mins\",\"4\"],[\"Select payment mode\",\"1\"]]},\n \"saf-100min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"5.Sh100 (100 Mins\",\"5\"],[\"Select payment mode\",\"1\"]]},\n \"saf-150min-5h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"9.Sh50 (150 Minutes\",\"9\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air40-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"6\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air100-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"7.Sh50 (100 Bob\",\"7\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air200-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"8.Sh100 (200 Bob\",\"8\"],[\"Select payment mode\",\"1\"]]}\n}";
 
  static final int BRAND=0xFF0D47A1, INK=0xFF172033, MUTED=0xFF667085, LINE=0xFFD8E0EB, BG=0xFFF3F6FB, GOOD=0xFF087443, BAD=0xFFB42318, WARN=0xFF9A6700;
 
  SharedPreferences p;
- EditText token,pin,flows,phone; Spinner bundle;
+ EditText token,pin,flows,phone,smsSender,smsWords; Spinner bundle,simPick,payPick; EditText payee; final List<String> sims=new ArrayList<String>();
  TextView headline,subline,logView,mainButton;
- TextView[] marks=new TextView[3], actions=new TextView[3];
+ TextView[] marks=new TextView[4], actions=new TextView[4];
  final List<String> ids=new ArrayList<String>();
  final Handler h=new Handler();
 
@@ -47,13 +47,31 @@ public class Main extends Activity {
   mainButton=button(body,"",true,new View.OnClickListener(){public void onClick(View v){toggle();}});
 
   LinearLayout setup=card(body,"Phone setup",null);
-  check(setup,0,"Phone calls allowed",new View.OnClickListener(){public void onClick(View v){requestPermissions(new String[]{"android.permission.CALL_PHONE"},1);}});
+  check(setup,0,"Phone calls allowed",new View.OnClickListener(){public void onClick(View v){requestPermissions(new String[]{"android.permission.CALL_PHONE","android.permission.READ_PHONE_STATE"},1);}});
   check(setup,1,"Agent turned on in Accessibility",new View.OnClickListener(){public void onClick(View v){startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}});
   check(setup,2,"Worker token saved",new View.OnClickListener(){public void onClick(View v){token.requestFocus();}});
 
+  check(setup,3,"Delivery SMS allowed",new View.OnClickListener(){public void onClick(View v){requestPermissions(new String[]{"android.permission.RECEIVE_SMS"},2);}});
+
+  LinearLayout proof=card(body,"Delivery proof","Copy these from a real Safaricom SMS received after a bundle was delivered. An order is successful only when that SMS names the customer's number.");
+  smsSender=field(proof,"SMS sender name","Exactly as shown on the SMS",InputType.TYPE_CLASS_TEXT);
+  smsWords=field(proof,"Words that mean delivered","A phrase from that SMS",InputType.TYPE_CLASS_TEXT);
+  smsSender.setText(Agent.smsSender(p));smsWords.setText(Agent.smsWords(p));
+  button(proof,"Save",false,new View.OnClickListener(){public void onClick(View v){if(save())toast("Saved");}});
+
+  LinearLayout line=card(body,"Agent SIM and payment","Choose the SIM registered for Bingwa. M-Pesa is used only when the PIN and prompt name are saved.");
+  label(line,"Agent SIM");simPick=new Spinner(this);line.addView(simPick,new LinearLayout.LayoutParams(-1,dp(48)));
+  label(line,"Pay bundles with");payPick=new Spinner(this);
+  ArrayAdapter<String> pays=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,new String[]{"Airtime first, then M-Pesa","Airtime only","M-Pesa only"});
+  pays.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);payPick.setAdapter(pays);
+  payPick.setSelection(java.util.Arrays.asList("auto","airtime","mpesa").indexOf(Agent.payMode(p)));line.addView(payPick,new LinearLayout.LayoutParams(-1,dp(48)));
+  payee=field(line,"Name shown on the M-Pesa PIN prompt","For M-Pesa: copy it exactly",InputType.TYPE_CLASS_TEXT);
+  payee.setText(p.getString("payee",""));
+  button(line,"Save",false,new View.OnClickListener(){public void onClick(View v){if(save())toast("Saved");}});
+
   LinearLayout keys=card(body,"Connection","Both are encrypted on this phone and never shown again.");
   token=field(keys,"Worker token (same as on Render)","Paste token",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-  pin=field(keys,"PIN (only if a menu asks for it)","Leave empty if not needed",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+  pin=field(keys,"M-Pesa PIN (only for M-Pesa payment)","Leave empty if not needed",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
   button(keys,"Save",false,new View.OnClickListener(){public void onClick(View v){if(save())toast("Saved");}});
 
   LinearLayout test=card(body,"Test a bundle","Walks through the menu and stops before the last step, so nothing is bought.");
@@ -72,7 +90,7 @@ public class Main extends Activity {
   advanced.addView(editor);
   flows=field(editor,"Steps per bundle (JSON)","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   flows.setTypeface(Typeface.MONOSPACE); flows.setTextSize(12); flows.setHorizontallyScrolling(false);
-  flows.setText(p.getString("flows3",EXAMPLE));
+  flows.setText(p.getString("flows4",EXAMPLE));
   button(editor,"Save menu steps",false,new View.OnClickListener(){public void onClick(View v){if(save()){loadBundles();toast("Menu steps saved");}}});
   button(editor,"Restore default steps",false,new View.OnClickListener(){public void onClick(View v){flows.setText(EXAMPLE);toast("Defaults restored. Press Save menu steps to keep them.");}});
   show.setOnClickListener(new View.OnClickListener(){public void onClick(View v){boolean open=editor.getVisibility()!=View.VISIBLE;editor.setVisibility(open?View.VISIBLE:View.GONE);show.setText(open?"Hide menu steps":"Show menu steps");}});
@@ -85,26 +103,45 @@ public class Main extends Activity {
  @Override protected void onPause(){super.onPause();h.removeCallbacks(refresh);}
  final Runnable refresh=new Runnable(){public void run(){update();h.postDelayed(this,2000);}};
 
- boolean callsAllowed(){return checkSelfPermission("android.permission.CALL_PHONE")==0;}
+ boolean callsAllowed(){return Agent.callsAllowed(this);}
+
+ void loadSims(){
+  if(!sims.isEmpty()||!callsAllowed())return;
+  android.telecom.TelecomManager tm=(android.telecom.TelecomManager)getSystemService(TELECOM_SERVICE);
+  List<String> names=new ArrayList<String>();
+  for(android.telecom.PhoneAccountHandle h:tm.getCallCapablePhoneAccounts()){
+   String name="";try{android.telecom.PhoneAccount a=tm.getPhoneAccount(h);name=a.getLabel()+(a.getAddress()==null?"":" "+a.getAddress().getSchemeSpecificPart());}catch(Exception ignored){}
+   sims.add(h.getId());names.add("SIM "+sims.size()+"  "+name);
+  }
+  if(sims.size()>1){sims.add(0,"");names.add(0,"Choose the agent SIM");}
+  ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,names);
+  a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);simPick.setAdapter(a);
+  simPick.setSelection(Math.max(0,sims.indexOf(p.getString("sim",""))));}
  boolean serviceOn(){String on=Settings.Secure.getString(getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
   return on!=null&&(on.contains(getPackageName()+"/.Agent")||on.contains(getPackageName()+"/"+Agent.class.getName()));}
  boolean tokenSaved(){return p.getString("token","").length()>0;}
 
  void update(){
-  boolean[] ok={callsAllowed(),serviceOn(),tokenSaved()};
-  String[] todo={"Allow","Turn on","Add"};
+  loadSims();
+  boolean[] ok={callsAllowed(),serviceOn(),tokenSaved(),checkSelfPermission("android.permission.RECEIVE_SMS")==0};
+  String[] todo={"Allow","Turn on","Add","Allow"};
   int missing=0;
-  for(int i=0;i<3;i++){
+  for(int i=0;i<4;i++){
    marks[i].setText(ok[i]?"\u2713":"!"); marks[i].setBackground(dot(ok[i]?GOOD:WARN));
    actions[i].setText(ok[i]?"Done":todo[i]); actions[i].setTextColor(ok[i]?MUTED:BRAND); actions[i].setEnabled(!ok[i]);
    if(!ok[i])missing++;
   }
   boolean auto=p.getBoolean("auto",false);
-  if(auto&&missing==0){headline.setText("\u25CF Running");subline.setText("Collecting paid orders. Keep this phone charged, unlocked and on the agent SIM.");
-   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
-  else{headline.setText(auto?"Not working":"Stopped");
-   subline.setText(missing>0?"Finish phone setup below ("+missing+" left).":"Ready. Press Start to collect paid orders.");
-   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+  String why=p.getString("why",""),net=p.getString("net","");
+  long age=System.currentTimeMillis()-p.getLong("seen",0);
+  if(!auto){headline.setText("Stopped");subline.setText(missing>0?"Finish phone setup below ("+missing+" left).":"Payments are blocked. Press Start to take paid orders.");}
+  else if(missing>0){headline.setText("Not working");subline.setText("Finish phone setup below ("+missing+" left).");}
+  else if(why.length()>0&&!why.equals("Stopped")){headline.setText("Paused");subline.setText(why+". Payments are blocked.");}
+  else if(net.length()>0){headline.setText("Not connected");subline.setText(net);}
+  else if(age<150000){headline.setText("\u25CF Online");subline.setText("Server checked in "+age/1000+" s ago. Keep this phone charging on the agent SIM.");}
+  else{headline.setText("Connecting\u2026");subline.setText("Waiting for the server to answer.");}
+  if(auto)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   mainButton.setText(auto?"Stop automatic orders":"Start automatic orders");
   mainButton.setBackground(ripple(box(auto?BAD:BRAND,auto?BAD:BRAND)));
   String log=p.getString("log","").trim();
@@ -115,11 +152,11 @@ public class Main extends Activity {
  void toggle(){
   if(p.getBoolean("auto",false)){p.edit().putBoolean("auto",false).remove("test").apply();toast("Stopped");update();return;}
   if(!save())return;
-  if(!callsAllowed()||!serviceOn()||!tokenSaved()){toast("Not started: finish phone setup first");update();return;}
+  if(!callsAllowed()||!serviceOn()||!tokenSaved()||checkSelfPermission("android.permission.RECEIVE_SMS")!=0){toast("Not started: finish phone setup first");update();return;}
   try{JSONObject all=new JSONObject(flows.getText().toString());Iterator<String> k=all.keys();
    while(k.hasNext()){String id=k.next();if(all.getJSONObject(id).optString("success").trim().length()==0){toast("Not started: success words missing for "+id);return;}}
   }catch(Exception e){toast("Not started: menu steps are invalid");return;}
-  p.edit().putBoolean("auto",true).apply();toast("Automatic orders on");update();
+  p.edit().putBoolean("auto",true).putString("why","").putString("net","").putLong("seen",0).apply();toast("Automatic orders on");update();
  }
 
  void runTest(){
@@ -134,9 +171,9 @@ public class Main extends Activity {
 
  void loadBundles(){
   ids.clear(); List<String> names=new ArrayList<String>();
-  try{JSONObject all=new JSONObject(p.getString("flows3",EXAMPLE));Iterator<String> k=all.keys();while(k.hasNext())ids.add(k.next());}catch(Exception e){toast("Saved menu steps are invalid");}
+  try{JSONObject all=new JSONObject(p.getString("flows4",EXAMPLE));Iterator<String> k=all.keys();while(k.hasNext())ids.add(k.next());}catch(Exception e){toast("Saved menu steps are invalid");}
   Collections.sort(ids);
-  for(String id:ids)names.add(id.replace("saf-","").replace("1-5","1.5").replace("-"," "));
+  for(String id:ids)names.add(id.replace("saf-","").replace("1-5","1.5").replace("air","airtime ").replace("-"," "));
   ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,names);
   a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
   bundle.setAdapter(a);
@@ -144,9 +181,12 @@ public class Main extends Activity {
 
  boolean save(){try{
    new JSONObject(flows.getText().toString());
-   SharedPreferences.Editor e=p.edit().putString("flows3",flows.getText().toString());
+   SharedPreferences.Editor e=p.edit().putString("flows4",flows.getText().toString());
    if(token.length()>0){String t=token.getText().toString().trim();if(t.length()<32){token.setError("The token has at least 32 characters");return false;}e.putString("token",Vault.seal(t));}
    if(pin.length()>0)e.putString("pin",Vault.seal(pin.getText().toString().trim()));
+   e.putString("paymode",new String[]{"auto","airtime","mpesa"}[payPick.getSelectedItemPosition()]).putString("payee",payee.getText().toString().trim());
+   if(!sims.isEmpty())e.putString("sim",sims.get(Math.max(0,simPick.getSelectedItemPosition())));
+   e.putString("sms_sender",smsSender.getText().toString().trim()).putString("sms_words",smsWords.getText().toString().trim());
    e.apply();token.setText("");pin.setText("");update();return true;
   }catch(Exception x){toast("Not saved: "+x.getMessage());return false;}}
 

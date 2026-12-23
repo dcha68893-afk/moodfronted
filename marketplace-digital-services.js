@@ -42,6 +42,22 @@ const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==
 const noNet=e=>navigator.onLine===false||!!(e&&(e.offlineBlocked||e.name==='AbortError'||e.name==='TypeError'||/failed to fetch|offline|network|\((502|503|504)\)/i.test(e.message||'')));
 const ordersKey=()=>'necpra_dsvc_orders_v1_'+uid(),histKey=()=>'necpra_dsvc_history_v1_'+uid();
 const orders=()=>{const l=store.get(ordersKey(),[]);return Array.isArray(l)?l:[]};
+// Same bundles and prices as the server, so the list is on screen before the server answers.
+const BASE_CATALOG=[{"sku":"saf-1gb-1h","category":"Data","label":"1 GB · 1 hour","quantity":1.0,"unit":"GB","validity":"1 hour","costPrice":20,"sellPrice":22},{"sku":"saf-250mb-24h","category":"Data","label":"250 MB · 24 hours","quantity":250.0,"unit":"MB","validity":"24 hours","costPrice":20,"sellPrice":22},{"sku":"saf-750mb-50sms-24h","category":"Data","label":"750 MB + 50 SMS · 24 hours","quantity":750.0,"unit":"MB","validity":"24 hours","costPrice":50,"sellPrice":52},{"sku":"saf-400mb-7d","category":"Data","label":"400 MB · 7 days","quantity":400.0,"unit":"MB","validity":"7 days","costPrice":50,"sellPrice":52},{"sku":"saf-1-5gb-24h","category":"Data","label":"1.5 GB · 24 hours","quantity":1.5,"unit":"GB","validity":"24 hours","costPrice":99,"sellPrice":101},{"sku":"saf-1gb-midnight","category":"Data","label":"1 GB · till midnight","quantity":1.0,"unit":"GB","validity":"till midnight","costPrice":55,"sellPrice":57},{"sku":"saf-1-5gb-3h","category":"Data","label":"1.5 GB · 3 hours","quantity":1.5,"unit":"GB","validity":"3 hours","costPrice":50,"sellPrice":52},{"sku":"saf-20min-midnight","category":"Minutes","label":"20 Minutes · till midnight","quantity":20.0,"unit":"MIN","validity":"till midnight","costPrice":20,"sellPrice":22},{"sku":"saf-50min-midnight","category":"Minutes","label":"50 Minutes · till midnight","quantity":50.0,"unit":"MIN","validity":"till midnight","costPrice":50,"sellPrice":52},{"sku":"saf-100min-midnight","category":"Minutes","label":"100 Minutes · till midnight","quantity":100.0,"unit":"MIN","validity":"till midnight","costPrice":100,"sellPrice":102},{"sku":"saf-150min-5h","category":"Minutes","label":"150 Minutes · 5 hours","quantity":150.0,"unit":"MIN","validity":"5 hours","costPrice":50,"sellPrice":52},{"sku":"saf-air40-24h","category":"Airtime offers","label":"KES 40 airtime · 24 hours","quantity":40.0,"unit":"KES","validity":"24 hours","costPrice":20,"sellPrice":22},{"sku":"saf-air100-24h","category":"Airtime offers","label":"KES 100 airtime · 24 hours","quantity":100.0,"unit":"KES","validity":"24 hours","costPrice":50,"sellPrice":52},{"sku":"saf-air200-24h","category":"Airtime offers","label":"KES 200 airtime · 24 hours","quantity":200.0,"unit":"KES","validity":"24 hours","costPrice":100,"sellPrice":102}].map(p=>({category:p.category,id:p.sku,label:p.label,validity:p.validity,unit:p.unit,quantity:p.quantity,cost:p.costPrice,sellPrice:p.sellPrice,badge:'Available'}));
+const savedCatalog=s=>Array.isArray(s?.dataCatalog)&&s.dataCatalog.length?s.dataCatalog:BASE_CATALOG;
+// Re-draws only if the fresh answer differs, keeping what the customer already typed or picked.
+function refreshBehind(container){
+  const before=JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled]);
+  loadConfig(true).then(()=>{
+    if(!container.isConnected||tab==='history'||JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled])===before&&!cfg.offline)return;
+    const phone=container.querySelector('#dsvcPhone')?.value,payer=container.querySelector('#dsvcPayer')?.value,diff=container.querySelector('#dsvcPayDiff')?.checked,pick=selectedData?.id;
+    renderBody(container).then(()=>{
+      const set=(id,v)=>{const e=container.querySelector(id);if(e&&v)e.value=v};set('#dsvcPhone',phone);set('#dsvcPayer',payer);
+      if(diff&&container.querySelector('#dsvcPayDiff'))container.querySelector('#dsvcPayDiff').click();
+      if(pick)container.querySelector('[data-data-id="'+pick+'"]')?.click();
+    });
+  }).catch(e=>{const m=container.querySelector('#dsvcMsg');if(m)m.textContent=e.message||'Could not check delivery. Try again.'});
+}
 async function loadConfig(force){
   if(cfg&&!cfg.offline&&!force)return cfg;
   try{
@@ -50,13 +66,13 @@ async function loadConfig(force){
     cfg=(r&&r.data)||r||{};
     const catalogResponse=await api('GET','/airtime/catalog');
     const products=catalogResponse?.data?.products||[];
-    DATA_CATALOG=products.filter(p=>p.network==='safaricom').map(p=>({id:p.sku,label:p.name,validity:p.validity,unit:p.unit,quantity:p.quantity,cost:Number(p.costPrice),sellPrice:Number(p.sellPrice),badge:'Available'}));
+    DATA_CATALOG=products.filter(p=>p.network==='safaricom').map(p=>({category:p.category||'Data',id:p.sku,label:p.name,validity:p.validity,unit:p.unit,quantity:p.quantity,cost:Number(p.costPrice),sellPrice:Number(p.sellPrice),badge:'Available'}));
     store.set(CFG_KEY,{...cfg,dataCatalog:DATA_CATALOG});
   }catch(e){
     if(!noNet(e))throw e;
     const s=store.get(CFG_KEY,null);
     cfg=s?{...s,offline:true,saved:true}:{airtime:{enabled:false,profitKes:2},data:{enabled:false},offline:true,saved:false};
-    DATA_CATALOG=Array.isArray(s?.dataCatalog)?s.dataCatalog:[];
+    DATA_CATALOG=savedCatalog(s);
   }
   return cfg;
 }
@@ -110,7 +126,13 @@ async function renderBody(container){
   const seq=++_renderSeq;markActive(container);
   const body=container.querySelector('#dsvcBody');if(!body)return;
   if(tab==='history')return historyView(container);
-  body.innerHTML='<div class="dsvc-card dsvc-status"><div class="dsvc-spin">⏳</div>Loading…</div>';
+  if(!cfg&&navigator.onLine!==false){
+    // Show the list now; checkout stays closed until the server confirms the agent is online.
+    const s=store.get(CFG_KEY,null);DATA_CATALOG=savedCatalog(s);
+    cfg={airtime:{enabled:false,profitKes:s?.airtime?.profitKes??2},data:{enabled:false},pending:true};
+    refreshBehind(container);
+  }
+  if(!cfg||cfg.offline)body.innerHTML='<div class="dsvc-card dsvc-status"><div class="dsvc-spin">⏳</div>Loading…</div>';
   let c;
   try{c=await loadConfig();}
   catch(e){
@@ -122,7 +144,7 @@ async function renderBody(container){
   if(seq!==_renderSeq)return;
   try{
   if(tab==='home'){
-    body.innerHTML='<div class="dsvc-card"><div class="dsvc-section-title">Buy digital products</div><div class="dsvc-section-sub">A bundle-store experience like the catalogue style you requested.</div><div class="dsvc-grid"><button class="dsvc-product" data-go="airtime"><strong>📱 Airtime</strong><small>KES 10 to KES 10,000</small><b>Buy now →</b></button><button class="dsvc-product" data-go="data"><strong>📶 Data bundles</strong><small>Kenya provider catalogue</small><b>Browse →</b></button><button class="dsvc-product dsvc-soon" disabled><strong>💬 SMS</strong><small>Bundle provider not connected</small><b>Coming soon</b></button><button class="dsvc-product dsvc-soon" disabled><strong>☎️ Minutes</strong><small>Bundle provider not connected</small><b>Coming soon</b></button></div></div>'
+    body.innerHTML='<div class="dsvc-card"><div class="dsvc-section-title">Buy digital products</div><div class="dsvc-section-sub">A bundle-store experience like the catalogue style you requested.</div><div class="dsvc-grid"><button class="dsvc-product" data-go="airtime"><strong>📱 Airtime</strong><small>KES 10 to KES 10,000</small><b>Buy now →</b></button><button class="dsvc-product" data-go="data"><strong>📶 Bundles</strong><small>Kenya provider catalogue</small><b>Browse →</b></button><button class="dsvc-product dsvc-soon" disabled><strong>💬 SMS</strong><small>Bundle provider not connected</small><b>Coming soon</b></button><button class="dsvc-product dsvc-soon" disabled><strong>☎️ Minutes</strong><small>Bundle provider not connected</small><b>Coming soon</b></button></div></div>'
       +(c.airtime?.enabled?'<div class="dsvc-card"><b>✓ Airtime ready</b><div class="dsvc-note">Bingwa Sokoni agent fulfilment is configured.</div></div>':'<div class="dsvc-alert">Airtime is not configured on the backend yet.</div>')
       +(c.data?.enabled?'<div class="dsvc-card"><b>✓ Data ready</b><div class="dsvc-note">Provider data delivery is enabled.</div></div>':'<div class="dsvc-alert"><b>Data catalogue ready, delivery locked.</b><br>Bingwa Sokoni agent fulfilment must be enabled before customers can pay for bundles.</div>');
     if(c.offline)body.innerHTML=body.innerHTML.split('<div class="dsvc-alert">')[0].replace(/<div class="dsvc-card"><b>✓[\s\S]*$/,'')+offlineBanner(c);
@@ -139,7 +161,7 @@ async function renderBody(container){
 function phoneField(){return '<label class="dsvc-label">Recipient phone number</label><input id="dsvcPhone" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX"><label class="dsvc-note" style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="dsvcPayDiff"> Pay from a different M-Pesa number</label><input id="dsvcPayer" class="dsvc-input" inputmode="tel" autocomplete="off" placeholder="M-Pesa number to pay from (07XX XXX XXX)" style="display:none"><div class="dsvc-note">The M-Pesa prompt goes to the number you pay from (the recipient\'s number unless you change it).</div>';}
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='dsvcPayDiff'){var f=document.getElementById('dsvcPayer');if(f){f.style.display=e.target.checked?'block':'none';if(e.target.checked)f.focus()}}});
 async function airtimeView(container,c){
-  const body=container.querySelector('#dsvcBody');if(!c.airtime?.enabled&&!c.offline){body.innerHTML='<div class="dsvc-card dsvc-status"><b>Airtime is unavailable.</b><div class="dsvc-note">Please choose a data bundle instead.</div></div>';return}
+  const body=container.querySelector('#dsvcBody');if(!c.airtime?.enabled&&!c.offline){body.innerHTML='<div class="dsvc-card dsvc-status"><b>Airtime is unavailable.</b><div class="dsvc-note">Airtime offers are listed under Data.</div></div>';return}
   selectedAirtime=null;
   body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📱 Airtime</div><div class="dsvc-section-sub">Send airtime directly to a Kenyan mobile number.</div>'+phoneField()+'<label class="dsvc-label">Choose airtime</label><div class="dsvc-grid">'+AIRTIME_AMOUNTS.map(x=>'<button class="dsvc-product" data-amount="'+x+'"><strong>KES '+x+'</strong><small>Receive airtime</small><b>'+priceLabel(x)+'</b></button>').join('')+'</div><label class="dsvc-label">Custom amount</label><input id="dsvcAmount" class="dsvc-input" inputmode="decimal" placeholder="KES 10 – KES 10,000"><div class="dsvc-note">Kenya Airtime API limit: KES 10 minimum, KES 10,000 maximum.'+' Includes KES '+profitKes().toFixed(2)+' NECPRA profit.'+'</div><button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button><div id="dsvcMsg" class="dsvc-note"></div></div>'+(c.offline?ussd('airtime'):'');
   body.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{selectedAirtime=Number(b.dataset.amount);body.querySelector('#dsvcAmount').value=selectedAirtime;body.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('sel',x===b))});
@@ -150,8 +172,8 @@ async function dataView(container,c){
   const body=container.querySelector('#dsvcBody');selectedData=null;
   // Offline with nothing saved we do not know whether delivery is on: allow saving, the server decides at payment time.
   const on=!!c.data?.enabled,pick=DATA_CATALOG.length>0;
-  const cards=DATA_CATALOG.map(p=>'<button class="dsvc-product" data-data-id="'+esc(p.id)+'"><span class="dsvc-badge">'+esc(p.badge)+'</span><strong>'+esc(p.label)+'</strong><small>'+esc(p.validity)+' · Safaricom</small><b>Pay KES '+Number(p.sellPrice??customerPrice(p.cost)).toFixed(2)+'</b></button>').join('')||'<div class="dsvc-alert">No data products are currently available. Please reconnect or try again later.</div>';
-  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Data bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+((on||c.offline)?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Bingwa Sokoni agent fulfilment is enabled.</div>')+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Package availability and cost follow the NECPRA Bingwa Sokoni catalogue. Orders remain pending until the agent confirms a successful purchase.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: NECPRA Bingwa Sokoni catalogue</div>';
+  const cards=DATA_CATALOG.map((p,i)=>(p.category!==DATA_CATALOG[i-1]?.category?'<div style="grid-column:1/-1;font-weight:700">'+esc(p.category||'Data')+'</div>':'')+'<button class="dsvc-product" data-data-id="'+esc(p.id)+'"><span class="dsvc-badge">'+esc(p.badge)+'</span><strong>'+esc(p.label)+'</strong><small>'+esc(p.validity)+' · Safaricom</small><b>Pay KES '+Number(p.sellPrice??customerPrice(p.cost)).toFixed(2)+'</b></button>').join('')||'<div class="dsvc-alert">No data products are currently available. Please reconnect or try again later.</div>';
+  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+((on||c.offline)?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':(c.pending?'<div class="dsvc-note">Checking delivery…</div>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Bingwa Sokoni agent fulfilment is enabled.</div>'))+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Package availability and cost follow the NECPRA Bingwa Sokoni catalogue. Orders remain pending until the agent confirms a successful purchase.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: NECPRA Bingwa Sokoni catalogue</div>';
   body.querySelectorAll('[data-data-id]').forEach(b=>b.onclick=()=>{selectedData=DATA_CATALOG.find(x=>x.id===b.dataset.dataId)||null;body.querySelectorAll('[data-data-id]').forEach(x=>x.classList.toggle('sel',x===b))});
   if(!on)return;
   body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData){body.querySelector('#dsvcMsg').textContent='Choose a package first.';return}purchase(container,{serviceType:'data',sku:selectedData.id,amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value});};
