@@ -193,6 +193,7 @@
     if (!/\/api(\/|$)/i.test(p.path)) return false;
     if (apiHosts().indexOf(p.origin) === -1) return false;
     if (DENY.test(p.path)) return false;
+    if (/\/airtime\/(guest\/)?config/i.test(p.path)) return false; // live agent status: a saved copy is wrong
     if (init && init.cache === 'no-store' && init.__offlineFirstBypass) return false;
     return true;
   }

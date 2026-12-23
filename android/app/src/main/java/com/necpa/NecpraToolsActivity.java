@@ -366,7 +366,7 @@ public class NecpraToolsActivity extends AppCompatActivity {
             dsvTxt.addView(text("Top up airtime and buy data bundles with M-Pesa", 12, Color.WHITE, false));
             dsv.addView(dsvTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             dsv.addView(text("\u203A", 24, Color.WHITE, true));
-            dsv.setOnClickListener(v -> { stack.add(new Frame("dsvc", "digital", null, "Airtime & Data")); render(); });
+            dsv.setOnClickListener(v -> { dsvcCfg = null; stack.add(new Frame("dsvc", "digital", null, "Airtime & Data")); render(); });
             LinearLayout.LayoutParams dsvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dsvLp.setMargins(dp(12), dp(12), dp(12), dp(4));
             body.addView(dsv, dsvLp);
@@ -2282,14 +2282,7 @@ public class NecpraToolsActivity extends AppCompatActivity {
     // GET config, POST purchase (M-Pesa STK push to the entered number), GET transactions/:id (poll),
     // GET history. Delivery is only reported as done after the server says status == success.
 
-    // id, label, validity text, unit, quantity, cost (KES), badge, API validity
-    private static final String[][] DSVC_DATA = {
-            {"saf-50mb-day", "50 MB", "24 hrs", "MB", "50", "10", "Starter", "Day"},
-            {"saf-100mb-day", "100 MB", "24 hrs", "MB", "100", "20", "Popular", "Day"},
-            {"saf-250mb-day", "250 MB", "24 hrs", "MB", "250", "50", "Best value", "Day"},
-            {"saf-500mb-day", "500 MB", "24 hrs", "MB", "500", "100", "Heavy use", "Day"},
-            {"saf-1gb-week", "1 GB", "7 days", "GB", "1", "205", "Weekly", "Week"}
-    };
+    private JSONArray dsvcProducts = new JSONArray(); // GET /api/airtime/catalog: same SKUs and prices as the server
     private static final int[] DSVC_AIRTIME = {10, 20, 50, 100, 200, 500, 1000, 2000, 5000};
 
     private String dsvcTab = "airtime";           // "airtime" | "data" | "history"
@@ -2344,7 +2337,7 @@ public class NecpraToolsActivity extends AppCompatActivity {
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(0, dp(12), 0, dp(10));
             tv.setBackground(underline(on));
-            tv.setOnClickListener(v -> dsvcSwitchTab(x[0]));
+            tv.setOnClickListener(v -> { dsvcCfg = null; dsvcSwitchTab(x[0]); });
             tabs.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         body.addView(tabs);
@@ -2358,7 +2351,8 @@ public class NecpraToolsActivity extends AppCompatActivity {
             io.execute(() -> {
                 try {
                     final JSONObject cfg = payload(request("/api/airtime/config"));
-                    ui.post(() -> { if (my != token || closing) return; dsvcCfg = cfg; dsvcSwitchTab(dsvcTab); });
+                    final JSONArray products = payload(request("/api/airtime/catalog")).optJSONArray("products");
+                    ui.post(() -> { if (my != token || closing) return; dsvcCfg = cfg; dsvcProducts = products == null ? new JSONArray() : products; dsvcDataSel = -1; dsvcSwitchTab(dsvcTab); });
                 } catch (SessionExpired se) { ui.post(this::sessionExpired); }
                 catch (Throwable e) {
                     ui.post(() -> {
@@ -2420,7 +2414,7 @@ public class NecpraToolsActivity extends AppCompatActivity {
 
     private void renderDsvcAirtime() {
         if (!dsvcEnabled("airtime")) {
-            body.addView(emptyState("Airtime is unavailable right now. The provider is not configured on the server yet."));
+            body.addView(emptyState("Airtime is not sold yet. Airtime offers are listed under Data."));
             return;
         }
         final LinearLayout box = dsvcBox();
@@ -2489,19 +2483,20 @@ public class NecpraToolsActivity extends AppCompatActivity {
         dsvcPhoneField(box);
         box.addView(label("Available packages"));
         final ArrayList<LinearLayout> rows = new ArrayList<>();
-        for (int i = 0; i < DSVC_DATA.length; i++) {
+        for (int i = 0; i < dsvcProducts.length(); i++) {
             final int idx = i;
-            String[] d = DSVC_DATA[i];
+            JSONObject d = dsvcProducts.optJSONObject(i);
+            if (d == null) { rows.add(new LinearLayout(this)); continue; }
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(14), dp(12), dp(14), dp(12));
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
-            left.addView(text(d[1] + "  \u00B7  " + d[6], 15, C_TEXT, true));
-            left.addView(text(d[2] + "  \u00B7  Safaricom", 12, C_MUTED, false));
+            left.addView(text(d.optString("name"), 15, C_TEXT, true));
+            left.addView(text(d.optString("validity") + "  \u00B7  Safaricom", 12, C_MUTED, false));
             row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(text(money(dsvcPrice(Double.parseDouble(d[5]))), 14, C_ORANGE, true));
+            row.addView(text(money(d.optDouble("sellPrice", 0)), 14, C_ORANGE, true));
             row.setBackground(dsvcChipBg(idx == dsvcDataSel));
             row.setAlpha(on ? 1f : 0.5f);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2514,7 +2509,8 @@ public class NecpraToolsActivity extends AppCompatActivity {
             });
         }
         if (!on) {
-            box.addView(text("Data delivery is not enabled yet. The catalogue is shown, but purchases open once mobile data is activated on the provider account.", 12, C_MUTED, false));
+            box.addView(text("The delivery agent is offline right now, so no payment can be started.", 12, C_MUTED, false));
+            box.addView(button("Check again", Color.WHITE, C_ORANGE, v -> { dsvcCfg = null; dsvcSwitchTab("data"); }));
         } else {
             box.addView(button("Continue with M-Pesa", C_ORANGE, Color.WHITE, v -> dsvcPurchase("data")));
         }
@@ -2537,13 +2533,10 @@ public class NecpraToolsActivity extends AppCompatActivity {
                 if (amt < min || amt > max) { toast("Airtime must be between KES " + (int) min + " and KES " + (int) max); return; }
                 b.put("amount", amt);
             } else {
-                if (dsvcDataSel < 0 || dsvcDataSel >= DSVC_DATA.length) { toast("Choose a data package"); return; }
-                String[] d = DSVC_DATA[dsvcDataSel];
-                b.put("amount", Double.parseDouble(d[5]));
-                b.put("bundleName", "Safaricom " + d[1] + " " + d[2]);
-                b.put("quantity", Double.parseDouble(d[4]));
-                b.put("unit", d[3]);
-                b.put("validity", d[7]);
+                JSONObject d = dsvcProducts.optJSONObject(dsvcDataSel);
+                if (d == null) { toast("Choose a data package"); return; }
+                b.put("sku", d.getString("sku"));
+                b.put("amount", d.getDouble("costPrice"));
             }
             b.put("idempotencyKey", java.util.UUID.randomUUID().toString());
         } catch (Exception e) { return; }

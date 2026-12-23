@@ -28,7 +28,7 @@ const api=async(method,path,body)=>{
   return directApi(method,path,body);
 };
 const css=()=>{if(document.getElementById('digitalServicesCss'))return;const s=document.createElement('style');s.id='digitalServicesCss';s.textContent='.dsvc{padding:12px;max-width:760px;margin:0 auto;box-sizing:border-box}.dsvc *{box-sizing:border-box}.dsvc-hero{position:relative;overflow:hidden;border-radius:22px;padding:20px;margin-bottom:14px;background:linear-gradient(135deg,#0d47a1,#1565c0 48%,#00a8e8);color:#fff}.dsvc-kicker{font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.85}.dsvc-title{font-size:24px;font-weight:900;margin:4px 0}.dsvc-sub{font-size:12px;line-height:1.5;opacity:.92}.dsvc-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}.dsvc-nav button{border:1px solid #e5e7eb;background:#fff;border-radius:13px;padding:10px 5px;font-weight:900;font-size:11px;color:#344054}.dsvc-nav button.active{background:#0d47a1;color:#fff;border-color:#0d47a1}.dsvc-card{background:#fff;border:1px solid #e8eaee;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 3px 14px rgba(16,24,40,.05)}.dsvc-section-title{font-size:18px;font-weight:900;margin:0 0 4px}.dsvc-section-sub{font-size:11px;color:#667085;line-height:1.45}.dsvc-label{display:block;font-size:12px;font-weight:800;color:#344054;margin:12px 0 5px}.dsvc-input{width:100%;padding:13px;border:1px solid #d9dee7;border-radius:12px;background:#fff;font:inherit}.dsvc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.dsvc-product{position:relative;border:1px solid #dfe3e8;border-radius:14px;background:#fff;padding:12px;text-align:left;min-height:78px}.dsvc-product strong{display:block;font-size:16px}.dsvc-product small{display:block;color:#667085;margin-top:3px}.dsvc-product b{display:block;margin-top:7px;font-size:13px}.dsvc-product.sel{border:2px solid #0d47a1;background:#eef6ff;padding:11px}.dsvc-badge{position:absolute;right:7px;top:7px;font-size:8px;font-weight:900;text-transform:uppercase;background:#e8f1ff;color:#0d47a1;border-radius:8px;padding:3px 5px}.dsvc-btn{width:100%;border:0;border-radius:13px;background:#0d47a1;color:#fff;padding:14px;font-weight:900;font-size:14px;margin-top:12px}.dsvc-btn:disabled{opacity:.5}.dsvc-note{font-size:11px;color:#667085;line-height:1.45;margin-top:8px}.dsvc-alert{border-radius:13px;padding:11px;background:#fff7e6;color:#8a4b00;font-size:11px;line-height:1.45;margin-top:10px}.dsvc-soon{opacity:.62}.dsvc-status{text-align:center;padding:26px 10px}.dsvc-spin{font-size:28px;margin-bottom:8px}.dsvc-success{color:#087443;font-weight:900}.dsvc-fail{color:#b42318;font-weight:900}.dsvc-pending{color:#a15c00;font-weight:900}.dsvc-hrow{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #edf0f3;font-size:12px}.dsvc-hrow:last-child{border-bottom:0}.dsvc-source{font-size:10px;color:#98a2b3;text-align:center;margin:12px 0}@media(max-width:480px){.dsvc-grid{grid-template-columns:repeat(2,1fr)}.dsvc-nav{grid-template-columns:repeat(2,1fr)}}';document.head.appendChild(s)};
-let cfg=null,tab='home';
+let cfg=null,cfgAt=0,tab='home';
 let DATA_CATALOG=[];
 const AIRTIME_AMOUNTS=[10,20,50,100,200,500,1000,2000,5000];
 let selectedAirtime=null,selectedData=null;
@@ -47,9 +47,9 @@ const BASE_CATALOG=[{"sku":"saf-1gb-1h","category":"Data","label":"1 GB · 1 hou
 const savedCatalog=s=>Array.isArray(s?.dataCatalog)&&s.dataCatalog.length?s.dataCatalog:BASE_CATALOG;
 // Re-draws only if the fresh answer differs, keeping what the customer already typed or picked.
 function refreshBehind(container){
-  const before=JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled]);
+  const before=JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled]),wasPending=!!cfg.pending;
   loadConfig(true).then(()=>{
-    if(!container.isConnected||tab==='history'||JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled])===before&&!cfg.offline)return;
+    if(!container.isConnected||tab==='history'||!wasPending&&JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled])===before&&!cfg.offline)return;
     const phone=container.querySelector('#dsvcPhone')?.value,payer=container.querySelector('#dsvcPayer')?.value,diff=container.querySelector('#dsvcPayDiff')?.checked,pick=selectedData?.id;
     renderBody(container).then(()=>{
       const set=(id,v)=>{const e=container.querySelector(id);if(e&&v)e.value=v};set('#dsvcPhone',phone);set('#dsvcPayer',payer);
@@ -59,14 +59,16 @@ function refreshBehind(container){
   }).catch(e=>{const m=container.querySelector('#dsvcMsg');if(m)m.textContent=e.message||'Could not check delivery. Try again.'});
 }
 async function loadConfig(force){
-  if(cfg&&!cfg.offline&&!force)return cfg;
+  // The agent goes on and off line, so a server answer is only trusted for a few seconds.
+  if(cfg&&!cfg.offline&&!force&&(cfg.pending||Date.now()-cfgAt<10000))return cfg;
   try{
     if(navigator.onLine===false)throw Object.assign(new Error('Offline'),{offlineBlocked:true});
-    const r=await api('GET','/airtime/config');
+    const r=await api('GET','/airtime/config?t='+Date.now());
     cfg=(r&&r.data)||r||{};
     const catalogResponse=await api('GET','/airtime/catalog');
     const products=catalogResponse?.data?.products||[];
     DATA_CATALOG=products.filter(p=>p.network==='safaricom').map(p=>({category:p.category||'Data',id:p.sku,label:p.name,validity:p.validity,unit:p.unit,quantity:p.quantity,cost:Number(p.costPrice),sellPrice:Number(p.sellPrice),badge:'Available'}));
+    cfgAt=Date.now();
     store.set(CFG_KEY,{...cfg,dataCatalog:DATA_CATALOG});
   }catch(e){
     if(!noNet(e))throw e;
@@ -119,6 +121,14 @@ function shell(container,opts){
   container.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderBody(container)});renderBody(container);
   const net=()=>{if(!container.isConnected){window.removeEventListener('online',net);window.removeEventListener('offline',net);return}cfg=null;if(!container.querySelector('#dsvcPoll'))renderBody(container)};
   window.addEventListener('online',net);window.addEventListener('offline',net);
+  // While checkout is closed, keep asking so it opens by itself when the agent comes online.
+  clearInterval(container.__dsvcTimer);
+  const timer=container.__dsvcTimer=setInterval(()=>{
+    if(!container.isConnected)return clearInterval(timer);
+    const a=document.activeElement,typing=a&&a.tagName==='INPUT'&&container.contains(a);
+    if(document.hidden||navigator.onLine===false||!cfg||cfg.pending||cfg.data?.enabled||typing||tab==='history'||container.querySelector('#dsvcPoll'))return;
+    refreshBehind(container);
+  },15000);
 }
 let _renderSeq=0;
 function markActive(container){container.querySelectorAll('.dsvc-nav [data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
@@ -173,7 +183,7 @@ async function dataView(container,c){
   // Offline with nothing saved we do not know whether delivery is on: allow saving, the server decides at payment time.
   const on=!!c.data?.enabled,pick=DATA_CATALOG.length>0;
   const cards=DATA_CATALOG.map((p,i)=>(p.category!==DATA_CATALOG[i-1]?.category?'<div style="grid-column:1/-1;font-weight:700">'+esc(p.category||'Data')+'</div>':'')+'<button class="dsvc-product" data-data-id="'+esc(p.id)+'"><span class="dsvc-badge">'+esc(p.badge)+'</span><strong>'+esc(p.label)+'</strong><small>'+esc(p.validity)+' · Safaricom</small><b>Pay KES '+Number(p.sellPrice??customerPrice(p.cost)).toFixed(2)+'</b></button>').join('')||'<div class="dsvc-alert">No data products are currently available. Please reconnect or try again later.</div>';
-  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+((on||c.offline)?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':(c.pending?'<div class="dsvc-note">Checking delivery…</div>':'<div class="dsvc-alert"><b>Delivery is not enabled yet.</b><br>The catalogue is visible, but no payment can be started until Bingwa Sokoni agent fulfilment is enabled.</div>'))+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Package availability and cost follow the NECPRA Bingwa Sokoni catalogue. Orders remain pending until the agent confirms a successful purchase.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: NECPRA Bingwa Sokoni catalogue</div>';
+  body.innerHTML=(c.offline?offlineBanner(c):'')+'<div class="dsvc-card"><div class="dsvc-section-title">📶 Bundles</div><div class="dsvc-section-sub">Choose an actual provider package instead of typing a bundle name.</div>'+phoneField()+'<label class="dsvc-label">Available packages</label><div class="dsvc-grid">'+cards+'</div>'+((on||c.offline)?'<button id="dsvcBuy" class="dsvc-btn">'+(c.offline?'Save order for later':'Continue with M-Pesa')+'</button>':(c.pending?'<div class="dsvc-note">Checking delivery…</div>':'<div class="dsvc-alert"><b>'+(c.data?.reason==='not_enabled'?'Delivery is not enabled on the server yet.':'The delivery agent is offline right now.')+'</b><br>No payment can be started yet. This page checks again automatically.</div>'))+'<div id="dsvcMsg" class="dsvc-note"></div><div class="dsvc-note">Package availability and cost follow the NECPRA Bingwa Sokoni catalogue. Orders remain pending until the agent confirms a successful purchase.</div></div>'+(c.offline?ussd('data'):'')+'<div class="dsvc-source">Catalogue source: NECPRA Bingwa Sokoni catalogue</div>';
   body.querySelectorAll('[data-data-id]').forEach(b=>b.onclick=()=>{selectedData=DATA_CATALOG.find(x=>x.id===b.dataset.dataId)||null;body.querySelectorAll('[data-data-id]').forEach(x=>x.classList.toggle('sel',x===b))});
   if(!on)return;
   body.querySelector('#dsvcBuy').onclick=()=>{if(!selectedData){body.querySelector('#dsvcMsg').textContent='Choose a package first.';return}purchase(container,{serviceType:'data',sku:selectedData.id,amount:selectedData.cost,phone:body.querySelector('#dsvcPhone').value});};
