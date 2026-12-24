@@ -131,9 +131,14 @@ public abstract class NecpraGameActivity extends Activity {
         root.addView(modalLayer, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
-        // Apply edge-to-edge only after setContentView has created the Window decor.
-        // Calling Window.getInsetsController() earlier can crash on some Android builds.
-        makeEdgeToEdge();
+        // Defer window-insets setup until the decor is attached. On some Android builds,
+        // getWindow().getInsetsController() can still dereference a null PhoneWindow decor
+        // during onCreate even immediately after setContentView().
+        root.post(new Runnable() {
+            @Override public void run() {
+                if (!isFinishing() && !isDestroyed()) makeEdgeToEdge();
+            }
+        });
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
