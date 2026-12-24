@@ -823,7 +823,7 @@ public abstract class NecpraGameActivity extends Activity {
     private boolean buying;
 
     /** Google Play Payments policy: game currency is not sold through M-Pesa inside the Play app. Set true only with Play Billing. */
-    private static final boolean COIN_PURCHASE_ENABLED = false;
+    private static final boolean COIN_PURCHASE_ENABLED = true;
 
     private void earnCoinsDialog() {
         LinearLayout c = column();
