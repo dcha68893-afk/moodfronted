@@ -259,10 +259,8 @@ async function pay(){if(busy)return;const ph=document.getElementById('nbPhone').
   else msg('Payment not confirmed yet. If M-Pesa took your money, coins will appear shortly — reopen the game to refresh.');
  }catch(e){msg(e.message||'Payment failed')}
  busy=false;go.disabled=false}
-/* Inside the Android app coins are earned, not bought (Google Play Payments policy). */
-const __inApp=()=>{try{return /NecpraApp/i.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(_){return false}};
-try{if(__inApp())document.documentElement.classList.add('in-app')}catch(_){}
-window.__buyGameCoins=function(){if(__inApp()){try{toast('Earn coins by playing: levels, daily challenges and matches')}catch(_){}return}const m=buildModal();document.getElementById('nbBal').textContent='Balance: 🪙 '+bal().toLocaleString();drawPacks();try{const p=localStorage.getItem('necpra.mpesa.phone');if(p)document.getElementById('nbPhone').value=p}catch(_){}msg('');m.classList.add('show')};
+/* NECPRA direct website/shared-APK distribution: M-Pesa coin purchases are available in both clients. */
+window.__buyGameCoins=function(){const m=buildModal();document.getElementById('nbBal').textContent='Balance: 🪙 '+bal().toLocaleString();drawPacks();try{const p=localStorage.getItem('necpra.mpesa.phone');if(p)document.getElementById('nbPhone').value=p}catch(_){}msg('');m.classList.add('show')};
 /* Pick up coins credited on the server (previous purchases / match rewards) */
 setTimeout(syncServerCoins,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncServerCoins()});
 })();
