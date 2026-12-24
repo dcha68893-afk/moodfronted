@@ -2668,7 +2668,7 @@
                     const parsed = JSON.parse(auth);
                     const user = parsed.user || parsed;
                     currentUserProfile.id = user.id || user.userId || parsed.userId || parsed.id;
-                    currentUserProfile.username = user.displayName || user.username || user.name || parsed.displayName || parsed.username || 'User';
+                    currentUserProfile.username = window.necpraName(user) || 'User';
                     currentUserProfile.avatar = user.avatar || user.photoURL || parsed.avatar || parsed.photoURL;
                     currentUserProfile.cover = user.cover || parsed.cover;
                     currentUserProfile.bio = user.bio || parsed.bio || 'Hey there! I\'m using Kynecta.';
@@ -2678,7 +2678,7 @@
                     try {
                         const payload = JSON.parse(atob(token.split('.')[1]));
                         currentUserProfile.id = payload.userId || payload.id;
-                        currentUserProfile.username = payload.displayName || payload.username || payload.name || 'User';
+                        currentUserProfile.username = window.necpraName(payload) || 'User';
                     } catch(e) {}
                 }
                 const savedAvatar = localStorage.getItem('user_avatar');
@@ -3970,7 +3970,7 @@
                     // Generic module AUTH_ERROR events can represent network/boot failures.
                     if (errCode === 'UNAUTHORIZED_API_CALL' || errCode === 'TOKEN_EXPIRED') return true;
                     const status = Number(d.payload && (d.payload.status || d.payload.statusCode || d.payload.httpStatus));
-                    return status === 401 || status === 403;
+                    return status === 401; // 403 = not allowed to do that, not a dead session
                 }
                 default:
                     return false;
@@ -4826,7 +4826,7 @@
                             id: derivedId,
                             userId: derivedId,
                             username: payload.username || payload.name || payload.email?.split('@')[0] || 'User',
-                            displayName: payload.displayName || payload.username || payload.name || payload.email?.split('@')[0] || 'User',
+                            displayName: window.necpraName(payload) || 'User',
                             email: payload.email || ''
                         };
                     } catch (_) {
@@ -5335,7 +5335,7 @@
                     id: normalizedUserId,
                     userId: normalizedUserId,
                     username: cachedUser?.username || 'User',
-                    displayName: cachedUser?.displayName || cachedUser?.username || 'User',
+                    displayName: window.necpraName(cachedUser) || 'User',
                     email: cachedUser?.email || '',
                     firstName: cachedUser?.firstName || '',
                     lastName: cachedUser?.lastName || '',

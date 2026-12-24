@@ -114,7 +114,14 @@ async function _api(method, endpoint, body=null) {
     try {
         const token = _token();
         const base = _apiOrigin();
-        const res=await fetch(base + '/api' + endpoint,{method:method.toUpperCase(),headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})}, ...(body&&method!=='GET'?{body:JSON.stringify(body)}:{})});
+        const send=t=>fetch(base + '/api' + endpoint,{method:method.toUpperCase(),headers:{'Content-Type':'application/json',...(t?{Authorization:`Bearer ${t}`}:{})}, ...(body&&method!=='GET'?{body:JSON.stringify(body)}:{})});
+        let res=await send(token);
+        if(res.status===401){ // expired access token: renew once (through the refresh gate in config.js) and retry
+            const r=await fetch(base+'/api/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+            const d=r.ok?await r.json().catch(()=>({})):{};
+            const fresh=d.token||d.accessToken;
+            if(fresh){S.token=fresh;res=await send(fresh);}
+        }
         if(!res.ok){const e=await res.json().catch(()=>({message:'Error '+res.status}));return{_error:e.message||'Error',_status:res.status};}
         return await res.json();
     } catch(e){return {_error: e.message||'Network error', _offline: true};}
@@ -455,11 +462,19 @@ function __admBingwaPlugin() {
     if (!p) throw new Error('This installed NECPRA APK does not expose the Bingwa phone plugin. Update the Android app before connecting the agent.');
     return p;
 }
+// The agent phone itself signs in with the worker token. This also requires a signed-in admin, confirmed by the server.
+async function __admBingwaRequireAdmin() {
+    const r = await _api('GET', '/admin/problem-reports?limit=1');
+    if (r && !r._error) return;
+    if (r && r._status === 403) throw new Error('Only an administrator can use the agent console.');
+    throw new Error('Could not confirm your admin account. Check your connection and try again.');
+}
 function __admBingwaStatus(message) { const el=document.getElementById('admBingwaStatus'); if(el) el.textContent=message; }
 window.__admBingwaConnect = async function() {
     try {
         const token=document.getElementById('admBingwaToken')?.value.trim()||'';
         if(token.length<32) throw new Error('Worker token must be at least 32 characters.');
+        await __admBingwaRequireAdmin();
         const r=await __admBingwaPlugin().configure({workerToken:token,apiBaseUrl:'https://nexorah-xnv6.onrender.com'});
         document.getElementById('admBingwaToken').value='';
         __admBingwaStatus(r.message||'Agent phone connected securely.');
@@ -468,6 +483,7 @@ window.__admBingwaConnect = async function() {
 window.__admBingwaClaim = async function() {
     try {
         __admBingwaStatus('Checking for a paid order…');
+        await __admBingwaRequireAdmin();
         const workerId=document.getElementById('admBingwaWorker')?.value.trim()||'necpra-android-agent-1';
         const r=await __admBingwaPlugin().claimNextOrder({workerId});
         const order=r?.data?.transaction;

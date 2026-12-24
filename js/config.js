@@ -1,3 +1,114 @@
+/* One way to pick a person's name everywhere; the placeholder "User" never counts as a name. */
+window.necpraName = function (u) {
+  var saved = null;
+  try { saved = (JSON.parse(localStorage.getItem('kynecta_auth') || 'null') || {}).user; } catch (_) {}
+  var id = function (o) { return o && (o.id || o.userId); };
+  var list = [u];
+  if (saved && (!id(u) || String(id(u)) === String(id(saved)))) list.push(saved);
+  for (var i = 0; i < list.length; i++) {
+    var o = list[i]; if (!o) continue;
+    var names = [o.displayName, o.name, [o.firstName, o.lastName].filter(Boolean).join(' '), o.username, String(o.email || '').split('@')[0]];
+    for (var j = 0; j < names.length; j++) {
+      var n = String(names[j] || '').trim();
+      if (n && !/^(user|null|undefined)$/i.test(n)) return n;
+    }
+  }
+  return '';
+};
+
+/* NECPRA refresh gate. The backend rotates refresh tokens and signs out every device when an old one is replayed.
+   Many modules (and each iframe) refresh on their own, so every POST /api/auth/refresh goes through here:
+   one at a time, always with the newest stored token, and the new token saved everywhere. */
+(function () {
+  'use strict';
+  if (window.__NECPRA_REFRESH_GATE__ || !window.fetch) return;
+  window.__NECPRA_REFRESH_GATE__ = true;
+  var realFetch = window.fetch.bind(window), LAST = 'necpra_refresh_last', queue = Promise.resolve();
+
+  function claims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (_) { return {}; } }
+  function uid(t) { var c = claims(t || ''); return String(c.userId || c.id || ''); }
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } }
+  function stored() {
+    return [(read('kynecta_auth') || {}).refreshToken, (read('kynecta_session') || {}).refreshToken,
+      localStorage.getItem('refreshToken'), localStorage.getItem('REFRESH_TOKEN')].filter(Boolean);
+  }
+  function newest(sent) {
+    var all = stored().concat(sent ? [sent] : []), who = uid(sent || all[0]);
+    return all.filter(function (t) { return uid(t) === who; })
+      .sort(function (a, b) { return (claims(b).iat || 0) - (claims(a).iat || 0); })[0] || sent;
+  }
+  function save(access, refresh) {
+    if (!stored().length) return;               // signed out while the request was in flight: stay signed out
+    ['kynecta_auth', 'kynecta_session'].forEach(function (k) {
+      var o = read(k);
+      if (!o || (o.token && uid(o.token) !== uid(access))) return;
+      o.token = access; o.refreshToken = refresh; localStorage.setItem(k, JSON.stringify(o));
+    });
+    ['authToken', 'accessToken', 'token', 'necpa_token'].forEach(function (k) { localStorage.setItem(k, access); });
+    ['refreshToken', 'REFRESH_TOKEN'].forEach(function (k) { localStorage.setItem(k, refresh); });
+  }
+  function reply(body, status) { return new Response(body, { status: status, headers: { 'Content-Type': 'application/json' } }); }
+
+  function nativeBridge() {
+    var frames = [window];
+    try { frames.push(window.parent, window.top); } catch (_) {}
+    for (var i = 0; i < frames.length; i++) {
+      try { var n = frames[i].NecpraNative; if (n && n.authRefresh && n.authGetSession) return n; } catch (_) {}
+    }
+    return null;
+  }
+  // Installed Android app: the phone's secure store owns the refresh token, including inside iframes.
+  async function viaNative(n) {
+    var s = await n.authGetSession().catch(function () { return null; });
+    if (!s || !s.hasSession) return null;
+    try {
+      var r;
+      try { r = await n.authRefresh(); }
+      catch (e) {
+        if (!/locked/i.test(String((e && e.message) || e))) throw e;
+        await n.authUnlock('Unlock Necpra', 'Unlock your secure session');
+        r = await n.authRefresh();
+      }
+      return reply(JSON.stringify({ success: true, token: r.accessToken, accessToken: r.accessToken, expiresIn: r.expiresIn }), 200);
+    } catch (e) {
+      var dead = e && e.code === 'SESSION_EXPIRED';
+      return reply(JSON.stringify({ success: false, message: dead ? 'Refresh token not found or expired' : 'Native session unavailable, retry' }), dead ? 401 : 503);
+    }
+  }
+
+  async function refresh(input, init) {
+    var n = nativeBridge();
+    if (n) { var nr = await viaNative(n); if (nr) return nr; }
+    var sent = '';
+    try { sent = JSON.parse((init && init.body) || (input && input.clone ? await input.clone().text() : '{}')).refreshToken || ''; } catch (_) {}
+    var token = newest(sent), last = read(LAST);
+    if (!token) return realFetch(input, init);
+    if (last && Date.now() - last.at < 20000 && uid(last.refresh) === uid(token) && stored().length) return reply(last.body, 200);
+    var res = await realFetch(input, Object.assign({}, init, {
+      method: 'POST', headers: (init && init.headers) || { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: token })
+    }));
+    var text = await res.text();
+    try {
+      var d = JSON.parse(text), access = d.token || d.accessToken;
+      if (res.ok && access && d.refreshToken) {
+        save(access, d.refreshToken);
+        localStorage.setItem(LAST, JSON.stringify({ at: Date.now(), refresh: d.refreshToken, body: text }));
+      }
+    } catch (_) {}
+    return reply(text, res.status);
+  }
+
+  window.fetch = function (input, init) {
+    var path = '', method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    try { path = new URL(typeof input === 'string' ? input : (input.url || String(input)), location.href).pathname; } catch (_) {}
+    if (method !== 'POST' || !/\/api\/auth\/refresh\/?$/.test(path)) return realFetch(input, init);
+    var run = function () { return refresh(input, init); };
+    if (navigator.locks && navigator.locks.request) return navigator.locks.request('necpra-refresh', run);
+    var p = queue.then(run, run); queue = p.catch(function () {}); return p;
+  };
+})();
+
 // Necpra runtime configuration gateway
 // Keep this file dependency-free and syntax-safe: it is loaded before the API layer.
 (function () {

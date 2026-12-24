@@ -192,7 +192,9 @@
 
     function saveAuth(data){
         try{
-            if(!data?.token)return false;const incomingUserId=data.user?.id??data.user?.uid??data.user?._id??null;const previousUserId=getStoredUserId();const lastActiveId=getLastActiveAccountId();const accounts=getSavedAccounts();const alreadySaved=accounts.some(a=>String(a?.userId??a?.id??'')===String(incomingUserId??''));
+            if(!data?.token)return false;const incomingUserId=data.user?.id??data.user?.uid??data.user?._id??null;const previousUserId=getStoredUserId();const lastActiveId=getLastActiveAccountId();let accounts=getSavedAccounts();const alreadySaved=accounts.some(a=>String(a?.userId??a?.id??'')===String(incomingUserId??''));
+            // Google sign-in is never refused: the least recently used saved account makes room.
+            if(data.viaGoogle&&incomingUserId!=null&&!alreadySaved&&accounts.length>=MAX_ACCOUNTS){accounts=accounts.slice().sort((x,y)=>(y.lastUsed||0)-(x.lastUsed||0)).slice(0,MAX_ACCOUNTS-1);withAuthMutation(()=>localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(accounts)));}
             if(incomingUserId!=null&&!alreadySaved&&accounts.length>=MAX_ACCOUNTS){console.warn(`[AuthStorage] Login blocked: maximum ${MAX_ACCOUNTS} saved accounts per device reached.`);try{window.dispatchEvent(new CustomEvent('auth:account-limit-reached',{detail:{maxAccounts:MAX_ACCOUNTS}}));}catch(_){}return false;}
             // If the previous account was explicitly logged out, auth storage is
             // empty but its application caches remain. Capture and clear that

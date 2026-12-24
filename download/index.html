@@ -35,6 +35,7 @@
     .small code{background:#f1f4f8;padding:2px 5px;border-radius:5px}
     @media(min-width:620px){.download{flex-direction:row}.download .btn{flex:1}}
   </style>
+  <link rel="manifest" href="/manifest.json">
 </head>
 <body>
   <main class="shell">
@@ -62,7 +63,18 @@
       <div id="notice" class="notice"></div>
 
       <div class="section">
-        <h2>How to install</h2>
+        <h2>Computer, laptop or iPhone</h2>
+        <p class="small">No download file is needed. Necpra installs straight from the browser.</p>
+        <ul>
+          <li><strong>Windows, Linux, Mac, Chromebook:</strong> open this page in Chrome or Edge, then use the install icon in the address bar or the menu’s “Install” option.</li>
+          <li><strong>Mac with Safari:</strong> choose File, then Add to Dock.</li>
+          <li><strong>iPhone or iPad:</strong> in Safari, tap Share, then Add to Home Screen.</li>
+        </ul>
+        <button id="pwaButton" class="btn primary" type="button" hidden>Install on this device</button>
+      </div>
+
+      <div class="section">
+        <h2>How to install on Android</h2>
         <ol>
           <li>Tap <strong>Download APK</strong> and allow the download to finish.</li>
           <li>Open the downloaded APK. Android may ask you to allow your browser to install apps from this source.</li>
@@ -93,9 +105,14 @@
       version.textContent='Latest signed APK';
 
       if(!/Android/i.test(navigator.userAgent||'')){
-        notice.textContent='You are viewing this page on a non-Android device. The APK is intended for Android phones and tablets. You can still send this page to an Android device.';
+        notice.textContent='The APK file only works on Android. On a computer or iPhone, install Necpra from your browser using the steps below.';
         notice.style.display='block';
       }
+
+      var pwa=document.getElementById('pwaButton'),promptEvent=null;
+      window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();promptEvent=e;pwa.hidden=false;});
+      pwa.addEventListener('click',function(){if(promptEvent){promptEvent.prompt();promptEvent=null;pwa.hidden=true;}});
+      if('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(function(){});
 
       btn.addEventListener('click',function(){
         btn.textContent='Opening download…';

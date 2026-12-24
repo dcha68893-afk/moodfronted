@@ -57,14 +57,10 @@
 
             if (!token || !user.id) return showError('Google sign-in returned an incomplete account. Please try again.');
 
-            if (window.AccountLimit) {
-                const result = window.AccountLimit.registerDeviceAccount(user.id, user.email, user.username || user.displayName);
-                if (!result.success) return showError(result.error || 'This device already has two saved accounts.');
-            }
 
             if (window.AuthStorage && typeof window.AuthStorage.saveAuth === 'function') {
-                const saved = window.AuthStorage.saveAuth({ token, refreshToken, user, expiresAt, issuedAt: now });
-                if (!saved) return showError('This device already has two saved accounts. Remove one saved account before adding another.');
+                const saved = window.AuthStorage.saveAuth({ token, refreshToken, user, expiresAt, issuedAt: now, viaGoogle: true });
+                if (!saved) return showError('Could not save your sign-in on this device. Please try again.');
             } else {
                 localStorage.setItem('token', token);
                 localStorage.setItem('accessToken', token);

@@ -70,9 +70,9 @@ function refreshBehind(container){
     if(!container.isConnected||tab==='history'||!wasPending&&JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled])===before&&!cfg.offline)return;
     const phone=container.querySelector('#dsvcPhone')?.value,payer=container.querySelector('#dsvcPayer')?.value,diff=container.querySelector('#dsvcPayDiff')?.checked,pick=selectedData?.id;
     renderBody(container).then(()=>{
-      const set=(id,v)=>{const e=container.querySelector(id);if(e&&v)e.value=v};set('#dsvcPhone',phone);set('#dsvcPayer',payer);
+      const set=(id,v)=>{const e=container.querySelector(id);if(e&&v)e.value=v};if(pick&&!container.querySelector('.ds-sheet'))container.querySelector('[data-data-id="'+pick+'"]')?.click();
+      set('#dsvcPhone',phone);set('#dsvcPayer',payer);
       if(diff&&container.querySelector('#dsvcPayDiff'))container.querySelector('#dsvcPayDiff').click();
-      if(pick)container.querySelector('[data-data-id="'+pick+'"]')?.click();
     });
   }).catch(e=>{const m=container.querySelector('#dsvcMsg');if(m)m.textContent=e.message||'Could not check delivery. Try again.'});
 }
@@ -132,7 +132,7 @@ function shell(container,opts){
   const timer=container.__dsvcTimer=setInterval(()=>{
     if(!container.isConnected)return clearInterval(timer);
     const a=document.activeElement,typing=a&&a.tagName==='INPUT'&&container.contains(a);
-    if(container.querySelector('.ds-sheet')||document.hidden||navigator.onLine===false||!cfg||cfg.pending||cfg.data?.enabled||typing||tab==='history'||container.querySelector('#dsvcPoll'))return;
+    if((container.querySelector('.ds-sheet')&&!container.querySelector('#dsvcBuy[disabled]'))||document.hidden||navigator.onLine===false||!cfg||cfg.pending||cfg.data?.enabled||typing||tab==='history'||container.querySelector('#dsvcPoll'))return;
     refreshBehind(container);
   },15000);
 }
@@ -176,8 +176,8 @@ async function dataView(container,c){
     +'<input class="ds-search" id="dsSearch" type="search" placeholder="Search data, minutes, price…" value="'+esc(query)+'"><div class="ds-row">'+Object.entries(TABS).map(([k,t])=>'<button class="ds-chip'+(k===tab?' on':'')+'" data-chip="'+k+'">'+t[0]+' '+t[1]+'</button>').join('')+'<select class="ds-chip" id="dsSort"><option value="popular">Sort</option><option value="low">Price: low</option><option value="high">Price: high</option></select></div><div class="ds-grid" id="dsGrid"></div><div id="dsSheet"></div>';
   const grid=body.querySelector('#dsGrid'),sheet=body.querySelector('#dsSheet');
   const open=p=>{selectedData=p;
-    sheet.innerHTML='<div class="ds-sheet"><div class="ds-panel"><button class="ds-chip" id="dsClose">✕ Close</button><h3>'+esc(p.label)+'</h3><div>Valid: '+esc(p.validity)+' · Safaricom · <b>KES '+price(p).toFixed(2)+'</b></div>'+(c.offline?'<label class="dsvc-label">Recipient phone number</label><input id="dsvcPhone" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX">'+tillBox()+'<button class="dsvc-btn" data-send="wa" style="background:#128c4a">Send order on WhatsApp</button><button class="dsvc-btn" data-send="sms">Send order by SMS</button>':phoneField()+'<button id="dsvcBuy" class="dsvc-btn">Pay with M-Pesa</button>')+'<div id="dsvcMsg" class="dsvc-note"></div></div></div>';
-    sheet.querySelector('#dsClose').onclick=()=>{sheet.innerHTML='';selectedData=null};
+    sheet.innerHTML='<div class="ds-sheet"><div class="ds-panel"><button class="ds-chip" id="dsClose">✕ Close</button><h3>'+esc(p.label)+'</h3><div>Valid: '+esc(p.validity)+' · Safaricom · <b>KES '+price(p).toFixed(2)+'</b></div>'+(c.offline?'<label class="dsvc-label">Recipient phone number</label><input id="dsvcPhone" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX">'+tillBox()+'<button class="dsvc-btn" data-send="wa" style="background:#128c4a">Send order on WhatsApp</button><button class="dsvc-btn" data-send="sms">Send order by SMS</button>':phoneField()+'<button id="dsvcBuy" class="dsvc-btn"'+(can?'':' disabled')+'>Pay with M-Pesa</button>')+'<div id="dsvcMsg" class="dsvc-note">'+(can?'':c.pending?'Checking delivery…':'Delivery is unavailable right now, so payment is off. Please try again shortly.')+'</div></div></div>';
+    sheet.querySelector('#dsClose').onclick=()=>{sheet.innerHTML='';selectedData=null;window.__dsvcOpenSku=null};
     if(c.offline)bindOrderLinks(sheet,p,price(p));else sheet.querySelector('#dsvcBuy').onclick=()=>purchase(container,{serviceType:'data',sku:p.id,bundleName:p.label,amount:p.cost,phone:sheet.querySelector('#dsvcPhone').value});};
   const draw=()=>{const q=query.trim().toLowerCase(),list=DATA_CATALOG.filter(p=>TABS[tab][2](p)&&(p.label+' '+p.validity+' '+p.category+' '+price(p)).toLowerCase().includes(q));
     if(sort!=='popular')list.sort((a,b)=>sort==='low'?price(a)-price(b):price(b)-price(a));
@@ -188,8 +188,8 @@ async function dataView(container,c){
   body.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{tab=b.dataset.chip;renderBody(container)});
   draw();
   // A Buy tapped on the Wallet home opens that product here, once ordering is possible.
-  const want=can&&DATA_CATALOG.find(x=>x.id===window.__dsvcOpenSku);
-  if(want){window.__dsvcOpenSku=null;open(want)}
+  const want=DATA_CATALOG.find(x=>x.id===window.__dsvcOpenSku);
+  if(want){open(want);if(can)window.__dsvcOpenSku=null}
 }
 async function purchase(container,p){
   const body=container.querySelector('#dsvcBody'),btn=body.querySelector('#dsvcBuy'),msg=body.querySelector('#dsvcMsg');

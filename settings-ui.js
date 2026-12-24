@@ -856,7 +856,7 @@ function updateUserPreview() {
     const userData = profileSettings || currentUser;
     
     if (userNamePreview && userData) {
-        userNamePreview.textContent = userData.displayName || userData.name || 'User';
+        userNamePreview.textContent = (window.necpraName && window.necpraName(Object.assign({}, currentUser, userData))) || 'User';
     }
     
     if (userAvatarPreview && userData) {
@@ -867,7 +867,7 @@ function updateUserPreview() {
             userAvatarPreview.style.backgroundPosition = 'center';
             userAvatarPreview.innerHTML = '';
         } else {
-            const displayName = userData.displayName || userData.name || 'User';
+            const displayName = (window.necpraName && window.necpraName(Object.assign({}, currentUser, userData))) || 'User';
             const initials = displayName.split(' ').map(word => word[0]).join('').toUpperCase().substring(0, 2);
             userAvatarPreview.innerHTML = `<span style="color: white; font-size: 18px;">${initials}</span>`;
             userAvatarPreview.style.backgroundImage = '';
