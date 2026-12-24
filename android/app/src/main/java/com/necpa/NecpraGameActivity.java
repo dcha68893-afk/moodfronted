@@ -92,15 +92,16 @@ public abstract class NecpraGameActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         night = resolveNight();
-        cBg = night ? Color.parseColor("#0B1220") : Color.parseColor("#F3F4F6");
-        cCard = night ? Color.parseColor("#151E2E") : Color.WHITE;
-        cText = night ? Color.parseColor("#F3F4F6") : Color.parseColor("#111827");
-        cSub = night ? Color.parseColor("#9CA3AF") : Color.parseColor("#6B7280");
-        cLine = night ? Color.parseColor("#243044") : Color.parseColor("#E5E7EB");
-        cPrimary = Color.parseColor("#2563EB");
-        cGood = Color.parseColor("#16A34A");
-        cDanger = Color.parseColor("#DC2626");
-        cGold = Color.parseColor("#F59E0B");
+        // Premium arcade palette shared by Water Sort, Block Puzzle, Trivia, Word Connect and Chess.
+        cBg = night ? Color.parseColor("#080F1E") : Color.parseColor("#F3F6FC");
+        cCard = night ? Color.parseColor("#121D31") : Color.WHITE;
+        cText = night ? Color.parseColor("#F4F7FF") : Color.parseColor("#17233B");
+        cSub = night ? Color.parseColor("#A7B4C9") : Color.parseColor("#64748B");
+        cLine = night ? Color.parseColor("#263650") : Color.parseColor("#E1E8F2");
+        cPrimary = Color.parseColor("#635BFF");
+        cGood = Color.parseColor("#0EAA83");
+        cDanger = Color.parseColor("#E34D67");
+        cGold = Color.parseColor("#F4B740");
 
         store = new NecpraGameStore(this);
         Intent in = getIntent();
@@ -119,7 +120,7 @@ public abstract class NecpraGameActivity extends Activity {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(night ? Color.parseColor("#070C16") : Color.parseColor("#E8ECF4"));
+        root.setBackground(gradient(cBg, 0));
         stage = new FrameLayout(this);
         root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
 
@@ -341,17 +342,17 @@ public abstract class NecpraGameActivity extends Activity {
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setIncludeFontPadding(false);
-        b.setPadding(dp(18), dp(13), dp(18), dp(13));
-        b.setMinHeight(dp(48));
+        b.setPadding(dp(18), dp(15), dp(18), dp(15));
+        b.setMinHeight(dp(52));
         int fill, fg = Color.WHITE;
         switch (style) {
             case SECONDARY:
-                b.setBackground(roundStroke(night ? Color.parseColor("#1B2638") : Color.WHITE, cLine, 14));
+                b.setBackground(roundStroke(night ? Color.parseColor("#1A2941") : Color.WHITE, cLine, 18));
                 fg = cText;
                 break;
             case GOOD:
                 fill = cGood;
-                b.setBackground(gradient(fill, 14));
+                b.setBackground(gradient(fill, 18));
                 break;
             case DANGER:
                 fill = cDanger;
@@ -363,7 +364,7 @@ public abstract class NecpraGameActivity extends Activity {
                 fg = Color.parseColor("#3B2400");
                 break;
             default:
-                b.setBackground(gradient(cPrimary, 14));
+                b.setBackground(gradient(cPrimary, 18));
         }
         b.setTextColor(fg);
         pressable(b);
@@ -504,7 +505,7 @@ public abstract class NecpraGameActivity extends Activity {
     private TextView chip(String label, float sp) {
         TextView t = text(label, sp, cText, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(roundStroke(alpha(cCard, night ? 0xD8 : 0xE6), cLine, 21));
+        t.setBackground(roundStroke(alpha(cCard, night ? 0xE8 : 0xF5), cLine, 22));
         pressable(t);
         return t;
     }
