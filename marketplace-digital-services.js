@@ -68,11 +68,11 @@ function refreshBehind(container){
   const before=JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled]),wasPending=!!cfg.pending;
   loadConfig(true).then(()=>{
     if(!container.isConnected||tab==='history'||!wasPending&&JSON.stringify([DATA_CATALOG,!!cfg.data?.enabled])===before&&!cfg.offline)return;
-    const phone=container.querySelector('#dsvcPhone')?.value,payer=container.querySelector('#dsvcPayer')?.value,diff=container.querySelector('#dsvcPayDiff')?.checked,pick=selectedData?.id;
+    const phone=container.querySelector('#dsvcPhone')?.value,payer=container.querySelector('#dsvcPayer')?.value,pick=selectedData?.id;
     renderBody(container).then(()=>{
       const set=(id,v)=>{const e=container.querySelector(id);if(e&&v)e.value=v};if(pick&&!container.querySelector('.ds-sheet'))container.querySelector('[data-data-id="'+pick+'"]')?.click();
       set('#dsvcPhone',phone);set('#dsvcPayer',payer);
-      if(diff&&container.querySelector('#dsvcPayDiff'))container.querySelector('#dsvcPayDiff').click();
+
     });
   }).catch(e=>{const m=container.querySelector('#dsvcMsg');if(m)m.textContent=e.message||'Could not check delivery. Try again.'});
 }
@@ -166,8 +166,7 @@ async function renderBody(container){
     const r=body.querySelector('#dsvcRetry');if(r)r.onclick=()=>{cfg=null;renderBody(container);};
   }
 }
-function phoneField(){return '<label class="dsvc-label">Recipient phone number</label><input id="dsvcPhone" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX"><label class="dsvc-note" style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="dsvcPayDiff"> Pay from a different M-Pesa number</label><input id="dsvcPayer" class="dsvc-input" inputmode="tel" autocomplete="off" placeholder="M-Pesa number to pay from (07XX XXX XXX)" style="display:none"><div class="dsvc-note">The M-Pesa prompt goes to the number you pay from (the recipient\'s number unless you change it).</div>';}
-document.addEventListener('change',function(e){if(e.target&&e.target.id==='dsvcPayDiff'){var f=document.getElementById('dsvcPayer');if(f){f.style.display=e.target.checked?'block':'none';if(e.target.checked)f.focus()}}});
+function phoneField(){return '<label class="dsvc-label">Recipient phone number</label><input id="dsvcPhone" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX"><div class="dsvc-note">This is the line that will receive the data or airtime. Enter another person\'s number to buy for them.</div><label class="dsvc-label" style="margin-top:12px">M-PESA payment phone number</label><input id="dsvcPayer" class="dsvc-input" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX"><div class="dsvc-note">This is the line that receives the STK prompt and pays. Leave blank to pay using the recipient number.</div>';}
 async function dataView(container,c){
   const body=container.querySelector('#dsvcBody'),on=!!c.data?.enabled,can=on||c.offline;selectedData=null;
   const price=p=>Number(p.sellPrice??customerPrice(p.cost));
@@ -194,8 +193,10 @@ async function dataView(container,c){
 async function purchase(container,p){
   const body=container.querySelector('#dsvcBody'),btn=body.querySelector('#dsvcBuy'),msg=body.querySelector('#dsvcMsg');
   if(!p.amount||p.amount<=0||!p.phone){if(msg)msg.textContent='Enter the recipient number and amount.';return}
-  const pc=body.querySelector('#dsvcPayDiff'),pf=body.querySelector('#dsvcPayer');
-  if(pc&&pc.checked){if(!pf||!String(pf.value).trim()){if(msg)msg.textContent='Enter the M-Pesa number to pay from.';return}p={...p,payerPhone:pf.value}}
+  const pf=body.querySelector('#dsvcPayer');
+  if(pf&&String(pf.value||'').trim())p={...p,payerPhone:pf.value.trim()};
+  // Keep recipient and payer explicit all the way to the API: they may be different people/lines.
+  p={...p,recipientPhone:p.phone};
   // Connection dropped after the sheet was opened: reopen it with the Till option.
   if(cfg?.offline||navigator.onLine===false){cfg={...cfg,offline:true};DATA_CATALOG=savedCatalog({dataCatalog:DATA_CATALOG});window.__dsvcOpenSku=p.sku;return renderBody(container)}
   const label=btn.textContent;btn.disabled=true;btn.textContent='Starting M-Pesa…';
