@@ -657,7 +657,7 @@ public class NecpraChessActivity extends NecpraGameActivity {
                     NecpraChessPieces.draw(cv, shown, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * 0.92f);
                 }
             };
-            t.setBackground(round(Color.parseColor("#769656"), 14));
+            t.setBackground(round(Color.parseColor("#536B91"), 16));
             pressable(t);
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1198,7 +1198,7 @@ public class NecpraChessActivity extends NecpraGameActivity {
         av.setBackground(dot);
         boolean toMove = live && s.white == white;
         strip.setBackground(toMove
-                ? roundStroke(Color.parseColor("#33769656"), Color.parseColor("#769656"), 12)
+                ? roundStroke(Color.parseColor("#33769656"), Color.parseColor("#536B91"), 12)
                 : roundStroke(alpha(cCard, night ? 0xB0 : 0xD0), cLine, 12));
     }
 
@@ -1325,7 +1325,7 @@ public class NecpraChessActivity extends NecpraGameActivity {
                     int r = flipped ? 7 - vr : vr, c = flipped ? 7 - vc : vc;
                     int sq = r * 8 + c;
                     boolean light = ((r + c) & 1) == 0;
-                    fill.setColor(light ? Color.parseColor("#EEEED2") : Color.parseColor("#769656"));
+                    fill.setColor(light ? Color.parseColor("#EAF0F8") : Color.parseColor("#536B91"));
                     rect.set(vc * cell, vr * cell, (vc + 1) * cell, (vr + 1) * cell);
                     cv.drawRect(rect, fill);
                     if (sq == lastFrom || sq == last) {
@@ -1343,11 +1343,11 @@ public class NecpraChessActivity extends NecpraGameActivity {
                         cv.drawRect(rect, glow);
                     }
                     if (vc == 0) {
-                        coord.setColor(light ? Color.parseColor("#769656") : Color.parseColor("#EEEED2"));
+                        coord.setColor(light ? Color.parseColor("#536B91") : Color.parseColor("#EAF0F8"));
                         cv.drawText(String.valueOf(8 - r), vc * cell + cell * 0.05f, vr * cell + cell * 0.22f, coord);
                     }
                     if (vr == 7) {
-                        coord.setColor(light ? Color.parseColor("#769656") : Color.parseColor("#EEEED2"));
+                        coord.setColor(light ? Color.parseColor("#536B91") : Color.parseColor("#EAF0F8"));
                         cv.drawText(String.valueOf((char) ('a' + c)), vc * cell + cell * 0.78f, (vr + 1) * cell - cell * 0.06f, coord);
                     }
                     char p = s.at(sq);
