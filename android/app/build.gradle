@@ -96,7 +96,7 @@ dependencies {
 
  // Keep the native arcade catalogue sourced from the same root JSON as the browser arcade.
  tasks.register("syncArcadeCatalog", Copy) {
-     from(rootProject.projectDir.parentFile.file("arcade-catalog.json"))
+     from(new File(rootProject.projectDir.parentFile, "arcade-catalog.json"))
      into(file("src/main/assets"))
  }
  tasks.named("preBuild").configure { dependsOn("syncArcadeCatalog") }
