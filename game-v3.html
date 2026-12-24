@@ -307,7 +307,7 @@ function __openNativeGame(x){return new Promise(function(res){const P=__ngPlugin
  }).catch(function(){res(false)})})}
 setTimeout(function(){const P=__ngPlugin();if(P&&P.nativeGameState&&__ngEnabled())P.nativeGameState().then(__ngAdopt).catch(function(){})},900);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){const P=__ngPlugin();if(P&&P.nativeGameState&&__ngEnabled())P.nativeGameState().then(__ngAdopt).catch(function(){})}});
-function openGame(x){if((x==='block'||x==='trivia'||x==='crossword'||x==='chess')&&!window.__gameRoomMatch){__openNativeGame(x).then(function(ok){if(!ok)__openGameWeb(x)});return}__openGameWeb(x)}
+function openGame(x){if((x==='water'||x==='block'||x==='trivia'||x==='crossword'||x==='chess')&&!window.__gameRoomMatch){__openNativeGame(x).then(function(ok){if(!ok)__openGameWeb(x)});return}__openGameWeb(x)}
 
 // FIX (CROSSWORD-PLACEHOLDER-STUCK): games-crossword-v4.js is injected into
 // this document asynchronously by game.html (added to the DOM only once the
