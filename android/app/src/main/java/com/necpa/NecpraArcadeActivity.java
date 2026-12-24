@@ -146,18 +146,30 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
     private View gameCard(final int index) {
         final String[] g = GAMES[index];
         LinearLayout card = column();
-        card.setBackground(tint(g[3], 22));
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        card.setMinimumHeight(dp(132));
-        TextView icon = text(g[2], 34, Color.WHITE, false);
+        card.setBackground(tint(g[3], 24));
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setMinimumHeight(dp(154));
+        card.setElevation(dp(5));
+
+        TextView icon = text(g[2], 32, Color.WHITE, false);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(round(alpha(Color.WHITE, 0x28), 18));
+        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
         card.addView(icon);
-        TextView name = text(g[1], 16, Color.WHITE, true);
-        name.setPadding(0, dp(6), 0, 0);
+
+        TextView name = text(g[1], 17, Color.WHITE, true);
+        name.setPadding(0, dp(12), 0, dp(3));
         card.addView(name);
-        TextView st = text("", 12.5f, 0xDDFFFFFF, false);
+        TextView st = text("", 12, 0xE8FFFFFF, false);
         st.setPadding(0, dp(2), 0, 0);
         card.addView(st);
         stats[index] = st;
+
+        TextView play = text("PLAY  ›", 10, Color.WHITE, true);
+        play.setLetterSpacing(0.08f);
+        play.setPadding(0, dp(12), 0, 0);
+        card.addView(play);
+
         pressable(card);
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
