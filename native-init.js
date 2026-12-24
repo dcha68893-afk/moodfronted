@@ -222,70 +222,11 @@
       nativeGameState: function () { return native.nativeGameState(); },
       nativeGameAck: function () { return native.nativeGameAck(); },
       nativeFriendsAvailable: function () { return native.nativeFriendsAvailable(); },
-      openNativeFriends: function (section) { return native.openNativeFriends({section: section || 'friends'}); },
-      nativeAuthAvailable: function () { return native.nativeAuthAvailable(); },
-      openNativeAuth: function (opts) {
-        opts = opts || {};
-        var args = {};
-        if (opts.start) args.start = String(opts.start);
-        if (opts.reason) args.reason = String(opts.reason);
-        return native.openNativeAuth(args);
-      }
+      openNativeFriends: function (section) { return native.openNativeFriends({section: section || 'friends'}); }
     };
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Native Profile / Settings routing (Android APK only - this file's body never runs in a browser
-  // or the PWA, so those keep using the existing web Profile/Settings untouched).
-  //
-  //   Step 4 (testing):   use the native screen by default; set localStorage to 0 on a test device to roll back with
-  //                       localStorage.setItem('necpra_native_profile', '1')   (DevTools console)
-  //   Step 5 (switch):    default is now native; the APK opens the native screen;
-  //                       localStorage 'necpra_native_profile' = '0' stays available as a kill switch.
-  //
-  // An older APK that does not contain the native screen rejects nativeProfileAvailable(), and the
-  // web Profile/Settings is used instead, so deploying this file before the new APK is safe.
-  // ---------------------------------------------------------------------------------------------
-  var NATIVE_PROFILE_DEFAULT = true;
-  var nativeProfileReady = null; // null = unknown, true/false after the first probe
-
-  function nativeProfileFlag() {
-    try {
-      var v = localStorage.getItem('necpra_native_profile');
-      if (v === '1') return true;
-      if (v === '0') return false;
-    } catch (_) {}
-    return NATIVE_PROFILE_DEFAULT;
-  }
-
-  async function probeNativeProfile() {
-    if (nativeProfileReady !== null) return nativeProfileReady;
-    try {
-      var r = await window.NecpraNative.nativeProfileAvailable();
-      nativeProfileReady = !!(r && r.available);
-    } catch (_) {
-      nativeProfileReady = false; // older APK without the screen
-    }
-    return nativeProfileReady;
-  }
-
-  var nativeProfileOpen = false;
-
-  async function openNativeProfileScreen(section) {
-    if (nativeProfileOpen) return true;
-    nativeProfileOpen = true;
-    try {
-      var result = await window.NecpraNative.openNativeProfile(section);
-      handleNativeProfileResult(result);
-      return true;
-    } catch (err) {
-      console.warn('[native-profile] could not open native screen:', err && err.message ? err.message : err);
-      return false;
-    } finally {
-      nativeProfileOpen = false;
-    }
-  }
-
+  // Shared by the other native screens when they report a signed-out session.
   function handleNativeProfileResult(r) {
     if (!r) return;
 
@@ -331,53 +272,6 @@
       try { window.dispatchEvent(new CustomEvent('necpra:native-profile-updated', { detail: r })); } catch (_) {}
     }
   }
-
-  // chat.html's profile entry points are plain global functions: the Settings button/tab goes through
-  // navigateToPage('settings') and "Edit Profile" calls openProfileEditPanel(). Wrap both so that, when
-  // the native screen is enabled and present, they open it; otherwise the original web code runs.
-  function installNativeProfileRouting() {
-    if (!window.NecpraNative || !window.NecpraNative.openNativeProfile) return;
-    if (window.__necpraProfileRoutingInstalled) return;
-    if (typeof window.navigateToPage !== 'function' && typeof window.openProfileEditPanel !== 'function') return;
-    window.__necpraProfileRoutingInstalled = true;
-
-    var origNavigate = window.navigateToPage;
-    if (typeof origNavigate === 'function') {
-      window.navigateToPage = function (page) {
-        var self = this, args = arguments;
-        if (nativeProfileFlag() && /^settings?$/.test(String(page || ''))) {
-          probeNativeProfile().then(function (ok) {
-            if (!ok) return origNavigate.apply(self, args);
-            return openNativeProfileScreen('home').then(function (opened) {
-              if (!opened) return origNavigate.apply(self, args);
-            });
-          });
-          return;
-        }
-        return origNavigate.apply(this, args);
-      };
-    }
-
-    var origEdit = window.openProfileEditPanel;
-    if (typeof origEdit === 'function') {
-      window.openProfileEditPanel = function () {
-        var self = this, args = arguments;
-        if (nativeProfileFlag()) {
-          probeNativeProfile().then(function (ok) {
-            if (!ok) return origEdit.apply(self, args);
-            return openNativeProfileScreen('edit').then(function (opened) {
-              if (!opened) return origEdit.apply(self, args);
-            });
-          });
-          return;
-        }
-        return origEdit.apply(this, args);
-      };
-    }
-  }
-
-  installNativeProfileRouting();
-  if (document.readyState !== 'complete') window.addEventListener('load', installNativeProfileRouting, { once: true });
 
   // ---------------------------------------------------------------------------------------------
   // Native Friends routing (Android APK only - this file's body never runs in a browser or the PWA,
@@ -1229,119 +1123,21 @@
     try { SplashScreen.hide({ fadeOutDuration: 150 }).catch(function () {}); } catch (_) {}
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Native Landing / Login / Sign up (Android APK only). The native screen only collects credentials and talks to
-  // the same /api/auth endpoints; it never saves a session. On success the page finishes the login through the one
-  // existing path, finalizeLoginSuccess() (web storage, E2E wrap secret, two-accounts-per-device cap, and
-  // AppRuntimeAuthority -> authSetSession for the native store). If the APK has no native login, the flag is off or
-  // anything fails, the original web landing/login stays exactly as it was.
-  // ---------------------------------------------------------------------------------------------
-  var NATIVE_AUTH_DEFAULT = true;
-  var nativeAuthOpen = false, nativeAuthReady = null;
-
-  function nativeAuthFlag() {
-    try {
-      var v = localStorage.getItem('necpra_native_auth');
-      if (v === '1') return true;
-      if (v === '0') return false;
-    } catch (_) {}
-    return NATIVE_AUTH_DEFAULT;
-  }
-
-  async function probeNativeAuth() {
-    if (nativeAuthReady !== null) return nativeAuthReady;
-    try {
-      var r = await window.NecpraNative.nativeAuthAvailable();
-      nativeAuthReady = !!(r && r.available);
-    } catch (_) {
-      nativeAuthReady = false; // older APK without the screen
-    }
-    return nativeAuthReady;
-  }
-
   function showWebLandingAgain() {
     try { if (typeof window.__necpraRevealLanding === 'function') window.__necpraRevealLanding(); else document.documentElement.classList.remove('necpra-native-auth-pending'); } catch (_) {}
-  }
-
-  function waitFor(test, ms) {
-    return new Promise(function (resolve) {
-      var t0 = Date.now();
-      (function tick() {
-        var ok = false;
-        try { ok = !!test(); } catch (_) {}
-        if (ok) return resolve(true);
-        if (Date.now() - t0 > ms) return resolve(false);
-        setTimeout(tick, 100);
-      })();
-    });
-  }
-
-  async function finishNativeLogin(r) {
-    var ready = await waitFor(function () { return typeof window.finalizeLoginSuccess === 'function' && window.CoreUtils; }, 5000);
-    if (!ready) { showWebLandingAgain(); return; }
-    var user = null;
-    try { if (r.userJson) user = JSON.parse(r.userJson); } catch (_) {}
-    var response = {
-      token: r.token,
-      refreshToken: r.refreshToken || null,
-      user: user,
-      expiresAt: r.expiresAt || null
-    };
-    try {
-      window.finalizeLoginSuccess(response, r.password || '');
-    } catch (err) {
-      console.warn('[native-auth] could not finish login:', err && err.message ? err.message : err);
-      showWebLandingAgain();
-    }
-  }
-
-  function startWebGoogle() {
-    showWebLandingAgain();
-    try { var b = document.getElementById('landingLoginBtn'); if (b) b.click(); } catch (_) {}   // opens the login form
-    var tries = 0;
-    (function tick() {
-      var g = document.querySelector('#googleSignInLoginContainer button');
-      if (g) { g.click(); return; }                 // the existing native Google sign-in (js/google-auth.js)
-      if (++tries < 40) setTimeout(tick, 150);
-    })();
-  }
-
-  async function openNativeAuthScreen(opts) {
-    if (!nativeAuthFlag() || nativeAuthOpen) return false;
-    if (!(await probeNativeAuth())) return false;
-    nativeAuthOpen = true;
-    try {
-      var r = await window.NecpraNative.openNativeAuth(opts || {});
-      if (r && r.action === 'login' && r.token) { await finishNativeLogin(r); }
-      else if (r && r.action === 'google') { startWebGoogle(); }
-      else { showWebLandingAgain(); }               // closed: fall back to the web landing
-      return true;
-    } catch (err) {
-      console.warn('[native-auth] could not open native screen:', err && err.message ? err.message : err);
-      showWebLandingAgain();
-      return false;
-    } finally {
-      nativeAuthOpen = false;
-    }
-  }
-
-  function hasStoredWebToken() {
-    try {
-      return ['authToken', 'necpa_token', 'token', 'accessToken', 'USER_TOKEN'].some(function (k) { return !!localStorage.getItem(k); });
-    } catch (_) { return false; }
   }
 
   // RETURNING-USER FAST PATH (installed app opened on the landing page): index.html's head script only skips the landing page when the
   // WebView still holds the 'ever authenticated' marker. If that marker was lost (storage cleared / WebView reset) while the native secure
   // session still exists, the landing page painted. Ask the native layer - it is the authority - and go straight into the app.
   function installNativeAuthLaunch() {
-    if (!window.NecpraNative || !window.NecpraNative.authGetSession) return installNativeAuthLaunchMain();
+    if (!window.NecpraNative || !window.NecpraNative.authGetSession) { if (document.getElementById('landingScreen')) clearTokensOnLogout(); return; }
     if (!document.getElementById('landingScreen')) return;
-    if (/[?&](reason|logout|force)=/.test(window.location.search)) { necpraForgetRoute(); return installNativeAuthLaunchMain(); }   // explicit logout / expired session: show login
+    if (/[?&](reason|logout|force)=/.test(window.location.search)) { necpraForgetRoute(); clearTokensOnLogout(); return; }   // explicit logout / expired session: show login
     if (window.__necpraNativeResumeChecked) return;
     window.__necpraNativeResumeChecked = true;
     try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the landing page while we ask
-    var fallback = function () { showWebLandingAgain(); installNativeAuthLaunchMain(); };
+    var fallback = function () { showWebLandingAgain(); };
     // Secure-store restoration can stall briefly while Android/WebView resumes. Bound the wait, but do not
     // reveal the landing page on an arbitrary short timer while a valid session is still being restored.
     var authTimer = null;
@@ -1359,31 +1155,10 @@
       fallback();
     }, fallback).then(function () { if (authTimer) clearTimeout(authTimer); });
   }
-  function installNativeAuthLaunchMain() {
-    if (!window.NecpraNative || !window.NecpraNative.openNativeAuth) return;
-    if (window.__necpraAuthLaunchInstalled) return;
-    if (!document.getElementById('landingScreen')) return;            // only the landing/login page (index.html)
-    if (!nativeAuthFlag()) return;
-    window.__necpraAuthLaunchInstalled = true;
-
-    var reason = null, leaving = false;
-    try {
-      var qs = new URLSearchParams(window.location.search);
-      reason = qs.get('reason');
-      leaving = qs.get('logout') === '1' || qs.get('force') === '1';
-    } catch (_) {}
-    // FIX (logged straight back in after logout): only ?reason= counted as "leaving", so after an explicit logout (?logout=1) any token still
-    // in storage made this return and the page's own session check re-entered the app. A logout/force visit never auto-continues.
-    if (leaving) {
-      ['authToken', 'necpa_token', 'token', 'accessToken', 'USER_TOKEN', 'refreshToken', 'REFRESH_TOKEN', 'isLoggedIn', 'kynecta_ever_authenticated'].forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
-    }
-    // A stored token means the page's own session check will take the user straight into the app.
-    if (!reason && !leaving && hasStoredWebToken()) return;
-    try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the web landing
-    var opts = reason ? { start: 'login', reason: 'Your session expired. Please log in again.' } : {};
-    openNativeAuthScreen(opts).then(function (opened) {
-      if (!opened) showWebLandingAgain();
-    });
+  // Explicit logout / forced visit: drop stored tokens so the page cannot sign straight back in.
+  function clearTokensOnLogout() {
+    if (!/[?&](logout|force)=1/.test(window.location.search)) return;
+    ['authToken', 'necpa_token', 'token', 'accessToken', 'USER_TOKEN', 'refreshToken', 'REFRESH_TOKEN', 'isLoggedIn', 'kynecta_ever_authenticated'].forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
   }
 
   installNativeAuthLaunch();
