@@ -28,18 +28,42 @@ import org.json.JSONObject;
  * {@link NecpraTriviaActivity}, {@link NecpraWordActivity} and {@link NecpraChessActivity}.
  */
 public class NecpraArcadeActivity extends NecpraGameActivity {
-    private static final String[][] GAMES = {
-            // id, title, subtitle emoji, colour
-            {"water", "Water Sort", "💧", "#0EA5E9"},
-            {"block", "Block Puzzle", "🧩", "#8B5CF6"},
-            {"trivia", "Trivia Master", "🧠", "#F59E0B"},
-            {"crossword", "Word Connect", "🔤", "#10B981"},
-            {"chess", "Chess", "♟\uFE0E", "#475569"},
-    };
-
+    // Loaded from the same arcade-catalog.json used by the browser arcade.
+    private String[][] games;
     private LinearLayout list;
     private TextView dailyStatus, streakChip;
-    private final TextView[] stats = new TextView[GAMES.length];
+    private TextView[] stats;
+
+    private String[][] loadGames() {
+        try {
+            java.io.InputStream in = getAssets().open("arcade-catalog.json");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            in.close();
+            JSONObject root = new JSONObject(out.toString("UTF-8"));
+            JSONArray items = root.optJSONArray("games");
+            if (items == null || items.length() == 0) throw new IllegalStateException("Missing games");
+            String[][] result = new String[items.length()][4];
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                result[i][0] = item.getString("id");
+                result[i][1] = item.getString("title");
+                result[i][2] = item.getString("emoji");
+                result[i][3] = item.getString("color");
+            }
+            return result;
+        } catch (Exception e) {
+            return new String[][] {
+                {"water", "Water Sort", "💧", "#0EA5E9"},
+                {"block", "Block Puzzle", "🧩", "#8B5CF6"},
+                {"trivia", "Trivia Master", "🧠", "#F59E0B"},
+                {"crossword", "Word Connect", "🔤", "#10B981"},
+                {"chess", "Game Master Chess", "♟️", "#475569"}
+            };
+        }
+    }
 
     @Override protected String gameId() { return "arcade"; }
 
@@ -52,6 +76,8 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
 
     @Override
     protected void onBuild(Bundle saved) {
+        games = loadGames();
+        stats = new TextView[games.length];
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         list = column();
@@ -62,7 +88,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
         buildDaily();
         list.addView(sectionTitle("Games"));
         LinearLayout row = null;
-        for (int i = 0; i < GAMES.length; i++) {
+        for (int i = 0; i < games.length; i++) {
             if (i % 2 == 0) {
                 row = row();
                 row.setGravity(Gravity.TOP);
@@ -74,7 +100,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
             if (i % 2 == 1) lp.leftMargin = dp(10);
             row.addView(gameCard(i), lp);
         }
-        if (GAMES.length % 2 == 1) {
+        if (games.length % 2 == 1) {
             // keep the last card the same width as the others
             row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         }
@@ -144,7 +170,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
     // ------------------------------------------------------------------ game cards
 
     private View gameCard(final int index) {
-        final String[] g = GAMES[index];
+        final String[] g = games[index];
         LinearLayout card = column();
         card.setBackground(tint(g[3], 24));
         card.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -182,8 +208,8 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
     }
 
     private void refreshStats() {
-        for (int i = 0; i < GAMES.length; i++) {
-            String id = GAMES[i][0];
+        for (int i = 0; i < games.length; i++) {
+            String id = games[i][0];
             if (stats[i] == null) continue;
             if ("chess".equals(id)) {
                 stats[i].setText("vs computer or a friend");
@@ -259,7 +285,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
     }
 
     private String titleOf(String game) {
-        for (String[] g : GAMES) if (g[0].equals(game)) return g[1];
+        for (String[] g : games) if (g[0].equals(game)) return g[1];
         return game;
     }
 
@@ -294,7 +320,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
         c.addView(text("Which game?", 21, cText, true));
         c.addView(space(8));
         final Modal m = modal(c, true);
-        for (final String[] g : GAMES) {
+        for (final String[] g : games) {
             TextView b = button(g[2] + "   " + g[1], SECONDARY, new Runnable() {
                 @Override public void run() {
                     m.dismiss();
