@@ -117,7 +117,6 @@ public abstract class NecpraGameActivity extends Activity {
         sfx.configure(store.sound(), store.haptics());
 
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        makeEdgeToEdge();
 
         root = new FrameLayout(this);
         root.setBackgroundColor(night ? Color.parseColor("#070C16") : Color.parseColor("#E8ECF4"));
@@ -132,6 +131,9 @@ public abstract class NecpraGameActivity extends Activity {
         root.addView(modalLayer, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
+        // Apply edge-to-edge only after setContentView has created the Window decor.
+        // Calling Window.getInsetsController() earlier can crash on some Android builds.
+        makeEdgeToEdge();
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
