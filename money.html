@@ -196,12 +196,15 @@ function draftSend(id){var d=dRead().filter(function(x){return x.id===id})[0];if
 function draftDone(){if(!window.__activeDraft)return;var id=window.__activeDraft;window.__activeDraft=null;dWrite(dRead().filter(function(x){return x.id!==id}));render()}
 var OFFERS=null,offersBusy=false;
 function offers(){
-  if(!OFFERS){if(!offersBusy){offersBusy=true;api('/airtime/catalog').then(function(r){OFFERS=((r&&r.data)||r||{}).products||null;if(OFFERS)render()}).catch(function(){}).then(function(){setTimeout(function(){offersBusy=false},30000)})}return ''}
+  if(!OFFERS){if(!offersBusy){offersBusy=true;api('/airtime/catalog').then(function(r){OFFERS=((r&&r.data)||r||{}).products||null;if(OFFERS)render()}).catch(function(){}).then(function(){setTimeout(function(){offersBusy=false},30000)})}}
+  var all=OFFERS;
+  if((!all||navigator.onLine===false||window.__moneyStale)&&window.__dsvcOfflineOffers)all=window.__dsvcOfflineOffers(OFFERS);
+  if(!all)return '';
   return [['Data','Data bundles'],['Minutes','Calling minutes'],['Airtime offers','Airtime offers']].map(function(g){
-    var l=OFFERS.filter(function(p){return p.category===g[0]});if(!l.length)return '';
+    var l=all.filter(function(p){return p.category===g[0]});if(!l.length)return '';
     return '<h4>'+g[1]+'</h4><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+l.map(function(p){
       var n=g[0]==='Airtime offers'?'Get KSh '+p.quantity:g[0]==='Minutes'?p.quantity+' min':p.name.split(' · ')[0];
-      return '<button type="button" class="card" data-act="goto:airtime" style="margin:0;text-align:left;padding:12px;color:var(--text)"><b style="display:block">'+esc(n)+'</b><small style="display:block;color:var(--muted)">'+esc(p.validity)+'</small><b style="display:block;margin-top:6px;color:#16a34a">'+money(p.sellPrice)+'</b></button>'}).join('')+'</div>'}).join('')}
+      return '<button type="button" class="card" data-act="buyOffer" data-id="'+esc(p.sku)+'" style="margin:0;display:flex;flex-direction:column;text-align:left;padding:12px;color:var(--text)"><b style="display:block">'+esc(n)+'</b><small style="display:block;color:var(--muted)">'+esc(p.validity)+'</small><b style="display:block;margin-top:6px;color:#16a34a">'+money(p.sellPrice)+'</b><span style="display:block;width:100%;margin-top:auto;padding:9px;border-radius:12px;background:#f57c00;color:#fff;font-weight:800;text-align:center">Buy</span></button>'}).join('')+'</div>'}).join('')}
 function money(n){return 'KSh '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:2})}
 var SHOW_KEY='necpra_money_show_balance';
 var BAL_SHOWN=false;try{BAL_SHOWN=sessionStorage.getItem(SHOW_KEY)==='1'}catch(_){}
@@ -315,11 +318,11 @@ function openPage(t){if(!PG[t]){closePage();return}
   $('page').classList.add('open');document.body.style.overflow='hidden';
   if(changed){$('pgBody').innerHTML='';$('pgBody').scrollTop=0}
   if(t==='goals')loadGoals();render()}
-function closePage(){S.page=null;$('page').classList.remove('open');if(!$('panel').classList.contains('open'))document.body.style.overflow='';$('pgBody').innerHTML='';render()}
+function closePage(){S.page=null;window.__dsvcOpenSku=null;$('page').classList.remove('open');if(!$('panel').classList.contains('open'))document.body.style.overflow='';$('pgBody').innerHTML='';render()}
 function renderPage(){var t=S.page,b=$('pgBody');if(!t||!PG[t])return;
   if(t==='airtime'){
     if(!b.querySelector('.dsvc')){b.innerHTML=pageHero(t);var box=document.createElement('div');b.appendChild(box);
-      if(typeof window.__renderDigitalServices==='function')window.__renderDigitalServices(box,{tab:'airtime'});
+      if(typeof window.__renderDigitalServices==='function')window.__renderDigitalServices(box,{tab:window.__dsvcOpenSku?'home':'airtime'});
       else box.innerHTML='<div class="card"><div class="empty"><i class="fas fa-triangle-exclamation"></i>Airtime &amp; Data could not load. Refresh and try again.</div></div>'}
     return}
   var body;
@@ -736,6 +739,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.tab){var tt=t.dataset.tab;if(tt==='wallet')closePage();else openPage(tt);return}
   var a=t.dataset.act,id=t.dataset.id;
   if(a==='draftSend'){draftSend(id);return}if(a==='draftDel'){dWrite(dRead().filter(function(x){return x.id!==id}));render();return}
+  if(a==='buyOffer'){window.__dsvcOpenSku=id;openPage('airtime');return}
   if(a==='addMoney')addMoney();else if(a==='sendMoney')sendMoney();else if(a==='withdraw')withdrawMoney();else if(a==='receive')receiveMoney();else if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
   else if(a==='newCircle')newCircle();else if(a==='newRequest')newRequest();else if(a==='close')closeModal();
   else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){return}else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}

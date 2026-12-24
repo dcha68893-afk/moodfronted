@@ -1,213 +1,674 @@
 package com.necpra.agent;
-import android.accessibilityservice.AccessibilityService; import android.content.*; import android.net.Uri; import android.os.*;
-import android.view.accessibility.*; import android.app.KeyguardManager; import android.media.AudioManager; import android.provider.Telephony; import android.telephony.SmsMessage; import android.telecom.*; import java.io.*; import java.net.*; import java.util.*; import org.json.*;
 
-/** One order at a time. An order that was ever dialled is NEVER dialled again. */
+import android.accessibilityservice.AccessibilityService;
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Telephony;
+import android.telecom.PhoneAccountHandle;
+import android.telecom.TelecomManager;
+import android.telephony.SmsMessage;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Scanner;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 public class Agent extends AccessibilityService {
- static final String API="https://nexorah-xnv6.onrender.com/api/airtime/worker/", WORKER="necpra-auto-1";
- final Handler main=new Handler(Looper.getMainLooper()); SharedPreferences p;
- JSONObject flow; String id,phone,amount,last="",ussd=""; int step,run; boolean testing,busy,alive,mp,pinSent;
- PowerManager.WakeLock wake; BroadcastReceiver sms;
+    static final String API = "https://nexorah-xnv6.onrender.com/api/airtime/worker/";
+    static String workerId;
+    boolean alive;
+    String amount;
+    boolean busy;
+    PowerManager.WakeLock cpu;
+    boolean fg;
+    JSONObject flow;
+    String id;
+    boolean mp;
+    SharedPreferences p;
+    String phone;
+    boolean pinSent;
+    int run;
+    BroadcastReceiver sms;
+    int step;
+    boolean testing;
+    PowerManager.WakeLock wake;
+    final Handler main = new Handler(Looper.getMainLooper());
+    String last = "";
+    String ussd = "";
+    final Runnable tick = new Runnable() {
+        @Override // java.lang.Runnable
+        public void run() {
+            final String blocker;
+            if (Agent.this.alive) {
+                Agent.this.main.postDelayed(this, 4000L);
+                boolean z = Agent.this.p.getBoolean("auto", false);
+                Agent.this.keepAwake(z);
+                Agent.this.foreground(z);
+                if (!Agent.this.busy) {
+                    if (Agent.this.flow == null) {
+                        String string = Agent.this.p.getString("test", "");
+                        if (string.length() > 0) {
+                            Agent.this.p.edit().remove("test").apply();
+                            String[] split = string.split("\\s+");
+                            if (split.length == 2) {
+                                Agent.this.start("TEST", split[0], split[1], "20", true);
+                                return;
+                            } else {
+                                Agent.this.log("Test needs: bundle-id phone");
+                                return;
+                            }
+                        }
+                    }
+                    final boolean z2 = Agent.this.flow != null;
+                    if (z) {
+                        blocker = z2 ? null : Agent.blocker(Agent.this, Agent.this.p);
+                    } else {
+                        blocker = "Stopped";
+                    }
+                    final boolean z3 = blocker != null && (blocker.equals("Phone is locked") || blocker.equals("Screen is off") || blocker.equals("Phone is in a call"));
+                    Agent.this.p.edit().putString("why", blocker == null ? "" : blocker).putBoolean("held", z3).apply();
+                    if (z || Agent.this.p.getBoolean("online", false) || Agent.this.p.getString("result", "").length() != 0) {
+                        Agent.this.busy = true;
+                        new Thread(new Runnable() {
+                            @Override // java.lang.Runnable
+                            public void run() {
+                                Agent.this.poll(blocker == null || z3, z2, z3);
+                            }
+                        }).start();
+                    }
+                }
+            }
+        }
+    };
 
- @Override protected void onServiceConnected(){p=getSharedPreferences("agent",0);alive=true;
-  // Restarted in the middle of an order: we cannot know the outcome, so send it for review.
-  String open=p.getString("open","");if(open.length()>0){queue(open,"uncertain","Agent restarted during this order");stopAuto("Check the interrupted order");}
-  sms=new BroadcastReceiver(){public void onReceive(Context c,Intent i){onSms(i);}};
-  // Only the system holds BROADCAST_SMS, so another app cannot fake a delivery message.
-  registerReceiver(sms,new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION),"android.permission.BROADCAST_SMS",main);
-  main.removeCallbacks(tick);main.post(tick);}
- @Override public void onDestroy(){alive=false;main.removeCallbacks(tick);if(sms!=null)try{unregisterReceiver(sms);}catch(Exception ignored){}
-  keepAwake(false);super.onDestroy();}
- @Override public void onInterrupt(){}
+    private void after(String str, String str2) {
+        Handler handler = this.main;
+        Runnable runnable = this.tick;
+        handler.removeCallbacks(runnable);
+        handler.postDelayed(runnable, 300L);
+        SharedPreferences sharedPreferences = this.p;
+        int i = 0;
+        if (!str.equals("delivered") && (str2.contains("insufficient airtime") || (i = sharedPreferences.getInt("bad", 0) + 1) >= 3)) {
+            stopAuto("Check this order and the agent line");
+            i = 0;
+        }
+        sharedPreferences.edit().putInt("bad", i).apply();
+    }
 
- /** Why this phone cannot safely take a new order right now, or null if it can. */
- static boolean callsAllowed(Context c){return c.checkSelfPermission("android.permission.CALL_PHONE")==0&&c.checkSelfPermission("android.permission.READ_PHONE_STATE")==0;}
+    private void initWorker() {
+        String string = this.p.getString("wid", "");
+        if (string.length() == 0) {
+            string = "necpra-auto-" + UUID.randomUUID().toString().substring(0, 8);
+            this.p.edit().putString("wid", string).commit();
+        }
+        workerId = string;
+    }
 
- /** The SIM to dial from. Null if there are several and the chosen one is not found. */
- static PhoneAccountHandle sim(Context c,SharedPreferences p){
-  if(!callsAllowed(c))return null;
-  List<PhoneAccountHandle> all=((TelecomManager)c.getSystemService(Context.TELECOM_SERVICE)).getCallCapablePhoneAccounts();
-  if(all.size()==1)return all.get(0);
-  for(PhoneAccountHandle h:all)if(h.getId().equals(p.getString("sim","")))return h;
-  return null;}
+    static String worker() {
+        return workerId;
+    }
 
- /** A saved setting, or its default when never set or left empty. */
- static String setting(SharedPreferences p,String key,String fallback){String v=p.getString(key,"").trim();return v.length()==0?fallback:v;}
- /** "auto" = airtime first, then M-Pesa; "airtime"; or "mpesa". */
- static String payMode(SharedPreferences p){return setting(p,"paymode","auto");}
- static String smsSender(SharedPreferences p){return setting(p,"sms_sender","Safaricom");}
- static String smsWords(SharedPreferences p){return setting(p,"sms_words","gift bundle");}
- static boolean mpesaReady(SharedPreferences p){return Vault.open(p.getString("pin","")).length()>=4&&p.getString("payee","").trim().length()>=3;}
+    @Override // android.accessibilityservice.AccessibilityService
+    protected void onServiceConnected() {
+        this.p = getSharedPreferences("agent", 0);
+        initWorker();
+        this.alive = true;
+        String string = this.p.getString("open", "");
+        if (string.length() > 0) {
+            queue(string, "uncertain", "Agent restarted during this order");
+            stopAuto("Check the interrupted order");
+        }
+        this.sms = new BroadcastReceiver() {
+            @Override // android.content.BroadcastReceiver
+            public void onReceive(Context context, Intent intent) {
+                Agent.this.onSms(intent);
+            }
+        };
+        registerReceiver(this.sms, new IntentFilter("android.provider.Telephony.SMS_RECEIVED"), "android.permission.BROADCAST_SMS", this.main);
+        this.main.removeCallbacks(this.tick);
+        this.main.post(this.tick);
+    }
 
- static String blocker(Context c,SharedPreferences p){
-  if(!callsAllowed(c))return "Phone permission missing";
-  if(sim(c,p)==null)return "Choose the agent SIM";
-  if(payMode(p).equals("mpesa")&&!mpesaReady(p))return "M-Pesa PIN and prompt name not set";
-  if(c.checkSelfPermission("android.permission.RECEIVE_SMS")!=0)return "SMS permission missing";
-  if(Vault.open(p.getString("token","")).length()<32)return "Worker token missing: paste it again";
-  if(((KeyguardManager)c.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked())return "Phone is locked";
-  if(!((PowerManager)c.getSystemService(Context.POWER_SERVICE)).isInteractive())return "Screen is off";
-  if(((AudioManager)c.getSystemService(Context.AUDIO_SERVICE)).getMode()!=AudioManager.MODE_NORMAL)return "Phone is in a call";
-  return null;}
+    @Override // android.app.Service
+    public void onDestroy() {
+        this.alive = false;
+        this.main.removeCallbacks(this.tick);
+        if (this.sms != null) {
+            try {
+                unregisterReceiver(this.sms);
+            } catch (Exception e) {
+            }
+        }
+        keepAwake(false);
+        super.onDestroy();
+    }
 
- /** While orders are on, the screen stays dimly lit: check-ins stop and USSD fails on a sleeping phone. */
- @SuppressWarnings("deprecation") void keepAwake(boolean on){
-  if(wake==null){wake=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK|PowerManager.ACQUIRE_CAUSES_WAKEUP,"necpra:agent");wake.setReferenceCounted(false);}
-  if(on){if(!wake.isHeld())wake.acquire();}else if(wake.isHeld())wake.release();}
+    @Override // android.accessibilityservice.AccessibilityService
+    public void onInterrupt() {
+    }
 
- final Runnable tick=new Runnable(){public void run(){if(!alive)return;main.postDelayed(this,20000);
-  final boolean auto=p.getBoolean("auto",false);
-  keepAwake(auto);
-  if(busy)return;
-  if(flow==null){
-   String t=p.getString("test","");
-   if(t.length()>0){p.edit().remove("test").apply();String[] a=t.split("\\s+");
-    if(a.length==2)start("TEST",a[0],a[1],"20",true);else log("Test needs: bundle-id phone");return;}
-  }
-  final boolean working=flow!=null;
-  final String why=!auto?"Stopped":working?null:blocker(Agent.this,p);
-  p.edit().putString("why",why==null?"":why).apply();
-  // Nothing to say: stopped, the server already knows, and no result is waiting.
-  if(!auto&&!p.getBoolean("online",false)&&p.getString("result","").length()==0)return;
-  busy=true;new Thread(new Runnable(){public void run(){poll(why==null,working);}}).start();}};
+    static boolean callsAllowed(Context context) {
+        return context.checkSelfPermission("android.permission.CALL_PHONE") == 0 && context.checkSelfPermission("android.permission.READ_PHONE_STATE") == 0;
+    }
 
- /** ready=false tells the server to stop taking payments; busy=true checks in without claiming. */
- void poll(boolean ready,boolean working){try{
-   String pending=p.getString("result","");
-   if(!working&&pending.length()>0){String code=post("result",new JSONObject(pending))[0];
-    // 200 = saved; 403/404/409 can never succeed (order already closed): drop. Anything else: retry later.
-    if(code.matches("200|403|404|409")){p.edit().remove("result").apply();if(!code.equals("200"))log("Result refused ("+code+"): check this order in admin");}
-    else status("Could not send the last result (HTTP "+code+")");
-    return;}
-   String[] r=post("claim",new JSONObject().put("workerId",WORKER).put("ready",ready).put("busy",working));
-   if(!r[0].equals("200")&&!r[0].equals("204")){
-    status(r[0].equals("401")?"Server rejected this phone (HTTP 401): check BINGWA_WORKER_TOKEN and BINGWA_WORKER_ENABLED on Render"
-     :r[0].equals("404")?"Server has no agent route (HTTP 404): check the Render start command"
-     :"Server error (HTTP "+r[0]+")");return;}
-   status("");
-   p.edit().putBoolean("online",ready).putLong("seen",ready?System.currentTimeMillis():0).apply();
-   if(!r[0].equals("200"))return;
-   final JSONObject o=new JSONObject(r[1]).getJSONObject("data").getJSONObject("transaction");
-   final String oid=o.getString("id");
-   if(p.getStringSet("done",new HashSet<String>()).contains(oid)){queue(oid,"uncertain","Already dialled once");return;}
-   main.post(new Runnable(){public void run(){start(oid,o.isNull("sku")?"airtime":o.optString("sku"),
-     o.optString("recipientPhone"),String.valueOf(Math.round(o.optDouble("faceValue"))),false);}});
-  }catch(Exception e){status("No connection to server: "+e.getMessage());}finally{main.post(new Runnable(){public void run(){busy=false;}});}}
+    static PhoneAccountHandle sim(Context context, SharedPreferences sharedPreferences) {
+        if (!callsAllowed(context)) {
+            return null;
+        }
+        List<PhoneAccountHandle> callCapablePhoneAccounts = ((TelecomManager) context.getSystemService("telecom")).getCallCapablePhoneAccounts();
+        if (callCapablePhoneAccounts.size() == 1) {
+            return callCapablePhoneAccounts.get(0);
+        }
+        for (PhoneAccountHandle phoneAccountHandle : callCapablePhoneAccounts) {
+            if (phoneAccountHandle.getId().equals(sharedPreferences.getString("sim", ""))) {
+                return phoneAccountHandle;
+            }
+        }
+        return null;
+    }
 
- /** Shown on the main screen; logged only when it changes. */
- void status(String s){if(!s.equals(p.getString("net",""))){log(s.length()==0?"Connected to server":s);p.edit().putString("net",s).apply();}}
+    static String setting(SharedPreferences sharedPreferences, String str, String str2) {
+        String trim = sharedPreferences.getString(str, "").trim();
+        return trim.length() == 0 ? str2 : trim;
+    }
 
- void stopAuto(String reason){if(p.getBoolean("auto",false))log("Automatic orders stopped, payments will be blocked. "+reason+", then press Start.");
-  p.edit().putBoolean("auto",false).apply();}
+    static String payMode(SharedPreferences sharedPreferences) {
+        return setting(sharedPreferences, "paymode", "auto");
+    }
 
- /** An order that must not be dialled. */
- void refuse(String oid,String reason,boolean test){log(reason);if(!test){queue(oid,"failed",reason);stopAuto("Fix this and review the order");}}
+    static String smsSender(SharedPreferences sharedPreferences) {
+        return setting(sharedPreferences, "sms_sender", "Safaricom");
+    }
 
- void start(String oid,String sku,String to,String amt,boolean test){try{
-   JSONObject f=new JSONObject(p.getString("flows4",Main.EXAMPLE)).optJSONObject(sku);
-   if(f==null||(!test&&f.getString("success").trim().length()==0)||f.getJSONArray("steps").length()==0){refuse(oid,"No menu steps configured for "+sku,test);return;}
-   PhoneAccountHandle line=sim(this,p);
-   if(line==null){refuse(oid,"Phone permission or agent SIM missing",test);return;}
-   String local=Rules.local(to);
-   if(local==null){refuse(oid,"Invalid recipient number",test);return;}
-   if(!test){
-    String why=p.getBoolean("auto",false)?blocker(this,p):"Stopped";
-    if(why!=null){refuse(oid,"Agent not ready: "+why,false);return;}
-    long price=Rules.price(f.getJSONArray("steps").toString());
-    if(price>=0&&!String.valueOf(price).equals(amt)){refuse(oid,"Order is KES "+amt+" but the menu step sells KES "+price,false);return;}
-   }
-   flow=f;id=oid;phone=local;amount=amt;testing=test;step=0;last="";ussd="";pinSent=false;mp=!test&&payMode(p).equals("mpesa");
-   if(!test){Set<String> d=new HashSet<String>(p.getStringSet("done",new HashSet<String>()));d.add(oid);p.edit().putStringSet("done",d).putString("open",oid).commit();}
-   log((test?"TEST ":"Order ")+sku+" to "+local);
-   startActivity(new Intent(Intent.ACTION_CALL,Uri.parse("tel:"+Uri.encode(f.getString("code")))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,line));
-   final int mine=++run;main.postDelayed(new Runnable(){public void run(){
-     if(flow!=null&&mine==run&&step<flow.optJSONArray("steps").length())finish("uncertain","Timed out at step "+(step+1));}},120000);
-  }catch(Exception e){log("Start: "+e.getMessage());if(flow!=null)finish("uncertain",String.valueOf(e.getMessage()));}}
+    static String smsWords(SharedPreferences sharedPreferences) {
+        return setting(sharedPreferences, "sms_words", "gift bundle");
+    }
 
- /** Every menu reply is sent. Only the delivery SMS can now mark the order delivered. */
- void awaitSms(){final int mine=run;main.postDelayed(new Runnable(){public void run(){
-   if(flow!=null&&mine==run)finish("uncertain","No delivery SMS within 4 minutes. USSD: "+ussd);}},240000);}
+    static boolean mpesaReady(SharedPreferences sharedPreferences) {
+        return Vault.open(sharedPreferences.getString("pin", "")).length() >= 4 && sharedPreferences.getString("payee", "").trim().length() >= 3;
+    }
 
- void onSms(Intent i){
-  if(flow==null||testing||step<flow.optJSONArray("steps").length())return;
-  SmsMessage[] parts=Telephony.Sms.Intents.getMessagesFromIntent(i);
-  if(parts==null||parts.length==0)return;
-  String from=parts[0].getDisplayOriginatingAddress();StringBuilder body=new StringBuilder();
-  for(SmsMessage m:parts)body.append(m.getDisplayMessageBody());
-  if(Rules.deliverySms(from,body.toString(),smsSender(p),smsWords(p),phone))
-   finish("delivered","SMS from "+from+": "+body+" | USSD: "+ussd);}
+    static String blocker(Context context, SharedPreferences sharedPreferences) {
+        if (!callsAllowed(context)) {
+            return "Phone permission missing";
+        }
+        if (sim(context, sharedPreferences) == null) {
+            return "Choose the agent SIM";
+        }
+        if (payMode(sharedPreferences).equals("mpesa") && !mpesaReady(sharedPreferences)) {
+            return "M-Pesa PIN and prompt name not set";
+        }
+        if (context.checkSelfPermission("android.permission.RECEIVE_SMS") != 0) {
+            return "SMS permission missing";
+        }
+        if (Vault.open(sharedPreferences.getString("token", "")).length() < 32) {
+            return "Worker token missing: paste it again";
+        }
+        if (((KeyguardManager) context.getSystemService("keyguard")).isKeyguardLocked()) {
+            return "Phone is locked";
+        }
+        if (!((PowerManager) context.getSystemService("power")).isInteractive()) {
+            return "Screen is off";
+        }
+        if (((AudioManager) context.getSystemService("audio")).getMode() != 0) {
+            return "Phone is in a call";
+        }
+        return null;
+    }
 
- @Override public void onAccessibilityEvent(AccessibilityEvent ev){
-  if(flow==null)return;AccessibilityNodeInfo root=getRootInActiveWindow();
-  if(root==null)return;
-  String pkg=String.valueOf(root.getPackageName());boolean waiting=step>=flow.optJSONArray("steps").length();
-  // The SIM toolkit window is only read while an M-Pesa PIN prompt is expected.
-  if(!pkg.equals("com.android.phone")&&!(pkg.equals("com.android.stk")&&mp&&waiting&&!pinSent))return;
-  List<AccessibilityNodeInfo> all=new ArrayList<AccessibilityNodeInfo>();walk(root,all);
-  AccessibilityNodeInfo input=null,send=null,cancel=null;StringBuilder sb=new StringBuilder();
-  for(AccessibilityNodeInfo n:all){String c=String.valueOf(n.getClassName()),t=n.getText()==null?"":n.getText().toString();
-   if(c.endsWith("EditText"))input=n;
-   else if(c.endsWith("Button")){if(t.matches("(?i)send|ok|reply|tuma|sawa"))send=n;if(t.matches("(?i)cancel|ghairi"))cancel=n;}
-   else sb.append(t).append(' ');}
-  String screen=sb.toString().trim();
-  if(screen.length()==0||screen.equals(last)||send==null||screen.toLowerCase().contains("running"))return;
-  last=screen;JSONArray steps=flow.optJSONArray("steps");
-  log("Screen: "+screen);
-  if(screen.toLowerCase().contains("insufficient airtime")&&!mp&&!testing&&input!=null&&step>0&&step==steps.length()&&payMode(p).equals("auto")&&mpesaReady(p)){
-   // Nothing was bought. "0" goes back to the payment menu, where M-Pesa is chosen instead.
-   Bundle back=new Bundle();back.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"0");
-   if(!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,back)){finish("failed","Could not type reply");return;}
-   mp=true;step--;log("No airtime: paying with M-Pesa");send.performAction(AccessibilityNodeInfo.ACTION_CLICK);return;}
-  if(screen.toLowerCase().contains("insufficient airtime")){ // nothing was bought: finish() stops further orders
-   (cancel!=null?cancel:send).performAction(AccessibilityNodeInfo.ACTION_CLICK);finish("failed","Agent line has insufficient airtime");return;}
-  if(step==steps.length()){ // after the last reply: submission only, never proof of delivery
-   if(mp&&!pinSent&&input!=null&&Rules.mpesaPrompt(screen,amount,p.getString("payee",""))){
-    Bundle pin=new Bundle();pin.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,Vault.open(p.getString("pin","")));
-    if(!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,pin)){finish("uncertain","Could not type the M-Pesa PIN");return;}
-    pinSent=true;send.performAction(AccessibilityNodeInfo.ACTION_CLICK);log("M-Pesa PIN entered");return;}
-   String words=flow.optString("success").trim().toLowerCase(),low=screen.toLowerCase().replaceAll("\\s+"," ");
-   boolean accepted=(words.length()>0&&low.contains(words))||low.contains("successfully recommended");
-   (input!=null&&cancel!=null?cancel:send).performAction(AccessibilityNodeInfo.ACTION_CLICK);
-   if(accepted){ussd=screen;log("Submitted. Waiting for the delivery SMS.");}
-   else if(mp&&!pinSent&&input==null)ussd=screen; // a notice before the PIN prompt: keep waiting
-   else finish("uncertain",screen);
-   return;}
-  if(input==null){send.performAction(AccessibilityNodeInfo.ACTION_CLICK);finish("uncertain",screen);return;}
-  JSONArray s=steps.optJSONArray(step);
-  boolean expected=s!=null&&s.optString(0).length()>0&&screen.toLowerCase().contains(s.optString(0).toLowerCase());
-  if(!expected||(testing&&step==steps.length()-1)){
-   if(cancel!=null)cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-   // Nothing was confirmed yet unless every step had already been sent.
-   finish("failed",(expected?"Test stopped before last step: ":"Unexpected menu: ")+screen);return;}
-  String reply=s.optString(1);
-  if(s.optString(0).toLowerCase().contains("payment")){ // pay from the agent line's AIRTIME, never M-PESA
-   reply=mp?Rules.mpesaOption(screen):airtimeOption(screen);
-   if(reply==null){if(cancel!=null)cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK);finish("failed","Payment option not on screen: "+screen);return;}}
-  Bundle a=new Bundle();a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-    reply.replace("{phone}",phone).replace("{amount}",amount).replace("{pin}",Vault.open(p.getString("pin",""))));
-  if(!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,a)){finish("failed","Could not type reply");return;}
-  step++;if(step==steps.length())awaitSms();send.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
+    void keepAwake(boolean z) {
+        if (this.wake == null) {
+            this.wake = ((PowerManager) getSystemService("power")).newWakeLock(268435462, "necpra:agent");
+            this.wake.setReferenceCounted(false);
+        }
+        if (this.cpu == null) {
+            this.cpu = ((PowerManager) getSystemService("power")).newWakeLock(1, "necpra:net");
+            this.cpu.setReferenceCounted(false);
+        }
+        if (z) {
+            if (!this.wake.isHeld()) {
+                this.wake.acquire();
+            }
+            if (this.cpu.isHeld()) {
+                return;
+            }
+            this.cpu.acquire();
+            return;
+        }
+        if (this.wake.isHeld()) {
+            this.wake.release();
+        }
+        if (this.cpu.isHeld()) {
+            this.cpu.release();
+        }
+    }
 
- /** The number the menu shows beside "Airtime", or null if there is none. */
- static String airtimeOption(String screen){
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)(?<![\\d.])(\\d{1,2})\\s*[:.)\\-]\\s*([^\\d\\n]{0,20}airtime)").matcher(screen);
-  while(m.find()){String label=m.group(2).toLowerCase();if(!label.contains("pesa")&&!label.contains("okoa"))return m.group(1);}
-  return null;}
+    void foreground(boolean z) {
+        if (z != this.fg) {
+            try {
+                if (z) {
+                    Notification.Builder builder = new Notification.Builder(this);
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        Class<?> cls = Class.forName("android.app.NotificationChannel");
+                        NotificationManager.class.getMethod("createNotificationChannel", cls).invoke(getSystemService("notification"), cls.getConstructor(String.class, CharSequence.class, Integer.TYPE).newInstance("agent", "Agent running", 2));
+                        Notification.Builder.class.getMethod("setChannelId", String.class).invoke(builder, "agent");
+                    }
+                    startForeground(1, builder.setSmallIcon(android.R.drawable.stat_sys_data_bluetooth).setContentTitle("NECPRA Agent is running").setOngoing(true).setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) Main.class), 134217728)).build());
+                    this.fg = true;
+                    return;
+                }
+                stopForeground(true);
+                this.fg = false;
+            } catch (Exception e) {
+                log("Notification: " + e.getMessage());
+            }
+        }
+    }
 
- void walk(AccessibilityNodeInfo n,List<AccessibilityNodeInfo> out){if(n==null)return;out.add(n);for(int i=0;i<n.getChildCount();i++)walk(n.getChild(i),out);}
- void finish(String outcome,String proof){log(outcome.toUpperCase()+": "+proof);flow=null;run++;
-  if(testing)return;
-  queue(id,outcome,proof);
-  if(!outcome.equals("delivered"))stopAuto("Check this order and the agent line");}
- void queue(String oid,String outcome,String proof){try{p.edit().remove("open").putString("result",new JSONObject()
-   .put("transactionId",oid).put("workerId",WORKER).put("outcome",outcome).put("ussdConfirmation",proof).put("confirmationSource",outcome.equals("delivered")?"delivery_sms":"none").toString()).commit();}catch(JSONException ignored){}}
- void log(String s){String old=p.getString("log","");String n=s+"\n"+old;p.edit().putString("log",n.substring(0,Math.min(n.length(),3000))).apply();}
+    void poll(boolean z, boolean z2, boolean z3) {
+        long began = System.currentTimeMillis();
+        boolean again = false;
+        try {
+            String string = this.p.getString("result", "");
+            if (!z2 && string.length() > 0) {
+                String str = post("result", new JSONObject(string))[0];
+                if (str.matches("200|403|404|409")) {
+                    this.p.edit().remove("result").apply();
+                    if (!str.equals("200")) {
+                        log("Result refused (" + str + "): check this order in admin");
+                    }
+                } else {
+                    status("Could not send the last result (HTTP " + str + ")");
+                    return;
+                }
+                again = true;
+                return;
+            }
+            String[] post = post("claim", new JSONObject().put("workerId", worker()).put("ready", z).put("busy", z2 || z3).put("wait", z && !z2 && !z3));
+            if (!post[0].equals("200") && !post[0].equals("204")) {
+                status(post[0].equals("401") ? "Server rejected this phone (HTTP 401): check BINGWA_WORKER_TOKEN and BINGWA_WORKER_ENABLED on Render" : post[0].equals("404") ? "Server has no agent route (HTTP 404): check the Render start command" : "Server error (HTTP " + post[0] + ")");
+                return;
+            }
+            status("");
+            this.p.edit().putBoolean("online", z).putLong("seen", z ? System.currentTimeMillis() : 0L).apply();
+            if (post[0].equals("200")) {
+                final JSONObject jSONObject = new JSONObject(post[1]).getJSONObject("data").getJSONObject("transaction");
+                final String string2 = jSONObject.getString("id");
+                if (this.p.getStringSet("done", new HashSet()).contains(string2)) {
+                    queue(string2, "uncertain", "Already dialled once");
+                } else {
+                    this.main.post(new Runnable() {
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            Agent.this.start(string2, jSONObject.isNull("sku") ? "airtime" : jSONObject.optString("sku"), jSONObject.optString("recipientPhone"), String.valueOf(Math.round(jSONObject.optDouble("faceValue"))), false);
+                        }
+                    });
+                }
+            }
+        } catch (Exception e) {
+            status("No connection to server: " + e.getMessage());
+        } finally {
+            // Straight back to the server after a result, or after it held the request open for us.
+            final boolean now = again || System.currentTimeMillis() - began > 5000;
+            this.main.post(new Runnable() {
+                @Override // java.lang.Runnable
+                public void run() {
+                    Agent.this.busy = false;
+                    if (now && Agent.this.alive) {
+                        Agent.this.main.removeCallbacks(Agent.this.tick);
+                        Agent.this.main.postDelayed(Agent.this.tick, 300L);
+                    }
+                }
+            });
+        }
+    }
 
- String[] post(String path,JSONObject body)throws IOException{
-  HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();
-  try{c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);c.setDoOutput(true);
-   c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Bingwa-Worker-Token",Vault.open(p.getString("token","")));
-   c.getOutputStream().write(body.toString().getBytes("UTF-8"));int code=c.getResponseCode();String text="";
-   if(code==200){Scanner s=new Scanner(c.getInputStream(),"UTF-8").useDelimiter("\\A");text=s.hasNext()?s.next():"";}
-   return new String[]{String.valueOf(code),text};}finally{c.disconnect();}}
+    void status(String str) {
+        if (str.equals(this.p.getString("net", ""))) {
+            return;
+        }
+        log(str.length() == 0 ? "Connected to server" : str);
+        this.p.edit().putString("net", str).apply();
+    }
+
+    void stopAuto(String str) {
+        if (this.p.getBoolean("auto", false)) {
+            log("Automatic orders stopped, payments will be blocked. " + str + ", then press Start.");
+        }
+        this.p.edit().putBoolean("auto", false).apply();
+    }
+
+    void refuse(String str, String str2, boolean z) {
+        log(str2);
+        if (z) {
+            return;
+        }
+        queue(str, "failed", str2);
+        stopAuto("Fix this and review the order");
+    }
+
+    void start(String str, String str2, String str3, String str4, boolean z) {
+        boolean z2 = false;
+        try {
+            JSONObject optJSONObject = new JSONObject(this.p.getString("flows4", "{\n \"saf-1gb-1h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"1:Sh20=1GB,1hr\",\"1\"],[\"Select payment mode\",\"1\"]]},\n \"saf-250mb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"2:Sh20=250MB,24hr\",\"2\"],[\"Select payment mode\",\"1\"]]},\n \"saf-750mb-50sms-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"3:Sh50=750MB+50SMS,24hr\",\"3\"],[\"Select payment mode\",\"1\"]]},\n \"saf-400mb-7d\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"4:Sh50=400MB,7days\",\"4\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"5:Sh99=1.5GB,24hr\",\"5\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1gb-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"6:Sh55=1GB till midnight\",\"6\"],[\"Select payment mode\",\"1\"]]},\n \"saf-1-5gb-3h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Data Bundles\",\"2\"],[\"customer number\",\"{phone}\"],[\"7:Sh50=1.5GB,3hr\",\"7\"],[\"Select payment mode\",\"1\"]]},\n \"saf-20min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"3.Sh20 (20 Mins\",\"3\"],[\"Select payment mode\",\"1\"]]},\n \"saf-50min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"4.Sh50 (50 Mins\",\"4\"],[\"Select payment mode\",\"1\"]]},\n \"saf-100min-midnight\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"5.Sh100 (100 Mins\",\"5\"],[\"Select payment mode\",\"1\"]]},\n \"saf-150min-5h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"9.Sh50 (150 Minutes\",\"9\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air40-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"6\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air100-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"7.Sh50 (100 Bob\",\"7\"],[\"Select payment mode\",\"1\"]]},\n \"saf-air200-24h\": {\"code\":\"*180*5#\",\"success\":\"submitted successfully\",\"steps\":[[\"Sell Calls\",\"1\"],[\"customer number\",\"{phone}\"],[\"6.Sh20 (40\",\"98\"],[\"8.Sh100 (200 Bob\",\"8\"],[\"Select payment mode\",\"1\"]]}\n}")).optJSONObject(str2);
+            if (optJSONObject != null && ((z || optJSONObject.getString("success").trim().length() != 0) && optJSONObject.getJSONArray("steps").length() != 0)) {
+                PhoneAccountHandle sim = sim(this, this.p);
+                if (sim != null) {
+                    String local = Rules.local(str3);
+                    if (local != null) {
+                        if (!z) {
+                            String blocker = this.p.getBoolean("auto", false) ? blocker(this, this.p) : "Stopped";
+                            if (blocker == null) {
+                                long price = Rules.price(optJSONObject.getJSONArray("steps").toString());
+                                if (price >= 0 && !String.valueOf(price).equals(str4)) {
+                                    refuse(str, "Order is KES " + str4 + " but the menu step sells KES " + price, false);
+                                    return;
+                                }
+                            } else {
+                                log("Order returned to the queue: " + blocker);
+                                queue(str, "released", blocker);
+                                return;
+                            }
+                        }
+                        this.flow = optJSONObject;
+                        this.id = str;
+                        this.phone = local;
+                        this.amount = str4;
+                        this.testing = z;
+                        this.step = 0;
+                        this.last = "";
+                        this.ussd = "";
+                        this.pinSent = false;
+                        if (!z && payMode(this.p).equals("mpesa")) {
+                            z2 = true;
+                        }
+                        this.mp = z2;
+                        if (!z) {
+                            HashSet hashSet = new HashSet(this.p.getStringSet("done", new HashSet()));
+                            hashSet.add(str);
+                            this.p.edit().putStringSet("done", hashSet).putString("open", str).commit();
+                        }
+                        if (!z) {
+                            History.add(this.p, str, local, str2, str4);
+                        }
+                        log((z ? "TEST " : "Order ") + str2 + " to " + local);
+                        startActivity(new Intent("android.intent.action.CALL", Uri.parse("tel:" + Uri.encode(optJSONObject.getString("code")))).addFlags(268435456).putExtra("android.telecom.extra.PHONE_ACCOUNT_HANDLE", sim));
+                        final int i = this.run + 1;
+                        this.run = i;
+                        this.main.postDelayed(new Runnable() {
+                            @Override // java.lang.Runnable
+                            public void run() {
+                                if (Agent.this.flow == null || i != Agent.this.run || Agent.this.step >= Agent.this.flow.optJSONArray("steps").length()) {
+                                    return;
+                                }
+                                Agent.this.finish("uncertain", "Timed out at step " + (Agent.this.step + 1));
+                            }
+                        }, 120000L);
+                        return;
+                    }
+                    refuse(str, "Invalid recipient number", z);
+                    return;
+                }
+                refuse(str, "Phone permission or agent SIM missing", z);
+                return;
+            }
+            refuse(str, "No menu steps configured for " + str2, z);
+        } catch (Exception e) {
+            log("Start: " + e.getMessage());
+            if (this.flow != null) {
+                finish("uncertain", String.valueOf(e.getMessage()));
+            }
+        }
+    }
+
+    void awaitSms() {
+        final int i = this.run;
+        this.main.postDelayed(new Runnable() {
+            @Override // java.lang.Runnable
+            public void run() {
+                if (Agent.this.flow == null || i != Agent.this.run) {
+                    return;
+                }
+                Agent.this.finish("uncertain", "No delivery SMS within 4 minutes. USSD: " + Agent.this.ussd);
+            }
+        }, 240000L);
+    }
+
+    void onSms(Intent intent) {
+        SmsMessage[] messagesFromIntent = Telephony.Sms.Intents.getMessagesFromIntent(intent);
+        if (messagesFromIntent != null && messagesFromIntent.length != 0) {
+            String displayOriginatingAddress = messagesFromIntent[0].getDisplayOriginatingAddress();
+            StringBuilder sb = new StringBuilder();
+            for (SmsMessage smsMessage : messagesFromIntent) {
+                sb.append(smsMessage.getDisplayMessageBody());
+            }
+            if (this.flow != null) {
+                if (this.testing || this.step < this.flow.optJSONArray("steps").length() || !Rules.deliverySms(displayOriginatingAddress, sb.toString(), smsSender(this.p), smsWords(this.p), this.phone)) {
+                    return;
+                }
+                finish("delivered", "SMS from " + displayOriginatingAddress + ": " + ((Object) sb) + " | USSD: " + this.ussd);
+                return;
+            }
+            History.lateSms(this.p, displayOriginatingAddress, sb.toString());
+        }
+    }
+
+    @Override // android.accessibilityservice.AccessibilityService
+    public void onAccessibilityEvent(AccessibilityEvent accessibilityEvent) {
+        AccessibilityNodeInfo rootInActiveWindow;
+        if (this.flow != null && (rootInActiveWindow = getRootInActiveWindow()) != null) {
+            String valueOf = String.valueOf(rootInActiveWindow.getPackageName());
+            boolean z = this.step >= this.flow.optJSONArray("steps").length();
+            if (valueOf.equals("com.android.phone") || (valueOf.equals("com.android.stk") && this.mp && z && !this.pinSent)) {
+                ArrayList<AccessibilityNodeInfo> arrayList = new ArrayList<AccessibilityNodeInfo>();
+                walk(rootInActiveWindow, arrayList);
+                StringBuilder sb = new StringBuilder();
+                AccessibilityNodeInfo accessibilityNodeInfo = null;
+                AccessibilityNodeInfo accessibilityNodeInfo2 = null;
+                AccessibilityNodeInfo accessibilityNodeInfo3 = null;
+                for (AccessibilityNodeInfo accessibilityNodeInfo4 : arrayList) {
+                    String valueOf2 = String.valueOf(accessibilityNodeInfo4.getClassName());
+                    String charSequence = accessibilityNodeInfo4.getText() == null ? "" : accessibilityNodeInfo4.getText().toString();
+                    if (valueOf2.endsWith("EditText")) {
+                        accessibilityNodeInfo3 = accessibilityNodeInfo4;
+                    } else if (valueOf2.endsWith("Button")) {
+                        if (charSequence.matches("(?i)send|ok|reply|tuma|sawa")) {
+                            accessibilityNodeInfo2 = accessibilityNodeInfo4;
+                        }
+                        if (charSequence.matches("(?i)cancel|ghairi")) {
+                            accessibilityNodeInfo = accessibilityNodeInfo4;
+                        }
+                    } else {
+                        sb.append(charSequence).append(' ');
+                    }
+                }
+                String trim = sb.toString().trim();
+                if (trim.length() != 0 && !trim.equals(this.last) && accessibilityNodeInfo2 != null && !trim.toLowerCase().contains("running")) {
+                    this.last = trim;
+                    JSONArray optJSONArray = this.flow.optJSONArray("steps");
+                    log("Screen: " + trim);
+                    if (trim.toLowerCase().contains("insufficient airtime") && !this.mp && !this.testing && accessibilityNodeInfo3 != null && this.step > 0 && this.step == optJSONArray.length() && payMode(this.p).equals("auto") && mpesaReady(this.p)) {
+                        Bundle bundle = new Bundle();
+                        bundle.putCharSequence("ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE", "0");
+                        if (accessibilityNodeInfo3.performAction(2097152, bundle)) {
+                            this.mp = true;
+                            this.step--;
+                            log("No airtime: paying with M-Pesa");
+                            accessibilityNodeInfo2.performAction(16);
+                            return;
+                        }
+                        finish("failed", "Could not type reply");
+                        return;
+                    }
+                    if (trim.toLowerCase().contains("insufficient airtime")) {
+                        if (accessibilityNodeInfo == null) {
+                            accessibilityNodeInfo = accessibilityNodeInfo2;
+                        }
+                        accessibilityNodeInfo.performAction(16);
+                        finish("failed", "Agent line has insufficient airtime");
+                        return;
+                    }
+                    if (this.step == optJSONArray.length()) {
+                        if (this.mp && !this.pinSent && accessibilityNodeInfo3 != null && Rules.mpesaPrompt(trim, this.amount, this.p.getString("payee", ""))) {
+                            Bundle bundle2 = new Bundle();
+                            bundle2.putCharSequence("ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE", Vault.open(this.p.getString("pin", "")));
+                            if (accessibilityNodeInfo3.performAction(2097152, bundle2)) {
+                                this.pinSent = true;
+                                accessibilityNodeInfo2.performAction(16);
+                                log("M-Pesa PIN entered");
+                                return;
+                            }
+                            finish("uncertain", "Could not type the M-Pesa PIN");
+                            return;
+                        }
+                        String lowerCase = this.flow.optString("success").trim().toLowerCase();
+                        String replaceAll = trim.toLowerCase().replaceAll("\\s+", " ");
+                        boolean z2 = (lowerCase.length() > 0 && replaceAll.contains(lowerCase)) || replaceAll.contains("successfully recommended");
+                        if (accessibilityNodeInfo3 == null || accessibilityNodeInfo == null) {
+                            accessibilityNodeInfo = accessibilityNodeInfo2;
+                        }
+                        accessibilityNodeInfo.performAction(16);
+                        if (!z2) {
+                            if (!this.mp || this.pinSent || accessibilityNodeInfo3 != null) {
+                                finish("uncertain", trim);
+                                return;
+                            } else {
+                                this.ussd = trim;
+                                return;
+                            }
+                        }
+                        this.ussd = trim;
+                        log("Submitted. Waiting for the delivery SMS.");
+                        return;
+                    }
+                    if (accessibilityNodeInfo3 != null) {
+                        JSONArray optJSONArray2 = optJSONArray.optJSONArray(this.step);
+                        boolean z3 = optJSONArray2 != null && optJSONArray2.optString(0).length() > 0 && trim.toLowerCase().contains(optJSONArray2.optString(0).toLowerCase());
+                        if (!z3 || (this.testing && this.step == optJSONArray.length() - 1)) {
+                            if (accessibilityNodeInfo != null) {
+                                accessibilityNodeInfo.performAction(16);
+                            }
+                            finish("failed", (z3 ? "Test stopped before last step: " : "Unexpected menu: ") + trim);
+                            return;
+                        }
+                        String optString = optJSONArray2.optString(1);
+                        if (optJSONArray2.optString(0).toLowerCase().contains("payment")) {
+                            optString = this.mp ? Rules.mpesaOption(trim) : airtimeOption(trim);
+                            if (optString == null) {
+                                if (accessibilityNodeInfo != null) {
+                                    accessibilityNodeInfo.performAction(16);
+                                }
+                                finish("failed", "Payment option not on screen: " + trim);
+                                return;
+                            }
+                        }
+                        Bundle bundle3 = new Bundle();
+                        bundle3.putCharSequence("ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE", optString.replace("{phone}", this.phone).replace("{amount}", this.amount).replace("{pin}", Vault.open(this.p.getString("pin", ""))));
+                        if (!accessibilityNodeInfo3.performAction(2097152, bundle3)) {
+                            finish("failed", "Could not type reply");
+                            return;
+                        }
+                        this.step++;
+                        if (this.step == optJSONArray.length()) {
+                            awaitSms();
+                        }
+                        accessibilityNodeInfo2.performAction(16);
+                        return;
+                    }
+                    accessibilityNodeInfo2.performAction(16);
+                    finish("uncertain", trim);
+                }
+            }
+        }
+    }
+
+    static String airtimeOption(String str) {
+        Matcher matcher = Pattern.compile("(?i)(?<![\\d.])(\\d{1,2})\\s*[:.)\\-]\\s*([^\\d\\n]{0,20}airtime)").matcher(str);
+        while (matcher.find()) {
+            String lowerCase = matcher.group(2).toLowerCase();
+            if (!lowerCase.contains("pesa") && !lowerCase.contains("okoa")) {
+                return matcher.group(1);
+            }
+        }
+        return null;
+    }
+
+    void walk(AccessibilityNodeInfo accessibilityNodeInfo, List<AccessibilityNodeInfo> list) {
+        if (accessibilityNodeInfo == null) {
+            return;
+        }
+        list.add(accessibilityNodeInfo);
+        for (int i = 0; i < accessibilityNodeInfo.getChildCount(); i++) {
+            walk(accessibilityNodeInfo.getChild(i), list);
+        }
+    }
+
+    void finish(String str, String str2) {
+        log(str.toUpperCase() + ": " + str2);
+        this.flow = null;
+        this.run++;
+        if (!this.testing) {
+            queue(this.id, str, str2);
+            History.set(this.p, this.id, str, str2);
+            after(str, str2);
+        }
+    }
+
+    void queue(String str, String str2, String str3) {
+        try {
+            this.p.edit().remove("open").putString("result", new JSONObject().put("transactionId", str).put("workerId", worker()).put("outcome", str2).put("ussdConfirmation", str3).put("confirmationSource", str2.equals("delivered") ? "delivery_sms" : "none").toString()).commit();
+        } catch (JSONException e) {
+        }
+    }
+
+    void log(String str) {
+        String str2 = str + "\n" + this.p.getString("log", "");
+        this.p.edit().putString("log", str2.substring(0, Math.min(str2.length(), 3000))).apply();
+    }
+
+    String[] post(String str, JSONObject jSONObject) throws IOException {
+        HttpURLConnection httpURLConnection = (HttpURLConnection) new URL(API + str).openConnection();
+        try {
+            httpURLConnection.setConnectTimeout(20000);
+            httpURLConnection.setReadTimeout(30000);
+            httpURLConnection.setInstanceFollowRedirects(false);
+            httpURLConnection.setDoOutput(true);
+            httpURLConnection.setRequestProperty("Content-Type", "application/json");
+            httpURLConnection.setRequestProperty("X-Bingwa-Worker-Token", Vault.open(this.p.getString("token", "")));
+            httpURLConnection.getOutputStream().write(jSONObject.toString().getBytes("UTF-8"));
+            int responseCode = httpURLConnection.getResponseCode();
+            String str2 = "";
+            if (responseCode == 200) {
+                Scanner useDelimiter = new Scanner(httpURLConnection.getInputStream(), "UTF-8").useDelimiter("\\A");
+                str2 = useDelimiter.hasNext() ? useDelimiter.next() : "";
+            }
+            return new String[]{String.valueOf(responseCode), str2};
+        } finally {
+            httpURLConnection.disconnect();
+        }
+    }
 }

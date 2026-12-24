@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d47a1"><title>NECPRA Bingwa Agent</title><script src="/js/runtime-config.js"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font:15px system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:560px;margin:auto;padding:18px}.head{background:linear-gradient(135deg,#0d47a1,#087eae);color:#fff;border-radius:18px;padding:20px}.card{background:#fff;border:1px solid #e1e7ef;border-radius:15px;padding:16px;margin:13px 0}.label{display:block;font-weight:750;font-size:13px;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}textarea{min-height:90px}.btn{width:100%;padding:13px;border:0;border-radius:11px;background:#0d47a1;color:#fff;font-weight:800;margin-top:10px}.btn.alt{background:#e8eef8;color:#17345d}.btn.danger{background:#a12b2b;color:#fff}.muted{color:#667085;font-size:12px;line-height:1.5}.status{padding:12px;background:#edf4ff;border-radius:10px;margin-top:12px;white-space:pre-wrap}.hidden{display:none}.order{font-size:14px;line-height:1.7}
 </style></head><body><div id="accessGate" class="wrap"><section class="card"><h2>Checking administrator access…</h2><p class="muted">This agent console is restricted to NECPRA administrators.</p></section></div><main class="wrap" id="agentApp" style="display:none"><header class="head"><div style="font-size:11px;letter-spacing:1.5px;font-weight:800">NECPRA WALLET · AGENT</div><h1 style="margin:7px 0">Bingwa fulfilment</h1><p style="margin:0;opacity:.9">Connect this Android phone to paid orders and complete each purchase visibly through Bingwa Sokoni.</p></header>
+<section class="card"><h2 style="margin:0 0 6px;font-size:18px">Live orders</h2><div id="qCounts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div id="qList"></div><p class="muted" id="qNote">Loading…</p></section>
 <section class="card"><h2 style="margin:0 0 6px;font-size:18px">1. Connect agent phone</h2><label class="label" for="token">Bingwa worker token</label><input id="token" type="password" autocomplete="off" placeholder="Paste the Render worker token"><label class="label" for="api">Backend URL</label><input id="api" value="https://nexorah-xnv6.onrender.com" readonly><button class="btn" id="connect">Save securely on this phone</button><p class="muted">The token is encrypted with Android Keystore. Never enter your M-PESA PIN here. Render must have BINGWA_WORKER_ENABLED=true and the same BINGWA_WORKER_TOKEN.</p></section>
 <section class="card"><h2 style="margin:0 0 6px;font-size:18px">2. Fetch a paid order</h2><label class="label" for="worker">Agent device ID</label><input id="worker" value="necpra-android-agent-1"><button class="btn" id="claim">Check for next paid order</button><div id="order" class="status hidden"></div><button class="btn alt hidden" id="dial">Open Bingwa USSD menu (*180*5#)</button></section>
 <section class="card hidden" id="resultCard"><h2 style="margin:0 0 6px;font-size:18px">3. Report the result</h2><p class="muted">Complete the purchase on your agent SIM. Select Delivered only after Safaricom confirms delivery to the recipient.</p><label class="label" for="proof">Safaricom delivery confirmation / reference</label><textarea id="proof" placeholder="Enter the delivery SMS confirmation or reference. Never enter a PIN."></textarea><button class="btn" id="delivered">Confirm delivered</button><button class="btn alt" id="uncertain">Result uncertain — send for review</button><button class="btn danger" id="failed">Purchase failed — send for review</button></section>
@@ -31,5 +32,28 @@ $('claim').onclick=async()=>{try{say('Checking for a paid order…');const r=awa
 $('dial').onclick=async()=>{try{await api().openBingwaMenu();say('Dialler opened. Check SIM 1 is your Bingwa agent line, press Call, and complete the USSD steps yourself.')}catch(e){say(e.message||String(e))}};
 async function report(outcome){if(!active)throw new Error('Claim an order first.');const proof=$('proof').value.trim();if(outcome==='delivered'&&proof.length<8)throw new Error('Enter Safaricom delivery confirmation first.');const r=await api().reportResult({transactionId:String(active.id),workerId:worker(),outcome,ussdConfirmation:proof});active=null;$('resultCard').classList.add('hidden');$('dial').classList.add('hidden');$('order').textContent='Order result recorded: '+((r.data&&r.data.status)||outcome);say('Result sent to NECPRA. You can now claim the next paid order.')}
 $('delivered').onclick=()=>report('delivered').catch(e=>say(e.message||String(e)));$('uncertain').onclick=()=>report('uncertain').catch(e=>say(e.message||String(e)));$('failed').onclick=()=>report('failed').catch(e=>say(e.message||String(e)));
+})();
+</script><script>
+/* Live queue: refreshed every 3 seconds while this page is visible. */
+(function(){
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const token=()=>{let t=window.__kynToken||window.__accessToken||'';try{t=t||JSON.parse(localStorage.getItem('kynecta_auth')||'null')?.token||''}catch(_){}return t||localStorage.getItem('authToken')||localStorage.getItem('accessToken')||localStorage.getItem('token')||localStorage.getItem('necpa_token')||''};
+const base=()=>String((window.__getApiOrigin&&window.__getApiOrigin())||window.API_BASE_URL||'https://nexorah-xnv6.onrender.com').replace(/\/api\/?$/,'').replace(/\/$/,'');
+const groups=[['pending','Pending (paid)'],['processing','Processing'],['completed','Completed today'],['needsReview','Needs review'],['awaitingPayment','Pending payment']];
+let loading=false;
+async function refresh(){
+  if(loading||document.hidden||!token())return;loading=true;
+  try{
+    const r=await fetch(base()+'/api/airtime/admin/queue',{headers:{Authorization:'Bearer '+token()},signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw new Error('Server answered '+r.status);
+    const d=(await r.json()).data;
+    $('qCounts').innerHTML=groups.map(g=>'<div style="border:1px solid #e3e8ef;border-radius:12px;padding:10px"><b style="font-size:22px">'+d.counts[g[0]]+'</b><br><small>'+g[1]+'</small></div>').join('');
+    $('qList').innerHTML=groups.map(g=>{const l=d.orders[g[0]];return l.length?'<h3 style="font-size:14px;margin:14px 0 4px">'+g[1]+'</h3>'+l.map(t=>'<div style="border-bottom:1px solid #edf0f3;padding:8px 0;font-size:13px"><b>'+esc(t.recipientPhone)+'</b> · '+esc(t.bundleName||t.serviceType)+' · KES '+esc(t.sellPrice)+'<br><small>'+esc(new Date(t.paidAt||t.createdAt).toLocaleString('en-KE'))+'</small></div>').join(''):''}).join('');
+    const a=d.agents[0];
+    $('qNote').textContent=(a?'Agent phone last seen '+a.secondsAgo+' s ago. ':'No agent phone connected. ')+(d.checkoutOpen?'Checkout is open.':'Checkout is closed.');
+  }catch(e){$('qNote').textContent='Could not refresh: '+(e.message||e)+'. Retrying.';}
+  finally{loading=false;}
+}
+setInterval(refresh,3000);document.addEventListener('visibilitychange',refresh);refresh();
 })();
 </script></body></html>
