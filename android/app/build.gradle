@@ -94,6 +94,14 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
 }
 
+ // Keep the native arcade catalogue sourced from the same root JSON as the browser arcade.
+ tasks.register("syncArcadeCatalog", Copy) {
+     from(rootProject.projectDir.parentFile.file("arcade-catalog.json"))
+     into(file("src/main/assets"))
+ }
+ tasks.named("preBuild").configure { dependsOn("syncArcadeCatalog") }
+
+
 apply from: 'capacitor.build.gradle'
 
 try {
