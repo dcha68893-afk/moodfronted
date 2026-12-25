@@ -2,13 +2,6 @@
   "version": 1,
   "games": [
     {
-      "id": "water",
-      "title": "Water Sort",
-      "subtitle": "Sort colours and clear each level",
-      "emoji": "💧",
-      "color": "#0EA5E9"
-    },
-    {
       "id": "block",
       "title": "Block Puzzle",
       "subtitle": "Drag, clear and build combos",

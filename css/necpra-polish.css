@@ -1,0 +1,29 @@
+/* Shared interaction polish for every module. No layout or colour-theme changes. */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* Press feedback, like native apps. :where() keeps specificity at zero so module styles win. */
+:where(button, [role="button"], .btn) {
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: scale .12s ease, filter .12s ease, opacity .12s ease;
+}
+:where(button, [role="button"], .btn):active:not(:disabled) { scale: .96; filter: brightness(.94); }
+:where(button, input, select, textarea):disabled { opacity: .5; cursor: not-allowed; }
+
+/* Keyboard and accessibility focus ring */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--kyn-accent, #3b82f6);
+  outline-offset: 2px;
+}
+
+/* 16px inputs stop iOS zooming the page on focus */
+@media (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); } }
+
+/* Thin scrollbars, contained scrolling */
+* { scrollbar-width: thin; scrollbar-color: rgba(128,128,128,.4) transparent; }
+:where([class*="list"], [class*="scroll"], [class*="modal"]) { overscroll-behavior: contain; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
