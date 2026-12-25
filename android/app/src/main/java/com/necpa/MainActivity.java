@@ -56,6 +56,11 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         } catch (Exception ignored) {}
         try {
             getBridge().getWebView().getSettings().setTextZoom(100);
+            if (!BuildConfig.DIRECT_BUILD) {
+                // Tells the web pages this is the Play build (game-v3.html hides M-Pesa coin sales).
+                android.webkit.WebSettings ws = getBridge().getWebView().getSettings();
+                ws.setUserAgentString(ws.getUserAgentString() + " NecpraPlay");
+            }
         } catch (Exception ignored) {}
     }
 

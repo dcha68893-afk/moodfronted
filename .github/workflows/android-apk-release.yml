@@ -93,7 +93,10 @@ jobs:
 
       - name: Build signed release APK and Play Store AAB
         working-directory: android
-        run: bash ./gradlew --no-daemon --stacktrace -PNECPA_VERSION_CODE="$NECPA_VERSION_CODE" assembleRelease bundleRelease
+        run: |
+          # Website APK (direct install) and Play AAB are built separately: only the APK sells coins via M-Pesa.
+          bash ./gradlew --no-daemon --stacktrace -PNECPA_VERSION_CODE="$NECPA_VERSION_CODE" -PNECPA_DIRECT=true assembleRelease
+          bash ./gradlew --no-daemon --stacktrace -PNECPA_VERSION_CODE="$NECPA_VERSION_CODE" bundleRelease
 
       - name: Verify AAB is signed
         run: |

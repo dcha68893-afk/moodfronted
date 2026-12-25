@@ -3,6 +3,7 @@ apply plugin: 'com.android.application'
 android {
     namespace = "com.necpa"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig = true }
 
     defaultConfig {
         applicationId "com.necpa"
@@ -12,6 +13,9 @@ android {
         // strictly higher versionCode automatically. Local builds fall back to the number below.
         versionCode = (providers.gradleProperty("NECPA_VERSION_CODE").getOrElse("4")).toInteger()
         versionName "1.2.0"
+        // Google Play Payments: in-game coins may not be sold via M-Pesa in the Play build.
+        // The default (AAB) is the safe one; only the website APK passes -PNECPA_DIRECT=true.
+        buildConfigField "boolean", "DIRECT_BUILD", String.valueOf(project.findProperty("NECPA_DIRECT") == "true")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         aaptOptions {
