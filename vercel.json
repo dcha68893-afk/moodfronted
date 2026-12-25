@@ -56,6 +56,26 @@
   ],
   "redirects": [
     {
+      "source": "/privacy",
+      "destination": "/legal/privacy.html",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/legal/privacy.html",
+      "permanent": true
+    },
+    {
+      "source": "/delete-account",
+      "destination": "/legal/account-deletion.html",
+      "permanent": true
+    },
+    {
+      "source": "/delete-account/",
+      "destination": "/legal/account-deletion.html",
+      "permanent": true
+    },
+    {
       "source": "/features/accommodation",
       "destination": "/features/duka/",
       "permanent": true
