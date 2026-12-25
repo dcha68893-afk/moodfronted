@@ -1430,6 +1430,41 @@ async function renderAdminModule(container) {
         const mr = await _api('GET', '/admin/reports' + (st.status ? `?status=${encodeURIComponent(st.status)}` : ''));
         msgReports = mr?._error ? [] : (mr?.data || []);
     }
+    // Reported people and reported Status posts.
+    let userReports = [], statusReports = [], queueError = '';
+    if (!st.module || st.module === 'Chat') {
+        const [ur, sr] = await Promise.all([
+            _api('GET', '/admin/user-reports' + (st.status ? `?status=${encodeURIComponent(st.status)}` : '')),
+            st.status === 'pending' ? _api('GET', '/admin/status-reports') : Promise.resolve({ data: [] })
+        ]);
+        userReports = ur?._error ? [] : (ur?.data || []);
+        statusReports = sr?._error ? [] : (sr?.data || []);
+        queueError = ur?._error || sr?._error || '';
+    }
+    const queueBtn = (type, id, action, label, cls) =>
+        `<button class="adm-btn ${cls}" onclick="window._admQueueAct('${type}',${Number(id)},'${action}')">${label}</button>`;
+    const queueHtml = (queueError ? `<div style="margin:12px;font-size:13px;color:#991b1b">${_esc(queueError)}</div>` : '')
+        + (userReports.length ? `<div class="adm-section"><div class="adm-section-title">Reported people (${userReports.length})</div>
+            ${userReports.map(u => `<div class="adm-row" style="display:block;margin-bottom:8px">
+                <div style="font-size:12px;font-weight:800">@${_esc(u.reportedName||u.reportedUserId)} · ${_esc(String(u.reason||'').replace(/_/g,' '))}</div>
+                <div style="font-size:12px;color:#6b7280;margin:4px 0">reported by @${_esc(u.reporterName||u.reporterId)} · ${_time(u.createdAt)}</div>
+                ${u.details ? `<div style="font-size:13px;word-break:break-word">${_esc(u.details)}</div>` : ''}
+                ${u.status==='pending'||u.status==='reviewed' ? `<div style="display:flex;gap:6px;margin-top:8px">
+                    ${queueBtn('user', u.id, 'suspend', 'Suspend account', 'adm-btn-danger')}
+                    ${queueBtn('user', u.id, 'dismiss', 'Dismiss', 'adm-btn-secondary')}</div>` : ''}
+                ${u.status==='actioned' ? `<div style="margin-top:8px">${queueBtn('user', u.id, 'unsuspend', 'Unsuspend account', 'adm-btn-secondary')}</div>` : ''}
+            </div>`).join('')}</div>` : '')
+        + (statusReports.length ? `<div class="adm-section"><div class="adm-section-title">Reported Status posts (${statusReports.length})</div>
+            ${statusReports.map(s => `<div class="adm-row" style="display:block;margin-bottom:8px">
+                <div style="font-size:12px;font-weight:800">@${_esc(s.ownerName||'unknown')} · ${_esc(s.reason||'reported')}${s.removed?' · already removed':''}</div>
+                <div style="font-size:12px;color:#6b7280;margin:4px 0">reported by @${_esc(s.reporterName||'unknown')} · ${_time(s.createdAt)}</div>
+                ${s.content ? `<div style="font-size:13px;word-break:break-word">${_esc(s.content)}</div>` : ''}
+                ${/^https:\/\//.test(s.mediaUrl||'') ? `<a href="${_esc(s.mediaUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px">View attached media</a>` : ''}
+                ${s.details ? `<div style="font-size:12px;color:#6b7280">${_esc(s.details)}</div>` : ''}
+                <div style="display:flex;gap:6px;margin-top:8px">
+                    ${queueBtn('status', s.id, 'remove', 'Remove post', 'adm-btn-danger')}
+                    ${queueBtn('status', s.id, 'dismiss', 'Dismiss', 'adm-btn-secondary')}</div>
+            </div>`).join('')}</div>` : '');
     window.__admModRows = rows;
     container.innerHTML = _pageShell(title, `
         ${meta ? `<div style="padding:10px 14px 0;font-size:12px;color:#6b7280">${_esc(meta.hint)}</div>` : ''}
@@ -1473,7 +1508,7 @@ async function renderAdminModule(container) {
                 ${m.status==='pending'||m.status==='reviewed' ? `<div style="display:flex;gap:6px;margin-top:8px">
                     <button class="adm-btn adm-btn-success" onclick="window._admMsgReportSet(${Number(m.id)},'actioned')">Actioned</button>
                     <button class="adm-btn adm-btn-secondary" onclick="window._admMsgReportSet(${Number(m.id)},'dismissed')">Dismiss</button></div>` : ''}
-            </div>`).join('')}</div>` : ''}`, 'admin-modules');
+            </div>`).join('')}</div>` : ''}${queueHtml}`, 'admin-modules');
 }
 window._admModFilter = (k, v) => { window.__admMod[k] = v; window.__admNav('admin-module'); };
 window._admReportAct = async (id, action) => {
@@ -1486,6 +1521,13 @@ window._admReportAct = async (id, action) => {
         note = prompt('Reason (shown to the user, optional):', '') || '';
     }
     const r = await _api('PATCH', '/admin/problem-reports/' + id, { action, message: note });
+    if (r && !r._error) { _toast('Done', 'success', '✅'); window.__admNav('admin-module'); }
+    else _toast(r?._error || 'Could not apply that action', 'error', '❌');
+};
+window._admQueueAct = async (type, id, action) => {
+    if (action === 'suspend' && !confirm('Suspend this account? The user will be signed out.')) return;
+    if (action === 'remove' && !confirm('Remove this Status post for everyone?')) return;
+    const r = await _api('PATCH', `/admin/${type}-reports/${id}`, { action });
     if (r && !r._error) { _toast('Done', 'success', '✅'); window.__admNav('admin-module'); }
     else _toast(r?._error || 'Could not apply that action', 'error', '❌');
 };
