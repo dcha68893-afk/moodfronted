@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><script>/* Play policy: never offer the APK inside the installed app. */if(/NecpraApp\/|NecpraPlay/.test(navigator.userAgent)){location.replace("/")}</script>
+<head>
+  <script>/* Play policy: the Google Play build must never offer an APK download. */if(/NecpraPlay/.test(navigator.userAgent))location.replace('/');</script><script>/* Play policy: never offer the APK inside the installed app. */if(/NecpraApp\/|NecpraPlay/.test(navigator.userAgent)){location.replace("/")}</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#2563eb">

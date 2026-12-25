@@ -439,7 +439,7 @@ function moveDrag(e){
 async function continueBlockWithCoins(){
  if(typeof window.__spendGameCoins!=='function'){toast('Coin wallet unavailable');return;}
  const ok=await window.__spendGameCoins(10,'block-puzzle-continue');
- if(!ok){toast('Not enough coins — choose M-Pesa to buy more.');window.__buyGameCoins?.();return;}
+ if(!ok){toast(/NecpraPlay/.test(navigator.userAgent)?'Not enough coins — earn more by playing.':'Not enough coins — choose M-Pesa to buy more.');window.__buyGameCoins?.();return;}
  const occupied=[];for(let r=0;r<10;r++)for(let c=0;c<10;c++)if(board[r][c]>=0)occupied.push([r,c]);
  for(let i=occupied.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[occupied[i],occupied[j]]=[occupied[j],occupied[i]]}
  const removeCount=Math.min(6,Math.max(3,Math.ceil(occupied.length*.08)));

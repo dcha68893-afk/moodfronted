@@ -1431,15 +1431,17 @@ async function renderAdminModule(container) {
         msgReports = mr?._error ? [] : (mr?.data || []);
     }
     // Reported people and reported Status posts.
-    let userReports = [], statusReports = [], queueError = '';
+    let userReports = [], statusReports = [], groupReports = [], queueError = '';
     if (!st.module || st.module === 'Chat') {
-        const [ur, sr] = await Promise.all([
+        const [ur, sr, gr] = await Promise.all([
             _api('GET', '/admin/user-reports' + (st.status ? `?status=${encodeURIComponent(st.status)}` : '')),
-            st.status === 'pending' ? _api('GET', '/admin/status-reports') : Promise.resolve({ data: [] })
+            st.status === 'pending' ? _api('GET', '/admin/status-reports') : Promise.resolve({ data: [] }),
+            _api('GET', '/admin/group-reports' + (st.status ? `?status=${encodeURIComponent(st.status)}` : ''))
         ]);
         userReports = ur?._error ? [] : (ur?.data || []);
         statusReports = sr?._error ? [] : (sr?.data || []);
-        queueError = ur?._error || sr?._error || '';
+        groupReports = gr?._error ? [] : (gr?.data || []);
+        queueError = ur?._error || sr?._error || gr?._error || '';
     }
     const queueBtn = (type, id, action, label, cls) =>
         `<button class="adm-btn ${cls}" onclick="window._admQueueAct('${type}',${Number(id)},'${action}')">${label}</button>`;
@@ -1453,6 +1455,16 @@ async function renderAdminModule(container) {
                     ${queueBtn('user', u.id, 'suspend', 'Suspend account', 'adm-btn-danger')}
                     ${queueBtn('user', u.id, 'dismiss', 'Dismiss', 'adm-btn-secondary')}</div>` : ''}
                 ${u.status==='actioned' ? `<div style="margin-top:8px">${queueBtn('user', u.id, 'unsuspend', 'Unsuspend account', 'adm-btn-secondary')}</div>` : ''}
+            </div>`).join('')}</div>` : '')
+        + (groupReports.length ? `<div class="adm-section"><div class="adm-section-title">Reported group members (${groupReports.length})</div>
+            ${groupReports.map(g => `<div class="adm-row" style="display:block;margin-bottom:8px">
+                <div style="font-size:12px;font-weight:800">@${_esc(g.reportedName||g.reportedUserId||'unknown')} · ${_esc(String(g.reason||'').replace(/_/g,' '))} · group ${Number(g.groupId)}</div>
+                <div style="font-size:12px;color:#6b7280;margin:4px 0">reported by @${_esc(g.reporterName||g.reporterId)} · ${_time(g.createdAt)}</div>
+                ${g.details ? `<div style="font-size:13px;word-break:break-word">${_esc(g.details)}</div>` : ''}
+                ${g.status==='pending'||g.status==='reviewed' ? `<div style="display:flex;gap:6px;margin-top:8px">
+                    ${g.reportedUserId ? queueBtn('group', g.id, 'suspend', 'Suspend account', 'adm-btn-danger') : ''}
+                    ${queueBtn('group', g.id, 'dismiss', 'Dismiss', 'adm-btn-secondary')}</div>` : ''}
+                ${g.status==='actioned'&&g.reportedUserId ? `<div style="margin-top:8px">${queueBtn('group', g.id, 'unsuspend', 'Unsuspend account', 'adm-btn-secondary')}</div>` : ''}
             </div>`).join('')}</div>` : '')
         + (statusReports.length ? `<div class="adm-section"><div class="adm-section-title">Reported Status posts (${statusReports.length})</div>
             ${statusReports.map(s => `<div class="adm-row" style="display:block;margin-bottom:8px">
