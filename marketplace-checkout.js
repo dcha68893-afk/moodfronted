@@ -279,7 +279,6 @@ function _selectedShipping() {
 
 const PAY_OPTIONS = [
     { id:'mpesa', name:'M-Pesa',          icon:'📱', desc:'Lipa na M-Pesa STK Push' },
-    { id:'card',  name:'Card Payment',    icon:'💳', desc:'Visa / Mastercard (coming soon)', disabled:true },
     { id:'cod',   name:'Cash on Delivery',icon:'💵', desc:'Pay when you receive your order' },
     { id:'wallet',name:'Wallet Balance',  icon:'👛', desc:'Pay from your NECPRA wallet' },
     { id:'paylater',name:'Pay Later', icon:'🗓️', desc:'Reserve the order now and pay before dispatch' },

@@ -76,6 +76,8 @@ const excludedFiles = new Set([
 function shouldCopy(relativePath, entry) {
     const parts = relativePath.split(path.sep);
     if (parts.some(part => excludedDirectories.has(part))) return false;
+    // Unlinked demo pages with sample figures: never ship them.
+    if (entry.isFile() && parts[0] === 'tools' && entry.name.endsWith('.html')) return false;
     if (entry.isFile() && excludedFiles.has(entry.name)) return false;
     return true;
 }

@@ -47,7 +47,7 @@
                     '<ul>' +
                     '<li><strong>Account info:</strong> name, email, username, hashed password (if you set one), profile photo, cover photo, bio.</li>' +
                     '<li><strong>Google sign-in:</strong> if you use "Sign in with Google," we receive your Google account ID, name, email and profile photo from Google to create and authenticate your Necpra account.</li>' +
-                    '<li><strong>Messages and calls:</strong> message content is end-to-end encrypted in transit and at rest on our servers — we cannot read it. We do process message and call <em>metadata</em> we are not able to encrypt away, including sender/recipient account IDs, timestamps, chat/group membership, delivery and read status, and (for calls) duration and participants.</li>' +
+                    '<li><strong>Messages:</strong> message content is end-to-end encrypted in transit and at rest on our servers — we cannot read it. We do process message and call <em>metadata</em> we are not able to encrypt away, including sender/recipient account IDs, timestamps, chat/group membership, delivery and read status.</li>' +
                     '<li><strong>Media:</strong> photos, videos and audio you upload (profile/cover photos, chat attachments, Status/Vibe posts, voice messages) are stored with our media hosting provider (Cloudinary) or on our servers.</li>' +
                     '<li><strong>Status/Vibe:</strong> the posts you share, who you\'ve set them visible to, and viewer/like/comment activity on them.</li>' +
                     '<li><strong>Groups:</strong> group membership, roles, and moderation actions taken in groups you belong to.</li>' +

@@ -140,7 +140,7 @@ const SW_VERSION = '19.100.0';
 // v166: voice sale offers to add a missing product (opens Add product, then continues the sale).
 // v167: Friends voice: many more wordings, Friends screen gets its own words first, "don't accept" never accepts, Discover Groups loads again.
 // v178: logout wipes every trace of the session (settings-core.js, auth.account.limit.js, native-init.js, index.html head), new privacy-consent.js (first-open privacy/cookie choice), report-problem.js keeps reports when the server fails.
-const CACHE_NAME = 'necpra-static-v196';
+const CACHE_NAME = 'necpra-static-v197';
 // v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.

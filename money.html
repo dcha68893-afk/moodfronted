@@ -612,7 +612,7 @@ function hubGrid(d){var id=esc(d.circle.id),mg=function(t){return 'data-act="man
    +hubTile('clock-rotate-left','#64748b','History','Contributions','data-act="sub:history"')
    +(d.groupChatId?hubTile('comments','#14b8a6','Group chat','Talk to members','data-act="groupView"'):'');
   var man=hubTile('vote-yea','#0f766e','Approvals','Votes & requests',mg('governance'))
-   +hubTile('hand-holding-dollar','#f59e0b','Loans','Apply & repay',mg('loans'))
+   +(/NecpraPlay/.test(navigator.userAgent)?'':hubTile('hand-holding-dollar','#f59e0b','Loans','Apply & repay',mg('loans')))
    +hubTile('bullseye','#ef4444','Funds & goals','Savings targets',mg('funds'))
    +hubTile('calendar-days','#8b5cf6','Meetings','Schedule & minutes',mg('meetings'))
    +hubTile('chart-line','#2563eb','Insights','Trends',mg('insights'))

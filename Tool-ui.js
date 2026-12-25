@@ -2294,18 +2294,6 @@ const renderers = {
                 <img src="${escapeHtml(detailSrc)}" class="listing-detail-media" alt="${escapeHtml(listing.title)}" loading="lazy" onerror="this.onerror=null;this.style.display='none';this.parentElement.classList.add('listing-detail-media-missing')">
             </div>`;
         }
-        // AR Preview for premium
-        if (listing.arPreview && isUserPremium()) {
-            html += `<div class="ar-preview-container" style="margin-bottom: 20px;">
-                <div class="ar-preview-placeholder">
-                    <i class="fas fa-vr-cardboard" style="font-size: 48px; margin-bottom: 10px; color: var(--primary-color);"></i>
-                    <p style="font-weight: 500;">AR Preview Available</p>
-                    <button class="action-btn secondary" style="margin-top: 10px;" id="viewArBtn">
-                        <i class="fas fa-eye"></i> View in AR
-                    </button>
-                </div>
-            </div>`;
-        }
 
         // Title and badges
         let badges = '';

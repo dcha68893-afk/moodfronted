@@ -191,6 +191,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Capacitor requests this together with RECORD_AUDIO for WebView mic access; if undeclared the request is denied. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Android 11+: without this isRecognitionAvailable() is false and the voice assistant cannot hear. -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
