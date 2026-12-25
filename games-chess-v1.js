@@ -244,7 +244,7 @@ const CSS='.ch-board.ch3d{position:relative;overflow:visible;border:0;background
 function css(){if($('chessCssV2'))return;const s=document.createElement('style');s.id='chessCssV2';s.textContent=CSS;document.head.appendChild(s)}
 function build(){
  const sec=$('chess');if(!sec||$('chShell'))return;css();
- sec.innerHTML='<div class="ch-top" id="chShell"><button class="icon" id="chBack" aria-label="Back">‹</button><div><b>Game Master Chess</b><small id="chSub">CHESS</small></div><span id="chessClock">00:00</span></div>'
+ sec.innerHTML='<div class="ch-top" id="chShell"><button class="icon" id="chBack" aria-label="Cancel" title="Cancel">✕</button><div><b>Game Master Chess</b><small id="chSub">CHESS</small></div><span id="chessClock">00:00</span></div>'
  +'<div class="ch-scroll"><div class="ch-meta" style="width:min(94vw,560px);box-sizing:border-box"><span id="chessStatus"></span><span id="chWho"></span></div><div class="ch-cap" id="chCapTop"></div><div class="ch-board" id="chessBoard"></div><div class="ch-cap" id="chCapBot"></div>'
  +'<div class="ch-moves" id="chMoves"></div><div class="ch-bar"><button id="chFirst" aria-label="First move">«</button><button id="chPrev" aria-label="Previous move">‹</button><button id="chNext" aria-label="Next move">›</button><button id="chLast" aria-label="Latest move">»</button><button id="chUndo">↶ Undo</button><button id="chFlip">⇅ Flip</button><button id="chHint">💡 Hint</button><button id="chPgn">PGN</button><button id="ch3dBtn">3D</button><button id="chNew">New</button><button id="chResign" class="danger">Resign</button></div></div>'
  +'<div class="ch-ov" id="chOv"></div>';
@@ -353,7 +353,7 @@ function showMenu(){
  aiTok++;thinking=false;
  const o=ov('<div class="ch-ovc"><h2>Game Master Chess</h2><p>Full rules: castling, en passant, promotion, draws</p><div class="ch-seg" id="chSide"><button data-c="w">'+pieceSvg('K')+' White</button><button data-c="b">'+pieceSvg('k')+' Black</button><button data-c="r">Random</button></div>'
  +'<button class="ch-big" data-lv="easy">Computer · Easy</button><button class="ch-big" data-lv="medium">Computer · Medium</button><button class="ch-big" data-lv="hard">Computer · Hard</button><button class="ch-big alt" id="chHill"></button><button class="ch-big alt" data-lv="pass">Pass &amp; Play (2 players)</button><button class="ch-big alt" id="chPuzDay">Puzzle of the day (+20)</button><button class="ch-big alt" id="chPuz">Mate-in-1 puzzles</button>'
- +'<p>To play a friend online, use the Play Together button.</p>'+(started&&hist.length&&!over?'<button class="ch-big alt" id="chResume">Resume game</button>':'')+'<button class="ch-big alt" id="chExit2">Back to arcade</button></div>');
+ +'<p>To play a friend online, use the Play Together button.</p>'+(started&&hist.length&&!over?'<button class="ch-big alt" id="chResume">Resume game</button>':'')+'<button class="ch-big alt" id="chExit2">Cancel</button></div>');
  const hb=o.querySelector('#chHill'),hmark=()=>{hb.textContent='Variant: '+(hillPick?'King of the Hill':'Standard')+' (tap to change)'};hmark();hb.onclick=()=>{hillPick=!hillPick;hmark()};
  const mark=()=>o.querySelectorAll('#chSide button').forEach(x=>x.classList.toggle('on',x.dataset.c===sidePick));mark();
  o.querySelectorAll('#chSide button').forEach(x=>x.onclick=()=>{sidePick=x.dataset.c;mark()});

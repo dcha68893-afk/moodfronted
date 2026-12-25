@@ -150,8 +150,9 @@ html,body{background:var(--kyn-bg-root);color:var(--kyn-text-primary)}
 <style id="necpra-block-parity">.block-mode{display:flex;gap:6px;justify-content:center;margin:2px 0 8px}.block-mode[hidden]{display:none}.block-mode button{min-width:92px;height:34px;border-radius:999px;border:1px solid var(--g-line,#fff3);background:var(--g-surface,#fff1);color:var(--kyn-text-primary,inherit);font-weight:900;font-size:12px;letter-spacing:.4px}.block-mode button.on{background:var(--g-accent,var(--kyn-accent-purple,#8b5cf6));color:#fff;border-color:transparent}</style>
 </head><body><div id="app"><section id="home" class="screen active"><div class="top"><span class="icon spacer" aria-hidden="true"></span><div class="title">NECPRA ARCADE</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()"><span id="sndBtn" role="button" aria-label="Sound and vibration" onclick="event.stopPropagation();toggleSound()" style="cursor:pointer;margin-right:10px;font-size:16px">🔊</span>🪙 <span id="coins">1,200</span></div></div><div class="home"><div class="hero"><div class="eyebrow">PREMIUM GAME ROOM</div><h1>Play. Flow. Win.</h1><p>Touch-first games with fluid animation, sound and satisfying feedback.</p></div><div class="grid" id="arcadeGames"></div><div class="stats"><div class="stat"><b id="games">0</b><span>Games</span></div><div class="stat"><b id="best">0</b><span>Best Score</span></div><div class="stat"><b id="streak">0</b><span>Streak</span></div></div></div></section>
 
-<section id="block" class="screen"><div class="top"><button class="icon" onclick="home()">‹</button><div class="title">Block Puzzle</div><div class="coins">LEVEL <span id="bl">1</span></div></div><div class="blockbody"><div><div class="score" id="bs">0</div><div class="target">LEVEL GOAL <b id="blockTarget">500</b> POINTS</div><div id="blockOpponent" class="block-opponent" hidden></div></div><div class="block-mode" id="blockMode"><button type="button" data-m="levels">Levels</button><button type="button" data-m="classic">Classic</button><button type="button" data-m="daily">Daily</button></div><div id="board" class="board"></div><div id="tray" class="tray"></div><div class="block-dock" id="blockControls"><button id="blockHold" class="block-hold" type="button" title="Hold" aria-label="Hold one piece">HOLD</button><button class="block-tool" type="button" onclick="rotateBlockPower()" title="Rotate" aria-label="Rotate"><b>↻</b></button><button class="block-tool" type="button" onclick="shuffleBlockPower()" title="Shuffle" aria-label="Shuffle"><b>⇄</b></button><button class="block-tool" type="button" onclick="blastBlockPower()" title="Blast" aria-label="Blast"><b>●</b></button></div></div><div id="bo" class="overlay"><div class="modal"><div class="big">🏆</div><h2>NO MOVES</h2><p id="bot">Score: 0</p><p>Reopen space for <b>10 coins</b> or restart the level.</p><div class="row"><button class="primary" onclick="continueBlockWithCoins()">🪙 10 COINS</button><button onclick="restartBlock()">Restart</button></div><button class="action" onclick="home()">Exit</button></div></div></section>
-<section id="trivia" class="screen trivia"><div class="top"><button class="icon" onclick="home()">‹</button><div class="title">Trivia Master</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()">🪙 <span id="tc">1,200</span></div></div><div class="tvbody"><canvas id="tp" class="tvparticles"></canvas><div class="tvcontent"><div class="tvtop"><div class="streak" id="ts">STREAK ×0</div><div class="prize" id="pr">1,000</div></div><div class="progress"><i id="prog"></i></div><div class="question" id="q">Loading…</div><div id="answers" class="answers"></div><div class="lifelines"><button id="l50" class="life" onclick="fifty()">50:50<small>HELP</small></button><button id="ls" class="life" onclick="skip()">↻<small>SKIP</small></button><button id="lh" class="life" onclick="hint()">💡<small>HINT</small></button></div></div></div></section><section id="crossword" class="screen"><div class="top"><button class="icon" onclick="home()">‹</button><div class="title">Word Connect</div></div></section><section id="chess" class="screen"></section></div>
+<section id="water" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Water Sort</div><div class="coins">LEVEL <span id="wl">1</span></div></div><div class="ws-body"><div class="ws-info">Moves <b id="wsMoves">0</b></div><div id="wsBoard" class="ws-board"></div><div class="ws-tools"><button type="button" id="wsUndo">Undo</button><button type="button" id="wsRestart">Restart</button><button type="button" id="wsTube">+ Tube (10 coins)</button></div></div></section>
+<section id="block" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Block Puzzle</div><div class="coins">LEVEL <span id="bl">1</span></div></div><div class="blockbody"><div><div class="score" id="bs">0</div><div class="target">LEVEL GOAL <b id="blockTarget">500</b> POINTS</div><div id="blockOpponent" class="block-opponent" hidden></div></div><div class="block-mode" id="blockMode"><button type="button" data-m="levels">Levels</button><button type="button" data-m="classic">Classic</button><button type="button" data-m="daily">Daily</button></div><div id="board" class="board"></div><div id="tray" class="tray"></div><div class="block-dock" id="blockControls"><button id="blockHold" class="block-hold" type="button" title="Hold" aria-label="Hold one piece">HOLD</button><button class="block-tool" type="button" onclick="rotateBlockPower()" title="Rotate" aria-label="Rotate"><b>↻</b></button><button class="block-tool" type="button" onclick="shuffleBlockPower()" title="Shuffle" aria-label="Shuffle"><b>⇄</b></button><button class="block-tool" type="button" onclick="blastBlockPower()" title="Blast" aria-label="Blast"><b>●</b></button></div></div><div id="bo" class="overlay"><div class="modal"><div class="big">🏆</div><h2>NO MOVES</h2><p id="bot">Score: 0</p><p>Reopen space for <b>10 coins</b> or restart the level.</p><div class="row"><button class="primary" onclick="continueBlockWithCoins()">🪙 10 COINS</button><button onclick="restartBlock()">Restart</button></div><button class="action" onclick="home()">Exit</button></div></div></section>
+<section id="trivia" class="screen trivia"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Trivia Master</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()">🪙 <span id="tc">1,200</span></div></div><div class="tvbody"><canvas id="tp" class="tvparticles"></canvas><div class="tvcontent"><div class="tvtop"><div class="streak" id="ts">STREAK ×0</div><div class="prize" id="pr">1,000</div></div><div class="progress"><i id="prog"></i></div><div class="question" id="q">Loading…</div><div id="answers" class="answers"></div><div class="lifelines"><button id="l50" class="life" onclick="fifty()">50:50<small>HELP</small></button><button id="ls" class="life" onclick="skip()">↻<small>SKIP</small></button><button id="lh" class="life" onclick="hint()">💡<small>HINT</small></button></div></div></div></section><section id="crossword" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Word Connect</div></div></section><section id="chess" class="screen"></section></div>
 <style>
 /* FIX (CROSSWORD-PLACEHOLDER-STUCK): the block above used to be a permanent
    "coming next" dead-end. games-crossword-v4.js now overwrites #crossword's
@@ -269,8 +270,8 @@ setTimeout(syncServerCoins,1500);document.addEventListener('visibilitychange',()
      (and the home screen could not draw) until both were downloaded and run. `defer` downloads them in parallel and runs them, IN THIS ORDER,
      after the page is parsed - the home screen and its script no longer wait for them. Both already start themselves only once the document is
      ready (readyState check), so behaviour is the same; the two scripts at the end of the page are deferred too so the old order is kept. -->
-<script id="mood-crossword-v4" src="/games-crossword-v4.js?v=8.2" defer></script><script src="/games-chess-v1.js?v=2.6" defer></script><script>
-'use strict';const $=id=>document.getElementById(id),S=['home','block','trivia','crossword','chess'];let data=JSON.parse(localStorage.getItem('moodArcadeV3')||'{}');data.coins??=1200;data.games??=0;data.best??=0;data.streak??=0;window.data=data;function save(){localStorage.setItem('moodArcadeV3',JSON.stringify(data));updateHome()}function updateHome(){$('coins').textContent=data.coins.toLocaleString();$('tc').textContent=data.coins.toLocaleString();$('games').textContent=data.games;$('best').textContent=data.best;$('streak').textContent=data.streak}function show(x){S.forEach(s=>{const e=$(s);if(e)e.classList.toggle('active',s===x)});if(!document.querySelector('.screen.active')){const h=$('home');if(h)h.classList.add('active')}}
+<script id="mood-crossword-v4" src="/games-crossword-v4.js?v=8.3" defer></script><script src="/games-chess-v1.js?v=2.7" defer></script><script>
+'use strict';const $=id=>document.getElementById(id),S=['home','water','block','trivia','crossword','chess'];let data=JSON.parse(localStorage.getItem('moodArcadeV3')||'{}');data.coins??=1200;data.games??=0;data.best??=0;data.streak??=0;window.data=data;function save(){localStorage.setItem('moodArcadeV3',JSON.stringify(data));updateHome()}function updateHome(){$('coins').textContent=data.coins.toLocaleString();$('tc').textContent=data.coins.toLocaleString();$('games').textContent=data.games;$('best').textContent=data.best;$('streak').textContent=data.streak}function show(x){S.forEach(s=>{const e=$(s);if(e)e.classList.toggle('active',s===x)});if(!document.querySelector('.screen.active')){const h=$('home');if(h)h.classList.add('active')}}
 // FIX (GAMES BLANK AFTER LEAVING AND COMING BACK): if no screen is marked active the whole arcade is blank. show() above used to throw on a missing
 // section (e.g. chess not drawn yet) and leave nothing active. Re-activate Home whenever the arcade is shown again.
 function __ensureScreen(){try{if(!document.querySelector('.screen.active')){const h=document.getElementById('home');if(h)h.classList.add('active')}}catch(e){}}
@@ -286,7 +287,7 @@ addEventListener('message',function(ev){if(ev.data&&ev.data.type==='NECPRA_GAMES
 // there.
 function notifyGamesPanel(open){try{parent.postMessage({type:open?'GAMES_PANEL_OPENED':'GAMES_PANEL_CLOSED'},'*')}catch(e){}}
 function home(){show('home');if(__gameHist){__gameHist=false;try{history.back()}catch(e){}}try{clearInterval(timer);clearTimeout(triviaAdvance)}catch(e){};try{clearInterval(window.__dailyTimer)}catch(e){};window.__dailyTimer=null;$('prog')?.style.setProperty('width','0%');$('answers')?.replaceChildren();if($('q'))$('q').textContent='';$('triviaSubjects')?.classList.remove('show');updateHome();notifyGamesPanel(false)}
-var __gameHist=false;function __openGameWeb(x){if(!__gameHist){try{history.pushState({arcade:1},'');__gameHist=true}catch(e){}}data.games++;save();notifyGamesPanel(true);show(x);x==='block'?initBlock():x==='trivia'?openTriviaChooser():x==='crossword'?openCrossword():x==='chess'&&window.__MOOD_CHESS_OPEN__?.()}
+var __gameHist=false;function __openGameWeb(x){if(!__gameHist){try{history.pushState({arcade:1},'');__gameHist=true}catch(e){}}data.games++;save();notifyGamesPanel(true);show(x);x==='water'?window.__openWater():x==='block'?initBlock():x==='trivia'?openTriviaChooser():x==='crossword'?openCrossword():x==='chess'&&window.__MOOD_CHESS_OPEN__?.()}
 /* ---- Native 3D arcade (Android APK). Falls back to the web game whenever the APK is older, the game is not native, a live room is
    active, or localStorage necpra_native_games is '0' (kill switch). The iframe has no Capacitor of its own, so the plugin wrapper
    is looked up through the parent frames (same origin). ---- */
@@ -295,13 +296,14 @@ function __ngEnabled(){try{return localStorage.getItem('necpra_native_games')===
 function __ngAdopt(r){try{if(!r)return;const SEENK='necpra.coins.serverSeen';
  if(r.serverSeen!=null&&r.serverSeen!=='-1'){const cur=Number(localStorage.getItem(SEENK));const nv=Number(r.serverSeen);if(isFinite(nv)&&nv>=0&&!(cur>=nv))localStorage.setItem(SEENK,String(nv))}
  
+ if(r.levels&&r.levels.water>=1){const c=Number(localStorage.getItem('mood.water.level')||1);if(r.levels.water>c)localStorage.setItem('mood.water.level',String(r.levels.water))}
  if(r.levels&&r.levels.trivia>=1){const c=Number(localStorage.getItem('mood.trivia.level')||1);if(r.levels.trivia>c)localStorage.setItem('mood.trivia.level',String(r.levels.trivia))}
  if(r.levels&&r.levels.block>=1){const c=Number(localStorage.getItem('mood.block.level')||1);if(r.levels.block>c)localStorage.setItem('mood.block.level',String(r.levels.block))}
  if(r.dirty&&typeof r.coins==='number'&&r.coins>=0){data.coins=r.coins;if(r.games>data.games)data.games=r.games;if(r.best>data.best)data.best=r.best;if(r.streak>data.streak)data.streak=r.streak;save();const P=__ngPlugin();if(P&&P.nativeGameAck)P.nativeGameAck().catch(function(){})}
  }catch(_){}}
 function __openNativeGame(x){return new Promise(function(res){const P=__ngPlugin();if(!P||!__ngEnabled()){res(false);return}
  P.nativeGamesAvailable().then(function(a){if(!(a&&a.available&&a.games&&a.games.indexOf(x)>=0)){res(false);return}
-  const lv=Math.max(1,Number(localStorage.getItem(x==='block'?'mood.block.level':x==='trivia'?'mood.trivia.level':'mood.block.level')||1));data.games++;save();
+  const lv=Math.max(1,Number(localStorage.getItem(x==='water'?'mood.water.level':x==='trivia'?'mood.trivia.level':'mood.block.level')||1));data.games++;save();
   let seen=null;try{seen=localStorage.getItem('necpra.coins.serverSeen')}catch(_){}
   return P.openNativeGame({game:x,level:lv,coins:data.coins,games:data.games,best:data.best,serverSeen:seen}).then(function(r){__ngAdopt(r);try{delete document.body.dataset.game;const b=document.getElementById('v4Mode');if(b)b.style.display='none'}catch(_){}updateHome();res(true)})
  }).catch(function(){res(false)})})}
@@ -610,6 +612,95 @@ $('nldNext').onclick=()=>{close();try{o.onNext&&o.onNext()}catch(e){console.erro
 $('nldReplay').onclick=()=>{close();try{o.onReplay&&o.onReplay()}catch(e){console.error(e)}};
 $('nldQuit').onclick=()=>{close();try{typeof window.home==='function'&&window.home()}catch(e){console.error(e)}};
 ov.classList.add('show')}})();
+</script>
+<style id="necpra-water-web">
+/* The top bar stays tappable while a start menu (subject chooser, chess setup) is open. */
+#trivia>.top,#chShell{z-index:60!important}
+#chShell{position:relative}
+#triviaSubjects{padding-top:72px;overflow:auto}
+#water{background:radial-gradient(circle at 50% -10%,#1d5f7a,#122a3a 40%,#080d12 80%);color:#fff}
+#water [data-arcade-challenge],#water #gameRoomButton{display:none!important}
+.ws-body{flex:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:16px;overflow:auto}
+.ws-board{display:flex;flex-wrap:wrap;justify-content:center;gap:26px 14px;padding-top:14px}
+.ws-tube{width:46px;height:168px;padding:4px;display:flex;flex-direction:column-reverse;border:2px solid #cfe3ee99;border-top:0;border-radius:4px 4px 24px 24px;background:#ffffff14;cursor:pointer;transition:transform .12s}
+.ws-tube i{display:block;height:39px;flex:none}.ws-tube i:first-child{border-radius:0 0 19px 19px}
+.ws-tube.sel{transform:translateY(-14px);border-color:var(--g-accent)}
+.ws-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:auto}
+.ws-tools button{padding:11px 16px;border-radius:14px;border:1px solid #ffffff33;background:#ffffff1f;color:#fff;font-weight:900}
+.ws-tools button:disabled{opacity:.4}
+</style>
+<script id="necpra-water-game">
+/* Browser Water Sort, so the catalogue's first game opens everywhere (web, PWA and the APK's web view). */
+(function(){'use strict';
+const CAP=4,KEY='necpra.water.state',COLORS=['#ef4444','#3b82f6','#22c55e','#facc15','#a855f7','#f97316','#ec4899','#14b8a6','#8b5a2b'];
+let st=null,sel=-1;
+const levelNo=()=>Math.max(1,Number(localStorage.getItem('mood.water.level'))||1);
+const top=t=>t[t.length-1];
+const solvedTube=t=>t.length===0||(t.length===CAP&&t.every(c=>c===t[0]));
+const canPour=(a,b)=>a!==b&&a.length>0&&b.length<CAP&&(b.length===0||top(b)===top(a));
+function pour(a,b){const c=top(a);while(a.length&&b.length<CAP&&top(a)===c)b.push(a.pop())}
+function rng(seed){return()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function solvable(start){
+  const seen=new Set();let nodes=0;
+  return(function dfs(tubes){
+    if(tubes.every(solvedTube))return true;
+    const k=tubes.map(t=>t.join('.')).sort().join('|');
+    if(seen.has(k)||++nodes>20000)return false;seen.add(k);
+    for(let i=0;i<tubes.length;i++){const a=tubes[i];if(solvedTube(a))continue;let usedEmpty=false;
+      for(let j=0;j<tubes.length;j++){const b=tubes[j];if(!canPour(a,b))continue;
+        if(!b.length){if(usedEmpty||a.every(c=>c===a[0]))continue;usedEmpty=true}
+        const n=tubes.map(t=>t.slice());pour(n[i],n[j]);if(dfs(n))return true}}
+    return false;
+  })(start.map(t=>t.slice()));
+}
+function generate(level){
+  const colors=Math.min(COLORS.length,3+Math.floor((level-1)/3)),rnd=rng(level*7919+13);
+  for(let attempt=0;attempt<200;attempt++){
+    const units=[];for(let c=0;c<colors;c++)for(let k=0;k<CAP;k++)units.push(c);
+    for(let i=units.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[units[i],units[j]]=[units[j],units[i]]}
+    const tubes=[];for(let c=0;c<colors;c++)tubes.push(units.slice(c*CAP,c*CAP+CAP));tubes.push([],[]);
+    if(!tubes.some(t=>t.length&&solvedTube(t))&&solvable(tubes))return tubes;
+  }
+  return null;
+}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}}
+function load(fresh){
+  const level=levelNo();sel=-1;st=null;
+  if(!fresh){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.level===level&&Array.isArray(v.tubes)&&Array.isArray(v.start)&&!v.tubes.every(solvedTube))st=v}catch(_){}}
+  if(!st){const tubes=generate(level);if(!tubes)return;st={level,tubes,start:tubes.map(t=>t.slice()),history:[],moves:0,extra:false};persist()}
+  draw();
+}
+function draw(){
+  $('wl').textContent=st.level;$('wsMoves').textContent=st.moves;
+  $('wsUndo').disabled=!st.history.length;$('wsTube').disabled=st.extra;
+  const board=$('wsBoard');board.replaceChildren();
+  st.tubes.forEach((t,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='ws-tube'+(i===sel?' sel':'');b.setAttribute('aria-label','Tube '+(i+1));
+    t.forEach(c=>{const l=document.createElement('i');l.style.background=COLORS[c];b.appendChild(l)});
+    b.onclick=()=>tap(i);board.appendChild(b)});
+}
+function tap(i){
+  if(st.tubes.every(solvedTube))return;
+  if(sel<0){if(st.tubes[i].length)sel=i;draw();return}
+  if(sel===i){sel=-1;draw();return}
+  if(!canPour(st.tubes[sel],st.tubes[i])){sel=st.tubes[i].length?i:-1;draw();return}
+  st.history.push(st.tubes.map(t=>t.slice()));if(st.history.length>50)st.history.shift();
+  pour(st.tubes[sel],st.tubes[i]);sel=-1;st.moves++;persist();draw();beep(520);
+  if(st.tubes.every(solvedTube))win();
+}
+function win(){
+  const level=st.level,moves=st.moves,bonus=20+Math.min(30,level);
+  data.coins+=bonus;data.best=Math.max(data.best,level*100);save();
+  localStorage.setItem('mood.water.level',String(level+1));localStorage.removeItem(KEY);
+  buzz([30,40,80]);burst(innerWidth/2,innerHeight*.42,'#38bdf8',34);
+  window.necpraLevelDone({level,ratio:1,stars:3,rows:[['Moves',String(moves)],['Coins','+'+bonus]],
+    onNext:()=>load(true),onReplay:()=>{localStorage.setItem('mood.water.level',String(level));load(true)}});
+}
+$('wsUndo').onclick=()=>{if(!st||!st.history.length)return;st.tubes=st.history.pop();sel=-1;st.moves++;persist();draw()};
+$('wsRestart').onclick=()=>{if(!st)return;st.tubes=st.start.map(t=>t.slice());st.history=[];st.moves=0;st.extra=false;sel=-1;persist();draw()};
+$('wsTube').onclick=()=>{if(!st||st.extra)return;if(data.coins<10){alert('You need 10 coins for an extra tube.');return}data.coins-=10;save();st.tubes.push([]);st.history.forEach(h=>h.push([]));st.extra=true;persist();draw()};
+window.__openWater=()=>load(false);
+})();
 </script>
 <script id="necpra-resume">
 /* Save & resume: the arcade used to store only the LEVEL NUMBER, so leaving mid-level rebuilt the level from scratch

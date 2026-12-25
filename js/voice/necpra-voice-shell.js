@@ -158,7 +158,7 @@
     { re: /^(?:change )?(?:the )?(?:app )?language(?: to \w+)?$|^badilisha lugha(?: .+)?$/, say: ['You can speak English or Kiswahili. Change the voice language in voice settings.', 'Unaweza kuongea Kiingereza au Kiswahili. Badilisha lugha kwenye mipangilio ya sauti.'] },
     { re: /^(?:video |voice )?call (?!this |it )\S+(?: \S+)?$|^(?:please )?(?:make|start|place|begin|do) (?:a |an )?(?:video |voice )?call(?: to| with)? \S+(?: \S+)?$|^(?:ring|dial|phone) \S+(?: \S+)?$|^(?:piga simu|pigia simu|mpigie|pigia)(?: kwa)? .+$/, say: ['I cannot place calls by voice.', 'Siwezi kupiga simu kwa sauti.'] },
     { re: /^(?:open |show |play )?(?:the )?daily challenge$/, page: 'games', say: ['The Daily challenge is inside Trivia and Block Puzzle. Say play trivia or play block puzzle.', 'Changamoto ya kila siku iko ndani ya Trivia na Block Puzzle.'] },
-    { re: /^(?:play |open )?water ?sort$/, say: ['I do not have a Water Sort game I can open.', 'Sina mchezo wa Water Sort ninaoweza kufungua.'] }
+    { re: /^(?:play |open )?water ?sort$/, page: 'games', say: ['Tap Water Sort to play.', 'Gusa Water Sort ucheze.'] }
   ];
   async function extraPhrase(result) {
     var n = I.norm(result.transcript), m;

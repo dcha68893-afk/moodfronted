@@ -102,7 +102,7 @@ function render(){
  if(st.hintsFor!==st.idx+':'+st.lap){st.hintsFor=st.idx+':'+st.lap;st.hintsUsed=0}
  sec.innerHTML = '<div class="wc-wrap">'+
   '<div class="wc-top">'+
-   '<button class="icon" id="wcBack">\u2039</button>'+
+   '<button class="icon" id="wcBack" aria-label="Cancel" title="Cancel">\u2715</button>'+
    '<div class="wc-level">LEVEL <b id="levelNum"></b></div>'+
    '<div class="wc-found" id="wcFoundCount"></div>'+
    '<div class="wc-bonus" id="wcBonusCount" title="Bonus words found">\u2b50 0</div>'+
