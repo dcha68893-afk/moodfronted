@@ -449,9 +449,9 @@ public class NecpraSettingsActivity extends AppCompatActivity {
     private void loadBlocked() {
         io.execute(() -> {
             try {
-                JSONObject r=request("GET","/api/users/blocked",null);
-                JSONArray a=r.optJSONArray("data");
-                if(a==null) a=r.optJSONArray("users");
+                JSONObject r=request("GET","/api/profile/blocked/list?limit=100",null);
+                JSONObject data=r.optJSONObject("data");
+                JSONArray a=data==null?null:data.optJSONArray("blockedUsers");
                 final JSONArray arr=a==null?new JSONArray():a;
                 runOnUiThread(()->{
                     LinearLayout c=card(); body.addView(c);
@@ -467,7 +467,7 @@ public class NecpraSettingsActivity extends AppCompatActivity {
     }
 
     private void unblock(String id,Button b){
-        io.execute(()->{try{request("DELETE","/api/friends/"+Uri.encode(id)+"/unblock",null);runOnUiThread(()->{b.setEnabled(false);b.setText("Unblocked");});}catch(Throwable e){runOnUiThread(()->toast("Could not unblock user"));}});
+        io.execute(()->{try{request("DELETE","/api/profile/"+Uri.encode(id)+"/block",null);runOnUiThread(()->{b.setEnabled(false);b.setText("Unblocked");});}catch(Throwable e){runOnUiThread(()->toast("Could not unblock user"));}});
     }
 
     private void loadSessions() {
@@ -510,8 +510,12 @@ public class NecpraSettingsActivity extends AppCompatActivity {
 
     private void deleteAccount(){
         final EditText e=new EditText(this);e.setHint("Type: delete my account");
-        new AlertDialog.Builder(this).setTitle("Delete account permanently").setMessage("This cannot be undone.").setView(e)
-                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{if(!"delete my account".equalsIgnoreCase(e.getText().toString().trim())){toast("Confirmation did not match");return;}io.execute(()->{try{request("DELETE","/api/account",null);NativeBackgroundSync.clearAll(getApplicationContext());runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra(RES_ACCOUNT_DELETED,true).putExtra(RES_LOGGED_OUT,true));finish();});}catch(Throwable x){String m="Account deletion failed";try{String em=x.getMessage();int i=em==null?-1:em.indexOf('{');if(i>=0){String mm=new JSONObject(em.substring(i)).optString("message","");if(!mm.isEmpty())m=mm;}}catch(Throwable ignore){}final String fm=m;runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Account not deleted").setMessage(fm).setPositiveButton("OK",null).show());}});}).show();
+        // The server requires the password for email accounts; Google-only accounts leave it empty.
+        final EditText p=new EditText(this);p.setHint("Password (leave empty if you use Google sign-in)");
+        p.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        final LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(40,8,40,0);form.addView(e);form.addView(p);
+        new AlertDialog.Builder(this).setTitle("Delete account permanently").setMessage("This cannot be undone.").setView(form)
+                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{if(!"delete my account".equalsIgnoreCase(e.getText().toString().trim())){toast("Confirmation did not match");return;}io.execute(()->{try{request("DELETE","/api/account",new JSONObject().put("confirmation","delete my account").put("password",p.getText().toString()));NativeBackgroundSync.clearAll(getApplicationContext());runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra(RES_ACCOUNT_DELETED,true).putExtra(RES_LOGGED_OUT,true));finish();});}catch(Throwable x){String m="Account deletion failed";try{String em=x.getMessage();int i=em==null?-1:em.indexOf('{');if(i>=0){String mm=new JSONObject(em.substring(i)).optString("message","");if(!mm.isEmpty())m=mm;}}catch(Throwable ignore){}final String fm=m;runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Account not deleted").setMessage(fm).setPositiveButton("OK",null).show());}});}).show();
     }
 
     private void toggle(String label,String key,boolean value,String section){
