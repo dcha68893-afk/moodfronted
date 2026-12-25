@@ -405,6 +405,13 @@
     transition: background-color 0.15s ease, transform 0.1s ease, color 0.15s ease;
   }
   #attachBtn svg { transform: rotate(45deg); }
+  #locationBtn { background: none; border: none; cursor: pointer; flex-shrink: 0; width: 34px; height: 38px; border-radius: 50%; font-size: 18px; }
+  #locationBtn:hover { background: var(--kyn-bg-hover); }
+  #locationBtn:disabled { opacity: 0.5; cursor: default; }
+  .loc-panel { position: fixed; left: 12px; right: 12px; bottom: 76px; z-index: 1200; max-width: 420px; margin: 0 auto; padding: 10px; border-radius: 12px; background: var(--kyn-bg-hover, #222); color: var(--kyn-text-primary, #fff); box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: flex; flex-direction: column; gap: 8px; }
+  .loc-panel button { padding: 10px; border: none; border-radius: 8px; cursor: pointer; font: inherit; }
+  #liveLocBar { bottom: auto; top: 60px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .loc-link { color: inherit; text-decoration: underline; word-break: break-all; }
   #attachBtn:hover { background: var(--kyn-bg-hover); color: var(--kyn-accent-primary); }
   #attachBtn:active { transform: scale(0.92); }
   #attachBtn:disabled { opacity: 0.5; cursor: default; }
@@ -1242,6 +1249,129 @@
     let selectMode = false;
     let selectedIds = new Set();
 
+    // ── Location sharing ──────────────────────────────────────────────────
+    // Sent as ordinary end-to-end encrypted messages, so the server never sees
+    // coordinates. "Live" edits that one message while this page stays open.
+    // The plaintext /api/live-location route is deliberately not used.
+    const LIVE_MS = 14 * 60 * 1000;   // inside the server's 15-minute edit window
+    const LIVE_EVERY_MS = 60 * 1000;
+    const LIVE_MIN_METRES = 25;
+    let liveShare = null;
+
+    function mapsUrl(c) {
+      return 'https://www.google.com/maps?q=' + c.latitude.toFixed(6) + ',' + c.longitude.toFixed(6);
+    }
+    function clockText(ms) {
+      return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    function metresBetween(a, b) {
+      const rad = Math.PI / 180;
+      const x = (b.longitude - a.longitude) * rad * Math.cos((a.latitude + b.latitude) * rad / 2);
+      const y = (b.latitude - a.latitude) * rad;
+      return Math.sqrt(x * x + y * y) * 6371000;
+    }
+    // Only our own strict maps format becomes a link; everything else stays plain text.
+    function messageTextHtml(text) {
+      const m = /^(📍 [^\n<>]{0,80}?: )(https:\/\/www\.google\.com\/maps\?q=-?\d{1,3}\.\d{1,8},-?\d{1,3}\.\d{1,8})$/.exec(String(text));
+      if (!m) return escapeHtml(text);
+      return escapeHtml(m[1]) + '<a class="loc-link" href="' + escapeHtml(m[2]) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(m[2]) + '</a>';
+    }
+    function getPosition() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) { reject(new Error('This device cannot provide a location.')); return; }
+        navigator.geolocation.getCurrentPosition(p => resolve(p.coords),
+          e => reject(new Error(e.code === 1 ? 'Location permission is off. Allow it and try again.' : 'Could not get your location. Check GPS and try again.')),
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+      });
+    }
+    function openLocationMenu(chatId) {
+      const old = document.getElementById('locMenu');
+      if (old) { old.remove(); return; }
+      const menu = document.createElement('div');
+      menu.id = 'locMenu';
+      menu.className = 'loc-panel';
+      menu.innerHTML = '<button data-loc="once">Send current location</button>'
+        + '<button data-loc="live">Share live location (14 minutes, keep the app open)</button>'
+        + '<button data-loc="cancel">Cancel</button>';
+      menu.addEventListener('click', (e) => {
+        const kind = e.target.dataset && e.target.dataset.loc;
+        if (!kind) return;
+        menu.remove();
+        if (kind === 'once') sendCurrentLocation(chatId);
+        if (kind === 'live') startLiveLocation(chatId);
+      });
+      document.body.appendChild(menu);
+    }
+    async function sendCurrentLocation(chatId) {
+      try {
+        const coords = await getPosition();
+        const res = await window.MessageModule.sendMessage({ chatId, content: '📍 Location: ' + mapsUrl(coords) });
+        if (res && res.success === false) alert(res.error || 'Location was not sent.');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+    async function startLiveLocation(chatId) {
+      if (liveShare) { alert('You are already sharing your live location. Stop it first.'); return; }
+      const session = liveShare = { chatId, until: Date.now() + LIVE_MS, messageId: null, watchId: null, timer: null, latest: null, sent: null, sentAt: 0, busy: false };
+      try {
+        const coords = await getPosition();
+        const res = await window.MessageModule.sendMessage({ chatId, content: liveText(session, coords) });
+        if (!res || res.success === false) throw new Error((res && res.error) || 'Location was not sent.');
+        if (res.messageId == null) throw new Error('You are offline or the message is still queued, so live updates cannot start.');
+        session.messageId = res.messageId;
+        session.latest = session.sent = coords;
+        session.sentAt = Date.now();
+      } catch (err) {
+        if (liveShare === session) liveShare = null;
+        alert(err.message);
+        return;
+      }
+      session.watchId = navigator.geolocation.watchPosition(
+        p => { session.latest = p.coords; pushLiveUpdate(session); },
+        () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+      session.timer = setInterval(() => {
+        if (Date.now() >= session.until) stopLiveLocation();
+        else pushLiveUpdate(session);
+      }, 15000);
+      const bar = document.createElement('div');
+      bar.id = 'liveLocBar';
+      bar.className = 'loc-panel';
+      bar.innerHTML = '<span>📍 Sharing live location until ' + clockText(session.until) + '</span><button>Stop</button>';
+      bar.querySelector('button').addEventListener('click', stopLiveLocation);
+      document.body.appendChild(bar);
+    }
+    function liveText(session, coords) {
+      return '📍 Live location, updating until ' + clockText(session.until) + ': ' + mapsUrl(coords);
+    }
+    async function pushLiveUpdate(session) {
+      if (liveShare !== session || session.busy || !session.latest) return;
+      if (Date.now() - session.sentAt < LIVE_EVERY_MS || metresBetween(session.sent, session.latest) < LIVE_MIN_METRES) return;
+      session.busy = true;
+      const coords = session.latest;
+      try {
+        session.sentAt = Date.now();
+        session.pending = window.MessageModule.editMessage(session.chatId, session.messageId, liveText(session, coords));
+        const res = await session.pending;
+        if (res && res.success) session.sent = coords;
+      } finally {
+        session.busy = false;
+      }
+    }
+    async function stopLiveLocation() {
+      const session = liveShare;
+      if (!session) return;
+      liveShare = null;
+      if (session.watchId != null) navigator.geolocation.clearWatch(session.watchId);
+      clearInterval(session.timer);
+      const bar = document.getElementById('liveLocBar');
+      if (bar) bar.remove();
+      if (session.messageId == null || !session.latest) return;
+      try { await session.pending; } catch (_) {}   // an in-flight update must not land after "ended"
+      await window.MessageModule.editMessage(session.chatId, session.messageId,
+        '📍 Live location ended ' + clockText(Date.now()) + ', last seen: ' + mapsUrl(session.latest));
+    }
+
     function bubbleHtml(m, isMine, chatId) {
       const time = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       const statusTick = isMine ? ({ sending: '✓', sent: '✓', delivered: '✓✓', read: '✓✓', failed: '⚠' }[m.status] || '') : '';
@@ -1306,7 +1436,7 @@
             ${!isDeletedForEveryone ? replyPreviewHtml(m, chatId) : ''}
             ${!isDeletedForEveryone ? attachmentHtml(m) : ''}
             ${statusCard}
-            ${statusCard ? '' : '<span'+contentAttrs+'>'+ (content ? escapeHtml(content) : '') +'</span>'}${!isDeletedForEveryone ? editedTag : ''}
+            ${statusCard ? '' : '<span'+contentAttrs+'>'+ (content ? messageTextHtml(content) : '') +'</span>'}${!isDeletedForEveryone ? editedTag : ''}
             ${scamHintHtml}
             ${reactionsHtml}
             <div class="bubble-meta"><span class="bubble-time">${time}</span> ${statusTick}${m.starred ? ' ⭐' : ''}${decryptVersionBadge}</div>
@@ -1384,6 +1514,7 @@
         <div id="composeBar">
           <button id="attachBtn" title="Attach file">${ICON_ATTACH}</button>
           <input type="file" id="attachInput" style="display:none" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt">
+          <button id="locationBtn" title="Share location">📍</button>
           <button id="emojiBtn" title="Emoji">${ICON_EMOJI}</button>
           <textarea id="composeInput" rows="1" placeholder="${hasChat ? 'Message...' : (pending ? 'Connecting…' : 'Pick a conversation to start typing…')}"></textarea>
           <button id="sendBtn"${hasChat ? '' : ' disabled'}>${ICON_SEND}</button>
@@ -1699,6 +1830,11 @@
 
       attachBtn.addEventListener('click', () => {
         attachInput.click();
+      });
+      const locationBtn = document.getElementById('locationBtn');
+      if (locationBtn) locationBtn.addEventListener('click', () => {
+        if (!hasChat) { alert('Select a conversation first.'); return; }
+        openLocationMenu(chatId);
       });
       attachInput.addEventListener('change', async () => {
         if (!hasChat) { alert('Select a conversation first.'); attachInput.value = ''; return; }

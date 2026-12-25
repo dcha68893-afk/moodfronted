@@ -241,11 +241,62 @@
     body.innerHTML = `<div class="gp-card"><b>Group controls</b><div class="gp-muted">These settings are synchronized with the backend and apply to every device.</div></div>
       <div class="gp-card"><div class="gp-row"><span class="gp-grow">Announcement group</span><button id="gpAnnouncement" class="gp-btn">${f.announcementOnly ? 'ON' : 'OFF'}</button></div><div class="gp-muted">Only administrators should publish announcements.</div></div>
       <div class="gp-card"><label class="gp-muted">Disappearing messages</label><select id="gpDisappear" class="gp-select"><option value="0">Off</option><option value="86400">24 hours</option><option value="604800">7 days</option><option value="2592000">30 days</option><option value="7776000">90 days</option></select><button id="gpDisappearSave" class="gp-btn gp-primary">Save policy</button></div>
-      <div class="gp-card"><b>Community</b><div class="gp-row" style="margin-top:7px"><input id="gpCommunity" class="gp-input" placeholder="Community ID to attach this group"><button id="gpCommunitySave" class="gp-btn">Attach</button></div></div>`;
+      <div class="gp-card"><b>Community</b><div id="gpCommunityBox" class="gp-muted" style="margin-top:7px">Loading…</div></div>`;
     $('gpDisappear').value = String(f.disappearingSeconds || 0);
     $('gpAnnouncement').onclick = async () => { await api(`/group-platform/${state.groupId}/announcement`, { method:'PUT', body:JSON.stringify({enabled:!f.announcementOnly}) }); await refresh(); renderOverview(body); };
     $('gpDisappearSave').onclick = async () => { await api(`/group-platform/${state.groupId}/disappearing`, { method:'PUT', body:JSON.stringify({seconds:Number($('gpDisappear').value)}) }); await refresh(); renderOverview(body); };
-    $('gpCommunitySave').onclick = async () => { const id = $('gpCommunity').value.trim(); if (!id) return; await api(`/group-platform/communities/${encodeURIComponent(id)}/groups/${state.groupId}`, {method:'POST'}); await refresh(); renderOverview(body); };
+    renderCommunity(body);
+  }
+
+  async function renderCommunity(body) {
+    const box = $('gpCommunityBox');
+    if (!box) return;
+    const groupId = state.groupId;
+    const currentId = state.feature?.communityId || null;
+    const show = message => { alert(message); };
+    const run = async action => {
+      try { await action(); await refresh(); renderOverview(body); } catch (e) { show(e.message); }
+    };
+    try {
+      const mine = (await api('/group-platform/communities')).data || [];
+      if (groupId !== state.groupId || !box.isConnected) return;
+      const own = mine.find(c => String(c.chatId) === String(groupId));
+      const shownId = own ? own.communityId : currentId;
+      if (shownId) {
+        const member = mine.find(c => String(c.communityId) === String(shownId));
+        if (!member) {
+          box.innerHTML = 'This group is part of a community. <button id="gpCommunityLeave" class="gp-btn">Remove from community</button>';
+        } else {
+          const d = (await api(`/group-platform/communities/${encodeURIComponent(shownId)}`)).data;
+          if (groupId !== state.groupId || !box.isConnected) return;
+          box.innerHTML = `<div><b>${esc(d.community.name)}</b></div>`
+            + (d.groups.length ? d.groups.map(g => `<div>• ${esc(g.name)}</div>`).join('') : '<div>No groups added yet.</div>')
+            + (own ? '<div>Open another group you manage to add it here.</div>' : '<button id="gpCommunityLeave" class="gp-btn">Remove from community</button>');
+        }
+        const leave = $('gpCommunityLeave');
+        if (leave) leave.onclick = () => run(() => api(`/group-platform/communities/${encodeURIComponent(shownId)}/groups/${groupId}`, { method: 'DELETE' }));
+        return;
+      }
+      const managed = mine.filter(c => c.canManage);
+      box.innerHTML = (managed.length
+        ? `<div class="gp-row"><select id="gpCommunity" class="gp-select gp-grow">${managed.map(c => `<option value="${esc(c.communityId)}">${esc(c.name)}</option>`).join('')}</select><button id="gpCommunityAttach" class="gp-btn">Add group</button></div>`
+        : '')
+        + '<div class="gp-row"><input id="gpCommunityName" class="gp-input gp-grow" maxlength="100" placeholder="New community name"><button id="gpCommunityCreate" class="gp-btn gp-primary">Create and add</button></div>';
+      const add = id => api(`/group-platform/communities/${encodeURIComponent(id)}/groups/${groupId}`, { method: 'POST' });
+      const attach = $('gpCommunityAttach');
+      if (attach) attach.onclick = () => run(() => add($('gpCommunity').value));
+      $('gpCommunityCreate').onclick = () => {
+        const name = $('gpCommunityName').value.trim();
+        if (!name) return show('Enter a community name.');
+        $('gpCommunityCreate').disabled = true;
+        run(async () => {
+          const created = await api('/group-platform/communities', { method: 'POST', body: JSON.stringify({ name }) });
+          await add(created.data.communityId);
+        });
+      };
+    } catch (e) {
+      if (box.isConnected) box.textContent = e.message;
+    }
   }
 
   function renderPolls(body) {

@@ -291,7 +291,7 @@ var __gameHist=false;function __openGameWeb(x){if(!__gameHist){try{history.pushS
    active, or localStorage necpra_native_games is '0' (kill switch). The iframe has no Capacitor of its own, so the plugin wrapper
    is looked up through the parent frames (same origin). ---- */
 function __ngPlugin(){try{var w=window;for(var i=0;i<6&&w;i++){if(w.NecpraNative&&w.NecpraNative.openNativeGame&&w.NecpraNative.nativeGamesAvailable)return w.NecpraNative;if(w===w.parent)break;w=w.parent}}catch(_){}return null}
-function __ngEnabled(){try{return localStorage.getItem('necpra_native_games')!=='0'}catch(_){return true}}
+function __ngEnabled(){try{return localStorage.getItem('necpra_native_games')==='1'}catch(_){return false}}
 function __ngAdopt(r){try{if(!r)return;const SEENK='necpra.coins.serverSeen';
  if(r.serverSeen!=null&&r.serverSeen!=='-1'){const cur=Number(localStorage.getItem(SEENK));const nv=Number(r.serverSeen);if(isFinite(nv)&&nv>=0&&!(cur>=nv))localStorage.setItem(SEENK,String(nv))}
  
@@ -305,8 +305,8 @@ function __openNativeGame(x){return new Promise(function(res){const P=__ngPlugin
   let seen=null;try{seen=localStorage.getItem('necpra.coins.serverSeen')}catch(_){}
   return P.openNativeGame({game:x,level:lv,coins:data.coins,games:data.games,best:data.best,serverSeen:seen}).then(function(r){__ngAdopt(r);try{delete document.body.dataset.game;const b=document.getElementById('v4Mode');if(b)b.style.display='none'}catch(_){}updateHome();res(true)})
  }).catch(function(){res(false)})})}
-setTimeout(function(){const P=__ngPlugin();if(P&&P.nativeGameState&&__ngEnabled())P.nativeGameState().then(__ngAdopt).catch(function(){})},900);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){const P=__ngPlugin();if(P&&P.nativeGameState&&__ngEnabled())P.nativeGameState().then(__ngAdopt).catch(function(){})}});
+setTimeout(function(){const P=__ngPlugin();if(P&&P.nativeGameState)P.nativeGameState().then(__ngAdopt).catch(function(){})},900);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){const P=__ngPlugin();if(P&&P.nativeGameState)P.nativeGameState().then(__ngAdopt).catch(function(){})}});
 function openGame(x){if((x==='water'||x==='block'||x==='trivia'||x==='crossword'||x==='chess')&&!window.__gameRoomMatch){__openNativeGame(x).then(function(ok){if(!ok)__openGameWeb(x)});return}__openGameWeb(x)}
 
 // FIX (CROSSWORD-PLACEHOLDER-STUCK): games-crossword-v4.js is injected into

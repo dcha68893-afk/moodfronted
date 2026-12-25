@@ -1894,8 +1894,8 @@
             function fin() { if (finished) return; finished = true; done(); }
             try {
                 var P = window.NecpraNative;
-                var off = false;
-                try { off = localStorage.getItem('necpra_native_games') === '0'; } catch (_) {}
+                var off = true;   // web arcade is the default everywhere, so warm it up like any other module
+                try { off = localStorage.getItem('necpra_native_games') !== '1'; } catch (_) {}
                 if (off || !P || !P.nativeGamesAvailable) { fin(); return; }
                 P.nativeGamesAvailable().then(function (a) {
                     if (a && a.available && a.games && a.games.indexOf('arcade') >= 0) {

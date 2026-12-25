@@ -157,7 +157,11 @@ public class NecpraNativePlugin extends Plugin {
             NativeBackgroundSync.putEncrypted(p, "accessToken", accessToken);
             // An empty string means "web did not have one": keep the existing
             // (possibly newer) refresh token instead of wiping it.
-            if (refreshToken != null && !refreshToken.isEmpty()) {
+            // Never replace a newer refresh token with an older copy held by the WebView: the server
+            // treats a replayed (rotated) token as theft and signs the account out everywhere.
+            if (refreshToken != null && !refreshToken.isEmpty()
+                    && !NativeBackgroundSync.isOlderRefreshToken(refreshToken,
+                            NativeBackgroundSync.getDecrypted(p, "refreshToken"))) {
                 NativeBackgroundSync.putEncrypted(p, "refreshToken", refreshToken);
             }
             if (userJson != null && !userJson.isEmpty()) {

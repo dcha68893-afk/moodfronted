@@ -132,7 +132,19 @@
       biometricStatus: function () { return native.biometricStatus(); },
       backgroundStatus: function () { return native.backgroundStatus(); },
       clearBackgroundSyncRequest: function () { return native.clearBackgroundSyncRequest(); },
-      authSetSession: function (accessToken, refreshToken, user, expiresAt) {
+      authSetSession: async function (accessToken, refreshToken, user, expiresAt) {
+        // Already-installed APKs overwrite whatever they are given, so drop a refresh token that is
+        // older than the one the phone holds (replaying it signs the account out everywhere).
+        try {
+          var claims = function (t) { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); };
+          if (refreshToken) {
+            var held = await native.authGetSession();
+            if (held && held.refreshToken) {
+              var mine = claims(refreshToken), theirs = claims(held.refreshToken);
+              if (String(mine.userId || mine.id) === String(theirs.userId || theirs.id) && mine.iat < theirs.iat) refreshToken = '';
+            }
+          }
+        } catch (_) {}
         return native.authSetSession({
           accessToken: accessToken,
           refreshToken: refreshToken || '',
@@ -227,8 +239,17 @@
   }
 
   // Shared by the other native screens when they report a signed-out session.
-  function handleNativeProfileResult(r) {
+  function handleNativeProfileResult(r, confirmed) {
     if (!r) return;
+
+    // A native screen saying "session expired" is confirmed once before wiping the sign-in: only the
+    // server's own refusal ends the session. A slow or restarting server, or a locked phone store, does not.
+    if (r.sessionExpired && !r.loggedOut && !confirmed && window.NecpraNative && window.NecpraNative.authRefresh) {
+      window.NecpraNative.authRefresh().then(function () {}, function (err) {
+        if (err && err.code === 'SESSION_EXPIRED') handleNativeProfileResult(r, true);
+      });
+      return;
+    }
 
     // Signed out (or the backend rejected the refresh token) inside the native screen. The native
     // side has already wiped the Keystore session; finish the web side with the app's own logout path.
@@ -629,7 +650,9 @@
   var nativeArcadeOpen = false;
 
   function nativeArcadeFlag() {
-    try { return localStorage.getItem('necpra_native_games') !== '0'; } catch (_) { return true; }
+    // One arcade everywhere: the installed app shows the same games as the browser. The separate Java
+    // arcade is opt-in only (localStorage 'necpra_native_games' = '1').
+    try { return localStorage.getItem('necpra_native_games') === '1'; } catch (_) { return false; }
   }
 
   // game.html wraps game-v3.html in a nested iframe; both are same-origin, so its globals are reachable.

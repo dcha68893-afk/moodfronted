@@ -212,7 +212,7 @@ public final class NativeBackgroundSync {
             // 401/403/404 = the backend says this refresh token is dead.
             // 5xx/429/timeouts are transient (e.g. Render cold start) and must
             // NOT be treated as a logout.
-            if (status == 401 || status == 403 || status == 404) {
+            if (status == 401 || ((status == 403 || status == 404) && isApiRefusal(text))) {
                 auth.edit().putLong("refreshRejectedAt", System.currentTimeMillis()).commit();
                 throw new SessionExpiredException("Refresh token rejected (HTTP " + status + ")");
             }
@@ -237,6 +237,36 @@ public final class NativeBackgroundSync {
                     .remove("refreshRejectedAt")
                     .commit();
             return access;
+        }
+    }
+
+    /** True when both tokens belong to the same user and `candidate` was issued before `current`. */
+    static boolean isOlderRefreshToken(String candidate, String current) {
+        JSONObject a = jwtClaims(candidate), b = jwtClaims(current);
+        if (a == null || b == null) return false;
+        String ua = a.optString("userId", a.optString("id", ""));
+        String ub = b.optString("userId", b.optString("id", ""));
+        return !ua.isEmpty() && ua.equals(ub) && a.optLong("iat", 0L) < b.optLong("iat", 0L);
+    }
+
+    private static JSONObject jwtClaims(String jwt) {
+        try {
+            String[] parts = jwt.split("\\.");
+            if (parts.length < 2) return null;
+            return new JSONObject(new String(Base64.decode(parts[1],
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A refusal that really came from our API (a JSON body with success:false), not a proxy/deploy error page. */
+    private static boolean isApiRefusal(String body) {
+        try {
+            JSONObject o = new JSONObject(body);
+            return o.has("success") && !o.optBoolean("success", true);
+        } catch (Exception e) {
+            return false;
         }
     }
 
