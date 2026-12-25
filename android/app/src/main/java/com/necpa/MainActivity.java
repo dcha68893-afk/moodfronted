@@ -41,6 +41,18 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
         super.onCreate(savedInstanceState);
 
+        // Hardware / gesture back. Capacitor core has no back handling of its own (that lives in @capacitor/app, which
+        // this project does not include), so back closed the app from any web screen. Step back through WebView history
+        // (which fires popstate in the page); at the first screen, send the app to the background.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+                if (web != null && web.canGoBack()) web.goBack();
+                else moveTaskToBack(true);
+            }
+        });
+
         // Channels must exist before the first push can be shown while the UI never ran.
         try { NecpraNotifier.ensureChannels(getApplicationContext()); } catch (Throwable ignored) {}
 
