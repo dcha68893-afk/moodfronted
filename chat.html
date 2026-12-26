@@ -3142,7 +3142,7 @@
                 b.innerHTML = `<i class="fas ${action.icon || ''}" aria-hidden="true"></i><span class="header-action-label">${String(action.title || action.btnId || 'Action')}</span>`;
                 b.addEventListener('click', () => {
                     if (action.navigateBack) return navigateBackOneStep();
-                    if (action.navigatePage) return navigateToPage(action.navigatePage);
+                    if (action.navigatePage) { const go = window.navigateToPage; if (typeof go === 'function') return go(action.navigatePage); const nav = document.querySelector('.nav-icon[data-page="' + action.navigatePage + '"]'); if (nav) return nav.click(); return; }
                     triggerIframeHeaderAction(page, action.btnId);
                 });
                 container.appendChild(b);
