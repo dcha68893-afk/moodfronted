@@ -71,7 +71,7 @@
   function respond(text) {
     var t = find(text), m;
     if (t) m = sw() ? t.s : t.en;
-    else if (isHowTo(text)) m = sw() ? 'Sina jibu la uhakika kuhusu hilo kwenye mwongozo wangu, kwa hiyo sitakisia. Naweza kueleza: ' + topicNames() + '. Sema niambie kuhusu mojawapo.' : 'I do not have a confirmed answer for that in my guide, so I will not guess. I can explain: ' + topicNames() + '. Say tell me about any of them.';
+    else if (isHowTo(text)) return false;
     else return false;
     try { if (UI && UI.announce) UI.announce(m); } catch (_) {}
     try { V.speak(m, { force: true }); } catch (_) {}
