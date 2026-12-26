@@ -2861,7 +2861,7 @@
           }
           if (token) {
             const base = ((window.__kynAPI && window.__kynAPI.baseUrl) || window.API_BASE_URL ||
-                window.__API_BASE || (window.__getApiBase && window.__getApiBase()) || 'https://noxopa.onrender.com/api');
+                window.__API_BASE || (window.__getApiBase && window.__getApiBase()) || 'https://nexorah-xnv6.onrender.com/api');
             const url = /\/api$/.test(base) ? base : (base.replace(/\/$/, '') + '/api');
             const res = await fetch(`${url}/friends`, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
             if (res.ok) {

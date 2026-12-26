@@ -2279,7 +2279,7 @@ const TrustedOrigins = {
             }
         } catch (e) {}
         
-        this.addTrustedOrigin('https://noxopa.onrender.com');
+        this.addTrustedOrigin('https://nexorah-xnv6.onrender.com');
         this.addTrustedOrigin('https://nexipa.onrender.com');
     },
     
@@ -2852,7 +2852,7 @@ const IframeEnvironment = {
         backendReachable: true
     },
     _detected: false,
-    _backendUrl: 'https://noxopa.onrender.com',
+    _backendUrl: 'https://nexorah-xnv6.onrender.com',
     _frontendUrl: 'https://nexipa.onrender.com',
     _detectionComplete: false,
     
@@ -3306,7 +3306,7 @@ const OriginAdapter = {
     _validationCache: new Map(),
     _parentOrigin: null,
     _parentVerified: false,
-    _backendOrigin: 'https://noxopa.onrender.com',
+    _backendOrigin: 'https://nexorah-xnv6.onrender.com',
     _frontendOrigin: 'https://nexipa.onrender.com',
     
     init() {

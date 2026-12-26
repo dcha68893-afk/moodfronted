@@ -11,7 +11,7 @@
 // ── 1. API BASE URL FIX (must run first, before any API call) ──────────────
 // FIX-MARKETPLACE-URL: window.location.origin here is the FRONTEND host
 // (nexipa.onrender.com). The API lives on a DIFFERENT host
-// (noxopa.onrender.com). Falling back to window.location.origin + '/api'
+// (nexorah-xnv6.onrender.com). Falling back to window.location.origin + '/api'
 // silently pointed every marketplace fetch at the frontend's own domain,
 // which has no /api routes — corrupting all marketplace calls (listings,
 // wishlist, categories, spotlight, etc. all failed with 404/fetch errors).
@@ -44,7 +44,7 @@ function _resolveNecpaApiBase() {
     }
 
     // FIX (Audit #19 parity — one source of truth for API config): this used
-    // to fall back to a hardcoded 'https://noxopa.onrender.com/api' as a
+    // to fall back to a hardcoded 'https://nexorah-xnv6.onrender.com/api' as a
     // last resort. That's exactly the class of bug the other marketplace
     // files (marketplace-advanced.js, marketplace-checkout.js,
     // marketplace-ecommerce.js) were already fixed to avoid: a hardcoded

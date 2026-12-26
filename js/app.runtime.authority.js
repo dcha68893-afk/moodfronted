@@ -75,7 +75,7 @@
 
     // FIX (RUNTIME-AUTHORITY-STALE-BACKEND-FALLBACK): this file used to define
     // its own getApiOrigin()/getApiBase() resolver, hardcoded to a dead backend
-    // host ('https://noxopa.onrender.com', the old renamed backend — see
+    // host ('https://nexorah-xnv6.onrender.com', the old renamed backend — see
     // moodfronted/.env's BACKEND_URL for the real current host) for anything
     // that wasn't localhost, and registered them as window.__getApiOrigin /
     // window.__getApiBase whenever those globals weren't already set. js/config.js

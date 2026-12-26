@@ -1087,7 +1087,7 @@ class SecurityValidator {
             'http://127.0.0.1:3000',
             'https://*.onrender.com',
             'http://*.onrender.com',
-            'https://noxopa.onrender.com',
+            'https://nexorah-xnv6.onrender.com',
             'https://nexipa.onrender.com',
             'null'
         ];

@@ -173,7 +173,7 @@
     if (terminateBtn && !terminateBtn._kynWired) {
       terminateBtn._kynWired = true;
       terminateBtn.addEventListener('click', async () => {
-        if (!confirm('This will sign out all other devices. Continue?')) return;
+        if (!confirm('This signs out every device, including this one. You will need to sign in again. Continue?')) return;
         try {
           await _apiFetch('/api/devices/revoke-all', { method: 'DELETE' });
           await _loadDevices();

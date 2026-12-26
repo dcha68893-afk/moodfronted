@@ -19,7 +19,7 @@
         window.__API_BASE_URL ||
         window.__kynApiBase ||
         window.__API_BASE ||
-        'https://noxopa.onrender.com/api'
+        'https://nexorah-xnv6.onrender.com/api'
     ).replace(/\/$/, '');
     const BASE = _apiOrigin.endsWith('/api')
         ? _apiOrigin + '/groups'

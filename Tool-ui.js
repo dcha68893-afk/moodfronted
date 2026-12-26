@@ -5689,7 +5689,7 @@ async function _jmOpenAdminWhatsApp() {
         // endpoint must NOT repeat it. The previous call
         // `window.apiCall('GET', '/api/tools/admin-contact')` passed the
         // string 'GET' as the endpoint and the path as `options`, building
-        // the URL 'https://noxopa.onrender.com/api' + 'GET' =
+        // the URL 'https://nexorah-xnv6.onrender.com/api' + 'GET' =
         // '.../apiGET' — a nonexistent route, hence the 404.
         const res = await (window.apiCall ? window.apiCall('/tools/admin-contact') : fetch('/api/tools/admin-contact', { headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` } }).then(r => r.json()));
         const data = res?.data || res;

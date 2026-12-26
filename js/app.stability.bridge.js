@@ -58,7 +58,7 @@
         if (normalizedUrl.startsWith('/api/') || normalizedUrl.startsWith('/socket.io/')) {
             const apiOrigin = (typeof window !== 'undefined' && window.__getApiOrigin)
                 ? window.__getApiOrigin()
-                : 'https://noxopa.onrender.com';
+                : 'https://nexorah-xnv6.onrender.com';
             normalizedUrl = apiOrigin + normalizedUrl;
         }
 

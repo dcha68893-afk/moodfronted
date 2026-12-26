@@ -135,7 +135,7 @@
             if (origin) return String(origin).replace(/\/+$/, '');
         }
         if (!detectLocalEnvironment()) {
-            return 'https://noxopa.onrender.com';
+            return 'https://nexorah-xnv6.onrender.com';
         }
         return 'http://localhost:4000';
     }

@@ -128,7 +128,7 @@
                     '<p><strong>Chama loan records.</strong> Chama loan features are record-keeping tools for a group’s own arrangements. Necpra is not a lender or loan broker, does not send or collect loan money, and does not set loan terms. The group and the borrower are responsible for their agreement.</p><h4>Your content and reporting</h4>' +
                     '<p>You are responsible for what you post. Use the Report and Block options in chats, statuses, profiles and groups to flag abuse; we review reports and may remove content or suspend accounts.</p>' +
                     '<h4>Prohibited conduct</h4>' +
-                    '<ul><li>Harassment, hate speech, or threats of violence.</li>' +
+                    '<ul><li>Child sexual abuse or exploitation of any kind (see our <a href="/legal/child-safety.html">Child Safety Standards</a>).</li><li>Harassment, hate speech, or threats of violence.</li>' +
                     '<li>Distributing spam, malware, or illegal content.</li>' +
                     '<li>Attempting to reverse-engineer or scrape the platform.</li></ul>' +
                     '<h4>Intellectual property</h4>' +

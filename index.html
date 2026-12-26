@@ -71,7 +71,7 @@
     <script src="/js/config.js"></script>
     <script>
     // FIX (HARDCODED-BACKEND-URL-BYPASSES-DOTENV): this used to hardcode
-    // https://noxopa.onrender.com directly, so BACKEND_URL in .env /
+    // https://nexorah-xnv6.onrender.com directly, so BACKEND_URL in .env /
     // runtime-config.js (read by js/config.js, loaded just above) was never
     // actually consulted by any code that reads window.API_BASE_URL /
     // window.__kynAPI.baseUrl directly. Derive from the runtime config and
@@ -79,7 +79,7 @@
     (function () {
         var origin = (typeof window.__getApiOrigin === 'function')
             ? window.__getApiOrigin()
-            : (window.BACKEND_URL || "https://noxopa.onrender.com");
+            : (window.BACKEND_URL || "https://nexorah-xnv6.onrender.com");
         window.API_BASE_URL = origin;
         window.__kynAPI = window.__kynAPI || {};
         window.__kynAPI.baseUrl = origin.replace(/\/+$/, '') + "/api";
@@ -3016,6 +3016,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                  "or" divider and the space below it visually stable either way,
                                  and rules out any accidental zero-size collapse as a cause. -->
                             <div id="googleSignInLoginContainer" style="display:flex;justify-content:center;margin-bottom:10px;min-height:44px;min-width:240px;"></div>
+                            <p class="google-consent" style="font-size:12px;text-align:center;margin:0 0 10px;opacity:.85">By continuing with Google you confirm you are 18 or older and accept the <a href="legal/terms.html" class="footer-link" data-modal="terms">Terms</a> and <a href="legal/privacy.html" class="footer-link" data-modal="privacy">Privacy Policy</a>.</p>
 
                             <div class="text-center">
                                 <p class="mb-10">Don't have an account? <a href="#" class="footer-link" id="signup-button" data-form-toggle="register">Sign up here</a></p>
@@ -3115,6 +3116,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                 <span style="flex:1;height:1px;background:currentColor;opacity:.25;"></span>
                             </div>
                             <div id="googleSignInRegisterContainer" style="display:flex;justify-content:center;margin-bottom:10px;min-height:44px;min-width:240px;"></div>
+                            <p class="google-consent" style="font-size:12px;text-align:center;margin:0 0 10px;opacity:.85">By continuing with Google you confirm you are 18 or older and accept the <a href="legal/terms.html" class="footer-link" data-modal="terms">Terms</a> and <a href="legal/privacy.html" class="footer-link" data-modal="privacy">Privacy Policy</a>.</p>
                             
                             <div class="text-center">
                                 <p>Already have an account? <a href="#" class="footer-link" id="back-to-login-from-register" data-form-toggle="login">Login here</a></p>
@@ -3316,6 +3318,9 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                 display: block;
                 padding: 8px 20px 32px;
                 max-width: 500px;
+                width: 100%;
+                min-width: 0;
+                box-sizing: border-box;
                 margin: 0 auto;
             }
             .mobile-marketing-heading { text-align: center; margin-bottom: 16px; }
@@ -4056,7 +4061,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                     // Probe the health endpoint: if it doesn't respond within 3s, server is sleeping
                     (async () => {
                         try {
-                            const _hBase = window.__getApiOrigin ? window.__getApiOrigin().replace(/\/api\/?$/, '') : 'https://noxopa.onrender.com';
+                            const _hBase = window.__getApiOrigin ? window.__getApiOrigin().replace(/\/api\/?$/, '') : 'https://nexorah-xnv6.onrender.com';
                             const ctrl = new AbortController();
                             const tid = setTimeout(() => { ctrl.abort(); _showWakeNotice(); }, 3000);
                             const hr = await fetch(_hBase + '/health', { method: 'GET', cache: 'no-store', signal: ctrl.signal });
@@ -4071,7 +4076,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                     const doLogin = async () => {
                         const baseUrl = window.__getApiOrigin
                             ? window.__getApiOrigin()
-                            : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://noxopa.onrender.com');
+                            : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://nexorah-xnv6.onrender.com');
                         if (window.api?.auth?.login) {
                             // FIX: 65s timeout to survive Render cold start (~50s)
                             const loginPromise = window.api.auth.login({ identifier, password, rememberMe });
@@ -4190,7 +4195,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                     };
                     (async () => {
                         try {
-                            const _hBase = window.__getApiOrigin ? window.__getApiOrigin().replace(/\/api\/?$/, '') : 'https://noxopa.onrender.com';
+                            const _hBase = window.__getApiOrigin ? window.__getApiOrigin().replace(/\/api\/?$/, '') : 'https://nexorah-xnv6.onrender.com';
                             const ctrl = new AbortController();
                             const tid = setTimeout(() => { ctrl.abort(); _showWakeNoticeReg(); }, 3000);
                             const hr = await fetch(_hBase + '/health', { method: 'GET', cache: 'no-store', signal: ctrl.signal });
@@ -4209,7 +4214,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                             const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out. The server may be starting up — please try again in a moment.')), 65000));
                             response = await Promise.race([regPromise, timeout]);
                         } else {
-                            const baseUrl = window.__getApiOrigin ? window.__getApiOrigin() : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://noxopa.onrender.com');
+                            const baseUrl = window.__getApiOrigin ? window.__getApiOrigin() : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://nexorah-xnv6.onrender.com');
                             const res = await fetch(`${baseUrl}/api/auth/register`, {
                                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ email: email, username: username, password: password, displayName: displayName || username, name: displayName || username, acceptPrivacyPolicy: accept })
@@ -4285,7 +4290,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                         if (window.api?.auth?.forgotPassword) {
                             response = await window.api.auth.forgotPassword({ email: email });
                         } else {
-                            const baseUrl = window.__getApiOrigin ? window.__getApiOrigin() : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://noxopa.onrender.com');
+                            const baseUrl = window.__getApiOrigin ? window.__getApiOrigin() : (location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://nexorah-xnv6.onrender.com');
                             const res = await fetch(`${baseUrl}/api/auth/forgot-password`, {
                                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ email: email })
@@ -5134,7 +5139,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                     // POSTs to /api/contact, which durably stores the message
                     // and (if the visitor is logged in) also delivers it into
                     // the admin's message panel — see backend routes/contact.js.
-                    var base = (window.__kynAPI && window.__kynAPI.baseUrl) || (window.API_BASE_URL ? window.API_BASE_URL + '/api' : 'https://noxopa.onrender.com/api');
+                    var base = (window.__kynAPI && window.__kynAPI.baseUrl) || (window.API_BASE_URL ? window.API_BASE_URL + '/api' : 'https://nexorah-xnv6.onrender.com/api');
                     var token = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('authToken') || sessionStorage.getItem('token') || '';
                     sendBtn.disabled = true;
                     sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending…';

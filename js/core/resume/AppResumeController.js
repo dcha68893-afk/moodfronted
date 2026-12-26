@@ -69,7 +69,7 @@
     if (window.__kynAPI && window.__kynAPI.baseUrl) {
       return window.__kynAPI.baseUrl.replace(/\/+$/, '').replace(/\/api\/?$/, '');
     }
-    return 'https://noxopa.onrender.com';
+    return 'https://nexorah-xnv6.onrender.com';
   }
 
   // One shared wake probe: if five modules all ask "is the backend awake?"

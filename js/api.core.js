@@ -325,7 +325,7 @@ function resolveBaseURL() {
             return 'http://localhost:4000/api';  
         }
         // FIX (HARDCODED-BACKEND-URL-BYPASSES-DOTENV): this used to
-        // unconditionally return a hardcoded 'https://noxopa.onrender.com/api'
+        // unconditionally return a hardcoded 'https://nexorah-xnv6.onrender.com/api'
         // for every non-local environment, completely bypassing the
         // .env-driven runtime config (js/config.js + scripts/build-config.js
         // + moodfronted/.env's BACKEND_URL). getBaseUrl() (below) is what
@@ -333,7 +333,7 @@ function resolveBaseURL() {
         // secureApiFetch/enhancedSecureFetch/apiPost/apiGet — i.e. most of
         // the app, including login/register — so no matter what BACKEND_URL
         // was set to in .env, real requests were silently still going to
-        // noxopa.onrender.com. window.__getApiBase()/window.BACKEND_URL are
+        // nexorah-xnv6.onrender.com. window.__getApiBase()/window.BACKEND_URL are
         // set by js/config.js from the build-time-generated
         // window.__NEXIPA_RUNTIME_CONFIG__ (see runtime-config.js) — prefer
         // those, and only fall back to the old hardcoded literal if config.js
@@ -354,7 +354,7 @@ function resolveBaseURL() {
                 // cache a null result, so the next call re-resolves instead of
                 // getting stuck on a stale/dead host for the rest of the page
                 // session (this used to fall back to a hardcoded, now-dead
-                // 'noxopa.onrender.com' — removed).
+                // 'nexorah-xnv6.onrender.com' — removed).
             }
         }
         return null;
@@ -365,7 +365,7 @@ function resolveBaseURL() {
 }
 
 BASE_URLS = {
-    [ENVIRONMENTS.PRODUCTION]: 'https://noxopa.onrender.com/api',
+    [ENVIRONMENTS.PRODUCTION]: 'https://nexorah-xnv6.onrender.com/api',
     [ENVIRONMENTS.DEVELOPMENT]: 'http://localhost:4000/api',
     [ENVIRONMENTS.DEMO]: 'https://demo.nexipa.onrender.com/api',
     [ENVIRONMENTS.STAGING]: 'https://staging.nexipa.onrender.com/api',
@@ -585,7 +585,7 @@ getBaseUrl = function() {
         if (!resolved) {
             // FIX (MISSING-API-BASE-STATE): resolveBaseURL() found no centralized
             // BACKEND_URL yet (js/config.js hasn't resolved it on this call). This
-            // used to still assign a hardcoded 'noxopa.onrender.com' (a now-dead
+            // used to still assign a hardcoded 'nexorah-xnv6.onrender.com' (a now-dead
             // host) into ACTIVE_BASE_URL, which then got cached and reused for
             // the rest of the page session even after the real BACKEND_URL became
             // available — every request silently kept going to the dead host,
@@ -4136,7 +4136,7 @@ function isValidEndpoint(url, baseUrl) {
             const urlObj = new URL(url);
             
             const allowedDomains = [
-                'noxopa.onrender.com',
+                'nexorah-xnv6.onrender.com',
                 'nexipa.onrender.com',
                 // FIX (STALE-DOMAIN-ALLOWLIST): the frontend now also serves
                 // from a custom domain, necpra.co.ke — this list was never
@@ -7057,7 +7057,7 @@ checkNetworkStatus = async function() {
             ['/api/users/../config', false],
             ['/api/users/%2e%2e/config', false],
             ['https://evil.com/api/steal', false],
-            ['https://noxopa.onrender.com/api/users', true],
+            ['https://nexorah-xnv6.onrender.com/api/users', true],
             ['http://localhost:4000/api/users', isLocalhost()]
         ];
         

@@ -3228,15 +3228,16 @@
         list.innerHTML = '<p style="padding:16px;text-align:center;color:var(--text-secondary)">No blocked users</p>';
         return;
       }
+      const esc = v => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       list.innerHTML = users.map(u => `
         <div class="blocked-user-item" style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#2a2a3e)">
-          <img src="${u.avatar||'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U')+'&background=random&color=fff'}"
+          <img src="${esc(u.avatar)||'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U')+'&background=random&color=fff'}"
                style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0">
           <div style="flex:1;min-width:0">
-            <div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${u.username||'Unknown'}</div>
-            <div style="font-size:12px;color:var(--text-secondary)">${(u.firstName||'')+' '+(u.lastName||'')}</div>
+            <div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u.username)||'Unknown'}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${esc((u.firstName||'')+' '+(u.lastName||''))}</div>
           </div>
-          <button data-uid="${u.id}" style="padding:6px 14px;border-radius:8px;border:1px solid var(--kyn-accent-primary);background:transparent;color:var(--kyn-accent-primary);cursor:pointer;font-size:13px;white-space:nowrap">Unblock</button>
+          <button data-uid="${Number(u.id)}" style="padding:6px 14px;border-radius:8px;border:1px solid var(--kyn-accent-primary);background:transparent;color:var(--kyn-accent-primary);cursor:pointer;font-size:13px;white-space:nowrap">Unblock</button>
         </div>`).join('');
 
       list.querySelectorAll('[data-uid]').forEach(btn => {
@@ -4009,7 +4010,7 @@
                         '<div class="contact-field"><label for="ct_message">Message</label>' +
                         '<textarea id="ct_message" placeholder="Describe your issue or question…"></textarea></div>' +
                         '<button class="contact-submit" id="contactSendBtn"><i class="fas fa-paper-plane"></i> Send Message</button>' +
-                        '<p style="font-size:12px;color:var(--text-light);margin-top:10px;text-align:center">Or email us directly: <a href="mailto:support@necpa.app">support@necpa.app</a></p>';
+                        '<p style="font-size:12px;color:var(--text-light);margin-top:10px;text-align:center">Or email us directly: <a href="mailto:support@necpra.co.ke">support@necpra.co.ke</a></p>';
                 }
             },
 
@@ -4021,6 +4022,7 @@
                         { q: 'How do I reset my password?', a: 'On the login screen click "Forgot password?", enter your email, and follow the link we send you.' },
                         { q: 'Why can\'t I log in?', a: 'Ensure your email and password are correct. If the server is starting from sleep mode (free tier), wait 30 seconds and try again. Check CAPS LOCK.' },
                         { q: 'Can I use Necpra on multiple devices?', a: 'Yes. You can be signed in on up to 2 devices per account simultaneously.' },
+                        { q: 'Child safety', a: 'We do not tolerate child abuse or exploitation. Use Report, or email support@necpra.co.ke. Read our <a href="/legal/child-safety.html" target="_blank" rel="noopener">Child Safety Standards</a>.' },
                         { q: 'How do I delete my account?', a: 'Go to Settings → Account → Delete Account. This is permanent after 30 days.' },
                         { q: 'Why are my messages disappearing?', a: 'This can happen if you have Auto-Delete enabled, or if the app was refreshed during a sync. Check Settings → Privacy → Auto-Delete Messages.' },
                         { q: 'How do I report someone?', a: 'Open the conversation, tap the ⋮ menu, then choose "Report User". Our moderation team reviews reports within 48 hours.' },
@@ -4098,7 +4100,7 @@
                     // POSTs to /api/contact, which durably stores the message
                     // and (if the visitor is logged in) also delivers it into
                     // the admin's message panel — see backend routes/contact.js.
-                    var base = (window.__kynAPI && window.__kynAPI.baseUrl) || (window.API_BASE_URL ? window.API_BASE_URL + '/api' : 'https://noxopa.onrender.com/api');
+                    var base = (window.__kynAPI && window.__kynAPI.baseUrl) || (window.API_BASE_URL ? window.API_BASE_URL + '/api' : 'https://nexorah-xnv6.onrender.com/api');
                     var token = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('authToken') || sessionStorage.getItem('token') || '';
                     sendBtn.disabled = true;
                     sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending…';

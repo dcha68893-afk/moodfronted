@@ -1080,7 +1080,7 @@
     // file body, full stop.
     function _resolveApiBase() {
         const base = (window.__kynAPI && window.__kynAPI.baseUrl) || window.API_BASE_URL ||
-            window.__API_BASE || (window.__getApiBase && window.__getApiBase()) || 'https://noxopa.onrender.com/api';
+            window.__API_BASE || (window.__getApiBase && window.__getApiBase()) || 'https://nexorah-xnv6.onrender.com/api';
         return /\/api$/.test(base) ? base : (base.replace(/\/$/, '') + '/api');
     }
     function _resolveAuthToken() {

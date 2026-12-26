@@ -53,11 +53,6 @@
     "metrics": "curl http://localhost:3001/metrics",
     "docs:generate": "apidoc -i src/ -o docs/",
     "docs:serve": "http-server docs/ -p 8080",
-    "pm2:start": "pm2 start ecosystem.config.js",
-    "pm2:stop": "pm2 stop ecosystem.config.js",
-    "pm2:restart": "pm2 restart ecosystem.config.js",
-    "pm2:logs": "pm2 logs",
-    "pm2:status": "pm2 status",
     "benchmark": "autocannon -c 100 -d 30 http://localhost:3001/health",
     "clean": "rm -rf node_modules package-lock.json && npm cache clean --force && npm install"
   },
@@ -86,6 +81,10 @@
     "@aws-sdk/s3-request-presigner": "^3.440.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
+    "@capacitor/push-notifications": "^8.1.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@capgo/capacitor-social-login": "^8.7.13",
     "@socket.io/redis-adapter": "^8.2.1",
     "@socket.io/sticky": "^2.0.0",
     "bcrypt": "^6.0.0",
@@ -112,16 +111,13 @@
     "morgan": "^1.10.1",
     "multer": "^1.4.5-lts.1",
     "multer-s3": "^3.0.1",
-    "mysql2": "^3.16.1",
     "nanoid": "^5.0.0",
     "node-cron": "^3.0.3",
     "node-schedule": "^2.1.1",
-    "nodemailer": "^7.0.12",
     "otp-generator": "^4.0.1",
     "otplib": "12.0.1",
     "pg": "^8.20.0",
     "pg-hstore": "^2.3.4",
-    "pm2": "^6.0.14",
     "qrcode": "^1.5.3",
     "rate-limit-redis": "^4.3.1",
     "redis": "^5.10.0",
@@ -135,12 +131,7 @@
     "web-push": "^3.6.7",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^4.7.1",
-    "ws": "^7.5.10",
-    "zod": "^3.22.4",
-    "@capgo/capacitor-social-login": "^8.7.13",
-    "@capacitor/push-notifications": "^8.1.3",
-    "@capacitor/splash-screen": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.4"
+    "ws": "^7.5.10"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
@@ -231,9 +222,6 @@
   "private": true,
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
-  },
-  "optionalDependencies": {
-    "sharp": "^0.33.2"
   },
   "peerDependencies": {
     "node": ">=18.0.0"
