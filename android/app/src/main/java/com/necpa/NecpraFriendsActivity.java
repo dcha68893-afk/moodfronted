@@ -195,7 +195,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         try {
             getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         } catch (Exception ignored) {}
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState); NecpraGuide.show(this, "friends");
 
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;

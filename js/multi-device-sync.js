@@ -200,7 +200,7 @@
   // ── Socket.IO: receive sync events from other devices ─────────────────────
   function _hookSocket() {
     const socket = window.KynectaRealtime?._socket;
-    if (!socket) { setTimeout(_hookSocket, 1500); return; }
+    if (!socket || typeof socket.on !== 'function') { setTimeout(_hookSocket, 1500); return; }
 
     // When another device of the same user sends a message, we receive it here
     socket.on('device:sync', (data) => {

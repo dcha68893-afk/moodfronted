@@ -462,14 +462,26 @@ const SettingsState = {
     listeners: new Set(),
     
     get() {
+        // Sign-in can take a while (slow or sleeping server). Until it finishes, show what
+        // this device already saved instead of the defaults, which looked like lost settings.
+        if (!this.loaded) {
+            try {
+                const saved = JSON.parse(localStorage.getItem('kyn_app_settings') || 'null');
+                for (const [name, section] of Object.entries(saved || {})) {
+                    this.data[name] = section && typeof section === 'object' && !Array.isArray(section)
+                        ? { ...(this.data[name] || {}), ...section } : section;
+                }
+            } catch (_) {}
+        }
         return this.data;
     },
     
     getSection(section) {
-        return this.data[section] || null;
+        return this.get()[section] || null;
     },
     
     getSetting(section, key, defaultValue = null) {
+        this.get();
         return this.data[section]?.[key] ?? defaultValue;
     },
     
@@ -6037,7 +6049,10 @@ async function loadFromLocalStorage() {
             }
         }
         
-        const savedSettings = SafeStorage.getJSON('user_settings', null);
+        // 'kyn_app_settings' is what every change is saved to; 'user_settings' is the old name.
+        let canonicalSettings = null;
+        try { canonicalSettings = JSON.parse(localStorage.getItem('kyn_app_settings') || 'null'); } catch (_) {}
+        const savedSettings = canonicalSettings || SafeStorage.getJSON('user_settings', null);
         if (savedSettings) {
             userSettings = savedSettings;
             coreData.settings = savedSettings;

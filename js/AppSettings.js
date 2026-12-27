@@ -1213,6 +1213,11 @@
         if (window.ThemeManager && _data && _data.appearance) {
             _data.appearance.theme = window.ThemeManager.getTheme();
         }
+        // Same guard for text size: 'app_font_size' holds the last choice, the per-user copy can be stale.
+        try {
+            const size = Number(localStorage.getItem('app_font_size'));
+            if (size && _data && _data.appearance) _data.appearance.fontSize = size;
+        } catch (_) {}
         installNotificationProxy();
         installCallAudioProxy();
         installSettingsServiceBridge();

@@ -318,6 +318,7 @@
     }
 
     _attachToSocket(socket) {
+      if (!socket || typeof socket.on !== 'function') return; // placeholder object, not a live socket yet
       if (this._socketRef === socket && this._observing) return;
       this._socketRef = socket;
       this._observing = true;

@@ -255,7 +255,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         // Statuses are private: never in screenshots / recents (same as Friends).
         try { getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE); }
         catch (Exception ignored) { }
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState); NecpraGuide.show(this, "status");
         t = new NecpraConversationsActivity.Theme(this);
         cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
 
@@ -2286,7 +2286,6 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
                 body.put("privacyList", new JSONArray());
                 body.put("durationSeconds", dur);
                 body.put("topics", new JSONArray());
-                body.put("allowReplies", true);
                 body.put("allowReactions", true);
                 body.put("allowSharing", true);
                 body.put("stickers", new JSONArray());

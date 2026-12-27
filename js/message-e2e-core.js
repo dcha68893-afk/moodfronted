@@ -235,6 +235,12 @@
   class NativeOwnedError extends Error { constructor() { super('Direct messages are handled by the native app'); this.name = 'NativeOwnedError'; this.nativeOwned = true; } }
 
   async function encryptForChat(plaintext, chatId, recipientUserId) {
+    const content = await encryptForChatLive(plaintext, chatId, recipientUserId);
+    // A sender can never re-open their own ratchet message, so keep a sealed copy.
+    if (typeof content === 'string') vaultName(content).then(name => vaultPut(name, String(plaintext))).catch(() => {});
+    return content;
+  }
+  async function encryptForChatLive(plaintext, chatId, recipientUserId) {
     if (nativeOwnsDMs()) throw new NativeOwnedError();
     // FORWARD-SECRECY FIX (audit P0 — was: static per-pair key reused
     // forever): try the new Double Ratchet path (js/e2e-ratchet-v3.js)
@@ -269,6 +275,11 @@
   // layer, which can still be null for a moment right after a reload/relogin. The key then became "kyn_ratchet_v3_null_<peer>", so a
   // send/decrypt in that window loaded NO session, built a brand-new one and saved it under the wrong slot - while later calls (id now
   // known) used the real, older session. Never derive a slot from an unknown account: fail (the send/decrypt retry queues try again).
+  // Encrypted key vault (shared with group chat): see js/e2e-identity-core.js.
+  const vaultName = content => global.KynectaVault.nameFor(content);
+  const vaultPut = (name, text) => global.KynectaVault?.put(name, text);
+  const vaultGet = async name => global.KynectaVault ? global.KynectaVault.get(name) : null;
+
   function ratchetStorageKey(peerId) {
     const owner = me();
     if (!owner) throw new Error('E2E account not ready');
@@ -293,7 +304,9 @@
     try { rawLocal = localStorage.getItem(key); } catch (_) {}
     if (!rawLocal) {
       if (storeFailed) throw new Error('E2E storage not ready');
-      return null;
+      const saved = await vaultGet('r:' + String(peerId));
+      if (!saved) return null;
+      try { return JSON.parse(saved); } catch (_) { return null; }
     }
     let parsed;
     try { parsed = JSON.parse(rawLocal); } catch (_) { return null; }
@@ -307,6 +320,7 @@
   async function saveRatchetSession(peerId, session) {
     const key = ratchetStorageKey(peerId);
     const raw = JSON.stringify(session);
+    vaultPut('r:' + String(peerId), raw);
     let stored = false;
     try { stored = !!(global.KynectaE2EStore?.set && (await global.KynectaE2EStore.set(key, raw)) === true); } catch (_) {}
     if (stored) { try { localStorage.removeItem(key); } catch (_) {} return; }
@@ -827,6 +841,15 @@
   // attempt failed, instead of just "🔒 Unable to decrypt this message"
   // with no further information.
   async function decryptFromChat(encContent, chatId, peerUserId, isOwnMessage, msgIdForLog) {
+    if (!parseEnvelope(encContent) || nativeOwnsDMs()) return decryptFromChatLive(encContent, chatId, peerUserId, isOwnMessage, msgIdForLog);
+    const name = await vaultName(encContent);
+    const saved = await vaultGet(name);
+    if (saved !== null) return saved;
+    const plaintext = await decryptFromChatLive(encContent, chatId, peerUserId, isOwnMessage, msgIdForLog);
+    vaultPut(name, String(plaintext));
+    return plaintext;
+  }
+  async function decryptFromChatLive(encContent, chatId, peerUserId, isOwnMessage, msgIdForLog) {
     const env = parseEnvelope(encContent);
     if (!env) return encContent;
     if (nativeOwnsDMs()) throw new NativeOwnedError();   // never consume a ratchet key the native copy owns

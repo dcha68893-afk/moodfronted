@@ -96,7 +96,7 @@ public class NecpraGroupActivity extends AppCompatActivity {
     private EditText nameInput;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); NecpraGuide.show(this, "group");
         repo = NecpraMessageRepository.get(this);
         t = new NecpraConversationsActivity.Theme(this);
         me = repo.me();

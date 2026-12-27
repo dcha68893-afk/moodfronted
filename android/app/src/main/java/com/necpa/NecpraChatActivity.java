@@ -106,7 +106,7 @@ public class NecpraChatActivity extends AppCompatActivity implements NecpraMessa
     private final Runnable peerTypingExpire = () -> { peerTyping = false; refreshSub(); };
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); NecpraGuide.show(this, "chat");
         repo = NecpraMessageRepository.get(this);
         rt = NecpraRealtime.get(this);
         t = new NecpraConversationsActivity.Theme(this);
