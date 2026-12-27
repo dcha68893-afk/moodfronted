@@ -1,0 +1,8 @@
+/* One look for every module, matching Settings: same font, rounded bordered cards, clear focus, easy-to-tap controls. */
+body,button,input,select,textarea{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{border-radius:12px!important}
+@media (max-width:768px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}}
+:is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--kyn-accent,#4f46e5)!important;outline-offset:2px}
+.rcard,.gs-card,.cm-card,.cm-item,.kds-card,.status-reply-card{border-radius:14px!important;border:1px solid var(--kyn-border,#e2e6ea);box-shadow:none!important}
+.pbtn,.rbtn,.smallbtn,.gs-btn,.kds-btn,.cm-primary{border-radius:12px!important;min-height:40px}
+.irow,.gs-row,.mrow,.ordrow{min-height:56px}
