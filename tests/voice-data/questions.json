@@ -1,0 +1,616 @@
+{
+"dev": [
+{
+"lang": "en",
+"expect": "friends.count_friends",
+"text": "how many friends do I have"
+},
+{
+"lang": "sw",
+"expect": "friends.count_friends",
+"text": "nina marafiki wangapi"
+},
+{
+"lang": "sheng",
+"expect": "friends.count_friends",
+"text": "niko na mabeshte wangapi"
+},
+{
+"lang": "typo",
+"expect": "friends.count_friends",
+"text": "how meny freinds I got"
+},
+{
+"lang": "en",
+"expect": "friends.check_requests",
+"text": "do I have any friend requests"
+},
+{
+"lang": "sw",
+"expect": "friends.check_requests",
+"text": "kuna maombi ya urafiki"
+},
+{
+"lang": "en",
+"expect": "friends.count_suggestions",
+"text": "how many friend suggestions do I have"
+},
+{
+"lang": "en",
+"expect": "friends.accept",
+"text": "accept Denis"
+},
+{
+"lang": "sw",
+"expect": "friends.accept",
+"text": "kubali Denis"
+},
+{
+"lang": "en",
+"expect": "friends.read_friends",
+"text": "read me my friends"
+},
+{
+"lang": "en",
+"expect": "friends.open_tab",
+"text": "show people you may know"
+},
+{
+"lang": "en",
+"expect": "money.balance",
+"text": "what is my wallet balance"
+},
+{
+"lang": "sw",
+"expect": "money.balance",
+"text": "salio langu ni ngapi"
+},
+{
+"lang": "sheng",
+"expect": "money.balance",
+"text": "niko na ganji ngapi"
+},
+{
+"lang": "typo",
+"expect": "money.balance",
+"text": "wat is my balanc"
+},
+{
+"lang": "en",
+"expect": "money.transactions",
+"text": "show my recent transactions"
+},
+{
+"lang": "sw",
+"expect": "money.transactions",
+"text": "onyesha miamala yangu"
+},
+{
+"lang": "en",
+"expect": "money.spent",
+"text": "how much did I spend today"
+},
+{
+"lang": "sw",
+"expect": "money.spent",
+"text": "nimetumia pesa ngapi leo"
+},
+{
+"lang": "en",
+"expect": "money.received",
+"text": "how much money have I received"
+},
+{
+"lang": "en",
+"expect": "money.prepare_transfer",
+"text": "send 500 to John"
+},
+{
+"lang": "sw",
+"expect": "money.prepare_transfer",
+"text": "tuma 500 kwa John"
+},
+{
+"lang": "en",
+"expect": "money.chama_outstanding",
+"text": "who has not paid chama contributions"
+},
+{
+"lang": "sw",
+"expect": "money.chama_outstanding",
+"text": "nani hajalipa mchango wa chama"
+},
+{
+"lang": "en",
+"expect": "duka.report",
+"text": "how much did we sell today"
+},
+{
+"lang": "sw",
+"expect": "duka.report",
+"text": "mauzo ya leo ni ngapi"
+},
+{
+"lang": "sheng",
+"expect": "duka.report",
+"text": "leo tumeuza ngapi"
+},
+{
+"lang": "typo",
+"expect": "duka.report",
+"text": "hau mach did we sel todey"
+},
+{
+"lang": "en",
+"expect": "duka.low_stock",
+"text": "which products are running out"
+},
+{
+"lang": "sw",
+"expect": "duka.low_stock",
+"text": "bidhaa gani zinaisha"
+},
+{
+"lang": "en",
+"expect": "duka.products_count",
+"text": "how many products do we have"
+},
+{
+"lang": "sw",
+"expect": "duka.products_count",
+"text": "tuna bidhaa ngapi"
+},
+{
+"lang": "en",
+"expect": "duka.customers_count",
+"text": "how many customers do we have"
+},
+{
+"lang": "sw",
+"expect": "duka.customers_count",
+"text": "wateja wangu ni wangapi"
+},
+{
+"lang": "en",
+"expect": "duka.debts",
+"text": "who owes me money"
+},
+{
+"lang": "sw",
+"expect": "duka.debts",
+"text": "nani ananidai pesa za duka"
+},
+{
+"lang": "sw",
+"expect": "duka.debts",
+"text": "nani ana deni langu"
+},
+{
+"lang": "en",
+"expect": "duka.sale",
+"text": "I sold 2 sugar for cash"
+},
+{
+"lang": "sw",
+"expect": "duka.sale",
+"text": "nimeuza sukari mbili cash"
+},
+{
+"lang": "en",
+"expect": "messages.unread_check",
+"text": "do I have unread messages"
+},
+{
+"lang": "sw",
+"expect": "messages.unread_check",
+"text": "nina ujumbe mpya"
+},
+{
+"lang": "sheng",
+"expect": "messages.unread_check",
+"text": "kuna meseji mpya"
+},
+{
+"lang": "typo",
+"expect": "messages.unread_check",
+"text": "any new mesages"
+},
+{
+"lang": "en",
+"expect": "messages.read_from",
+"text": "read my messages from Denis"
+},
+{
+"lang": "sw",
+"expect": "messages.open_chat",
+"text": "fungua mazungumzo na Denis"
+},
+{
+"lang": "en",
+"expect": "groups.count",
+"text": "how many groups am I in"
+},
+{
+"lang": "sw",
+"expect": "groups.count",
+"text": "niko kwenye vikundi vingapi"
+},
+{
+"lang": "en",
+"expect": "groups.member_count",
+"text": "how many members are in this group"
+},
+{
+"lang": "sw",
+"expect": "groups.member_count",
+"text": "kikundi kina wanachama wangapi"
+},
+{
+"lang": "en",
+"expect": "groups.create",
+"text": "create a group called Family"
+},
+{
+"lang": "en",
+"expect": "status.who",
+"text": "who posted a status"
+},
+{
+"lang": "sw",
+"expect": "status.who",
+"text": "nani ameweka status"
+},
+{
+"lang": "en",
+"expect": "status.post_open",
+"text": "I want to post a status"
+},
+{
+"lang": "en",
+"expect": "status.view",
+"text": "show Denis status"
+},
+{
+"lang": "en",
+"expect": "settings.theme",
+"text": "turn on dark mode"
+},
+{
+"lang": "sw",
+"expect": "settings.theme",
+"text": "washa hali ya giza"
+},
+{
+"lang": "en",
+"expect": "settings.open_section",
+"text": "open privacy settings"
+},
+{
+"lang": "sw",
+"expect": "settings.open_section",
+"text": "fungua mipangilio ya faragha"
+},
+{
+"lang": "en",
+"expect": "settings.toggle",
+"text": "turn off read receipts"
+},
+{
+"lang": "en",
+"expect": "games.play",
+"text": "play chess"
+},
+{
+"lang": "sw",
+"expect": "games.play",
+"text": "cheza chess"
+},
+{
+"lang": "en",
+"expect": "games.coins",
+"text": "how many coins do I have"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "the weather is nice today"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "tell me a joke about cats"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "I was thinking about my balance in life and work"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "my friend told me a story yesterday"
+},
+{
+"lang": "en",
+"expect": "friends.decline",
+"text": "decline Mary"
+},
+{
+"lang": "sw",
+"expect": "friends.decline",
+"text": "kataa Mary"
+},
+{
+"lang": "en",
+"expect": "friends.cancel",
+"text": "cancel my request to Mary"
+},
+{
+"lang": "sw",
+"expect": "friends.add",
+"text": "ongeza Mary kama rafiki"
+},
+{
+"lang": "en",
+"expect": "friends.remove",
+"text": "unfriend Mary"
+},
+{
+"lang": "en",
+"expect": "friends.count_sent",
+"text": "how many requests have I sent"
+},
+{
+"lang": "sw",
+"expect": "friends.count_requests",
+"text": "nina maombi mangapi"
+},
+{
+"lang": "sw",
+"expect": "friends.read_requests",
+"text": "nisomee maombi ya urafiki"
+},
+{
+"lang": "en",
+"expect": "friends.search",
+"text": "search for a friend called Peter"
+},
+{
+"lang": "en",
+"expect": "money.orders",
+"text": "show my pending orders"
+},
+{
+"lang": "en",
+"expect": "money.chama_month",
+"text": "chama contributions this month"
+},
+{
+"lang": "sw",
+"expect": "money.open_tab",
+"text": "fungua akiba yangu"
+},
+{
+"lang": "en",
+"expect": "money.open_tab",
+"text": "I want to buy airtime"
+},
+{
+"lang": "en",
+"expect": "duka.suppliers",
+"text": "show my suppliers"
+},
+{
+"lang": "sw",
+"expect": "duka.waste",
+"text": "bidhaa zilizoharibika"
+},
+{
+"lang": "en",
+"expect": "duka.stock",
+"text": "how much sugar is left in stock"
+},
+{
+"lang": "sw",
+"expect": "duka.stock",
+"text": "sukari imebaki ngapi"
+},
+{
+"lang": "en",
+"expect": "duka.expense",
+"text": "I spent 500 on transport"
+},
+{
+"lang": "sw",
+"expect": "duka.expense",
+"text": "nimetumia 500 kwa usafiri"
+},
+{
+"lang": "en",
+"expect": "duka.add_product",
+"text": "add new product bread selling price 65"
+},
+{
+"lang": "en",
+"expect": "messages.read_new",
+"text": "read my new messages"
+},
+{
+"lang": "sw",
+"expect": "messages.read_new",
+"text": "nisomee ujumbe mpya"
+},
+{
+"lang": "en",
+"expect": "messages.search_chat",
+"text": "search the chat for Denis"
+},
+{
+"lang": "en",
+"expect": "groups.open",
+"text": "open group Family"
+},
+{
+"lang": "sw",
+"expect": "groups.open",
+"text": "fungua kikundi Familia"
+},
+{
+"lang": "en",
+"expect": "groups.read",
+"text": "read the latest group messages"
+},
+{
+"lang": "sw",
+"expect": "groups.members",
+"text": "nani wamo kwenye kikundi"
+},
+{
+"lang": "en",
+"expect": "status.next",
+"text": "next status"
+},
+{
+"lang": "sw",
+"expect": "status.count",
+"text": "kuna status mpya"
+},
+{
+"lang": "en",
+"expect": "status.close",
+"text": "close the status"
+},
+{
+"lang": "en",
+"expect": "status.vibes",
+"text": "open vibes"
+},
+{
+"lang": "sw",
+"expect": "settings.toggle",
+"text": "zima arifa"
+},
+{
+"lang": "en",
+"expect": "games.best",
+"text": "what is my highest score"
+},
+{
+"lang": "en",
+"expect": "games.list",
+"text": "which games can I play"
+}
+],
+"heldout": [
+{
+"lang": "en",
+"expect": "friends.count_friends",
+"text": "what is the total number of my friends"
+},
+{
+"lang": "sw",
+"expect": "friends.count_friends",
+"text": "idadi ya marafiki zangu"
+},
+{
+"lang": "sheng",
+"expect": "friends.count_friends",
+"text": "mabeshte wangu ni wangapi"
+},
+{
+"lang": "typo",
+"expect": "friends.count_friends",
+"text": "how many frnds do i hve"
+},
+{
+"lang": "en",
+"expect": "money.balance",
+"text": "how much cash is left in my wallet"
+},
+{
+"lang": "sheng",
+"expect": "money.balance",
+"text": "chapaa yangu imebaki ngapi"
+},
+{
+"lang": "en",
+"expect": "money.transactions",
+"text": "let me see my payment history"
+},
+{
+"lang": "sw",
+"expect": "money.spent",
+"text": "leo nimelipa kiasi gani"
+},
+{
+"lang": "en",
+"expect": "duka.report",
+"text": "what were today's takings"
+},
+{
+"lang": "sheng",
+"expect": "duka.report",
+"text": "biashara imeenda aje leo"
+},
+{
+"lang": "en",
+"expect": "duka.low_stock",
+"text": "what is almost finished in the shop"
+},
+{
+"lang": "sheng",
+"expect": "duka.debts",
+"text": "wasee wananidai ngapi"
+},
+{
+"lang": "en",
+"expect": "duka.debts",
+"text": "which customers still owe us"
+},
+{
+"lang": "en",
+"expect": "messages.unread_check",
+"text": "has anyone texted me"
+},
+{
+"lang": "sw",
+"expect": "messages.unread_check",
+"text": "kuna mtu amenitumia ujumbe"
+},
+{
+"lang": "en",
+"expect": "groups.count",
+"text": "count the groups I belong to"
+},
+{
+"lang": "en",
+"expect": "status.who",
+"text": "any new stories from people"
+},
+{
+"lang": "sheng",
+"expect": "settings.theme",
+"text": "weka dark mode"
+},
+{
+"lang": "en",
+"expect": "games.play",
+"text": "let us play trivia"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "I love my friends so much"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "can you drive a car"
+},
+{
+"lang": "amb",
+"expect": "none",
+"text": "what time is it in London"
+}
+]
+}

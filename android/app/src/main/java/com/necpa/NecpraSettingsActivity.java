@@ -62,7 +62,7 @@ public class NecpraSettingsActivity extends AppCompatActivity {
     private static final int DANGER = Color.parseColor("#DC2626");
 
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state); NecpraGuide.show(this, "settings");
+        super.onCreate(state);
         bg = Color.parseColor("#F3F4F6");
         card = Color.WHITE;
         text = Color.parseColor("#111827");

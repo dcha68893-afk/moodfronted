@@ -1262,7 +1262,7 @@
       this.mediaQuery = window.matchMedia(`(min-width: ${this.BREAKPOINT}px)`);
       
       // Add listener with debouncing
-      this.mediaQuery.addListener(this.mediaHandler = (e) => {
+      this.mediaQuery.addListener((e) => {
         clearTimeout(this.resizeTimeout);
         this.resizeTimeout = setTimeout(() => {
           const newMode = e.matches ? this.MODES.DESKTOP : this.MODES.MOBILE;
@@ -1586,8 +1586,8 @@
     
     // Clean up - prevent memory leaks
     cleanup: function() {
-      if (this.mediaQuery && this.mediaQuery.removeListener && this.mediaHandler) {
-        this.mediaQuery.removeListener(this.mediaHandler);
+      if (this.mediaQuery && this.mediaQuery.removeListener) {
+        this.mediaQuery.removeListener();
       }
       clearTimeout(this.resizeTimeout);
       

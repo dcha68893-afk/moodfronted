@@ -172,7 +172,7 @@ public class NecpraConversationsActivity extends AppCompatActivity implements Ne
     };
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); NecpraGuide.show(this, "chats");
+        super.onCreate(b);
         repo = NecpraMessageRepository.get(this);
         t = new Theme(this);
         groupsOnly = "group".equals(getIntent().getStringExtra(EXTRA_FILTER));

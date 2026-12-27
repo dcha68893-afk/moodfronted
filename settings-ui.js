@@ -2484,7 +2484,7 @@ function setPasswordInputsDisabled(disabled) {
 // =============================================
 export function editMoodColor(mood) {
     const moodColors = SettingsState.getSetting('mood', 'moodColors', DEFAULT_SETTINGS.mood.moodColors);
-    const currentColor = moodColors[mood] || (DEFAULT_SETTINGS.mood.moodColors || {})[mood] || '#4f46e5';
+    const currentColor = moodColors[mood];
     
     if (!colorPicker) {
         editMoodColorFallback(mood);
@@ -2521,7 +2521,7 @@ export function editMoodColor(mood) {
 
 function editMoodColorFallback(mood) {
     const moodColors = SettingsState.getSetting('mood', 'moodColors', DEFAULT_SETTINGS.mood.moodColors);
-    const currentColor = moodColors[mood] || (DEFAULT_SETTINGS.mood.moodColors || {})[mood] || '#4f46e5';
+    const currentColor = moodColors[mood];
     
     const input = document.createElement('input');
     input.type = 'color';
@@ -2659,9 +2659,9 @@ export function loadProfileSection(container) {
                     </div>
                     <div class="setting-control">
                         <select class="setting-dropdown" id="profileVisibilitySelect">
-                            <option value="everyone" ${((SettingsState.getSection('privacy') || {}).profileVisibility || settings.profileVisibility) === 'everyone' ? 'selected' : ''}>Everyone</option>
-                            <option value="friendsOnly" ${((SettingsState.getSection('privacy') || {}).profileVisibility || settings.profileVisibility) === 'friendsOnly' ? 'selected' : ''}>Friends Only</option>
-                            <option value="nobody" ${((SettingsState.getSection('privacy') || {}).profileVisibility || settings.profileVisibility) === 'nobody' ? 'selected' : ''}>Nobody</option>
+                            <option value="everyone" ${settings.profileVisibility === 'everyone' ? 'selected' : ''}>Everyone</option>
+                            <option value="friendsOnly" ${settings.profileVisibility === 'friendsOnly' ? 'selected' : ''}>Friends Only</option>
+                            <option value="nobody" ${settings.profileVisibility === 'nobody' ? 'selected' : ''}>Nobody</option>
                         </select>
                     </div>
                 </div>
@@ -2793,7 +2793,7 @@ function setupProfileEventListeners() {
     const profileVisibilitySelect = document.getElementById('profileVisibilitySelect');
     if (profileVisibilitySelect) {
         profileVisibilitySelect.addEventListener('change', () => {
-            window.__updateSetting('profile', 'profileVisibility', profileVisibilitySelect.value); window.__updateSetting('privacy', 'profileVisibility', profileVisibilitySelect.value);
+            window.__updateSetting('profile', 'profileVisibility', profileVisibilitySelect.value);
         });
     }
     

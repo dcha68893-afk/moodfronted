@@ -254,7 +254,7 @@ function adultGate(){
   if(document.getElementById('adultGate'))return;
   var o=document.createElement('div');o.id='adultGate';
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(8,10,16,.96);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;font-family:system-ui,sans-serif';
-  o.innerHTML='<div style="max-width:380px;text-align:center"><div style="font-size:42px">\uD83D\uDD12</div><h2 style="margin:12px 0 8px">Money records are for adults</h2><p style="opacity:.8;line-height:1.5;margin:0 0 20px">Chama and money records are available to people aged 18 and over. Please confirm your age to continue.</p><button id="adultYes" style="width:100%;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#04210f;font-weight:700;font-size:16px;margin-bottom:10px">I am 18 or older</button><button id="adultNo" style="width:100%;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:15px">Go back</button><div id="adultErr" style="color:#fca5a5;font-size:13px;margin-top:10px;min-height:16px"></div></div>';
+  o.innerHTML='<div style="max-width:380px;text-align:center"><div style="font-size:42px">\uD83D\uDD12</div><h2 style="margin:12px 0 8px">Wallet is for adults</h2><p style="opacity:.8;line-height:1.5;margin:0 0 20px">Sending, receiving and withdrawing money is available to people aged 18 and over. Please confirm your age to continue.</p><button id="adultYes" style="width:100%;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#04210f;font-weight:700;font-size:16px;margin-bottom:10px">I am 18 or older</button><button id="adultNo" style="width:100%;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:15px">Go back</button><div id="adultErr" style="color:#fca5a5;font-size:13px;margin-top:10px;min-height:16px"></div></div>';
   document.body.appendChild(o);
   document.getElementById('adultYes').onclick=async function(){
     var btn=this;btn.disabled=true;
@@ -795,7 +795,4 @@ window.__moduleBackHandler=function(){
   }catch(e){console.warn('[money-back]',e)}
   return false};
 })();</script><script src="/back-nav.js"></script>
-<style>/* Records only: no adding, sending, withdrawing, requesting or paying money in the app. */[data-act="addMoney"],[data-act="sendMoney"],[data-act="withdraw"],[data-act="newGoal"],[data-act="goalDep"],[data-act="goalWd"],[data-act="receive"],[data-act="newRequest"],[data-act="payReq"],[data-act="contribute"],[data-act="goto:requests"],.hacts,#scAll,[data-remind],#safety{display:none!important}</style>
-<script src="/js/feature-guide.js" defer></script>
-<link rel="stylesheet" href="/css/necpra-design.css">
 </body></html>
