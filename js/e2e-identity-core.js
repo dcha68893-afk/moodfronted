@@ -128,7 +128,13 @@
     }
   }
 
-  async function init(password, legacyPassword) {
+  // Two identity layers (this one and its sibling) used to create a key at the same moment, leaving a
+  // user with two different keys and messages nobody could open. One at a time, across all frames.
+  function init(password, legacyPassword) {
+    const run = () => initUnlocked(password, legacyPassword);
+    return navigator.locks && navigator.locks.request ? navigator.locks.request('necpra-e2e-identity', run) : run();
+  }
+  async function initUnlocked(password, legacyPassword) {
     if (!subtle || !uid()) return false;
     await getWrapKey(password).catch(() => {});
     const adopted = await adoptSharedIdentity();
@@ -159,6 +165,16 @@
       else if (o.registered !== false) { enabled = true; readyResolve(true); try { document.dispatchEvent(new CustomEvent('kyn:e2eUnlocked')); } catch (_) {} }
       return enabled;
     }
+    // Never replace a key that has a server backup: the other layer restores it (old messages need it).
+    try {
+      const token = global.authToken || localStorage.getItem('token') || localStorage.getItem('authToken') || localStorage.getItem('kynecta_token');
+      const base = String((global.__getApiBase && global.__getApiBase()) || global.API_BASE_URL || global.BACKEND_URL || '').replace(/\/api\/?$/, '');
+      const res = await fetch(base + '/api/encryption/identity-backup', { credentials: 'include', headers: token ? { Authorization: 'Bearer ' + token } : {} });
+      const body = res.ok ? await res.json() : null;
+      if (body && JSON.stringify(body).includes('"encryptedPrivateKey":"')) {
+        if (global.KynectaE2E && global.KynectaE2E.init) return false;
+      }
+    } catch (_) {}
     const kp = await genPair();
     const pub = await exportPub(kp.publicKey);
     const priv = await exportPriv(kp.privateKey);
@@ -381,50 +397,6 @@
     return new TextDecoder().decode(await subtle.decrypt(params, key, unb64(env.ct)));
   }
 
-  // ── Encrypted key vault ────────────────────────────────────────────────
-  // Signing out wipes this device's storage, and with it the only copies of the ratchet state and of
-  // already-read plaintext. Keep a copy on the server, sealed with a key only this user can derive.
-  let _vaultKey = null, _vaultOwner = null, _vaultQueue = Promise.resolve();
-  const _b64 = bytes => { let t = ''; new Uint8Array(bytes).forEach(c => { t += String.fromCharCode(c); }); return btoa(t); };
-  const _unb64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-  async function vaultKey() {
-    const identity = global.KynectaE2EIdentity;
-    if (!identity || !identity.privateKey) { await identity?.init?.(); }
-    if (!identity?.privateKey) throw new Error('Identity key not ready');
-    if (_vaultKey && _vaultOwner === identity.userId) return _vaultKey;
-    const jwk = await crypto.subtle.exportKey('jwk', identity.privateKey);
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('necpra-vault-v1:' + jwk.d));
-    _vaultOwner = identity.userId;
-    return (_vaultKey = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']));
-  }
-  async function vaultFetch(query, options) {
-    const token = global.authToken || localStorage.getItem('authToken') || localStorage.getItem('token') || localStorage.getItem('kynecta_token');
-    const base = String((global.__getApiBase && global.__getApiBase()) || global.API_BASE_URL || global.BACKEND_URL || '').replace(/\/api\/?$/, '');
-    return fetch(base + '/api/encryption/vault' + query, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined, ...(options || {}),
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
-  }
-  async function vaultName(content) {
-    return 'c:' + _b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(content))));
-  }
-  function vaultPut(name, text) {
-    _vaultQueue = _vaultQueue.then(async () => {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(name) }, await vaultKey(), new TextEncoder().encode(text));
-      await vaultFetch('', { method: 'PUT', body: JSON.stringify({ name, iv: _b64(iv), ct: _b64(ct) }) });
-    }).catch(err => console.warn('[MessageE2E] vault save failed:', err?.message || err));
-    return _vaultQueue;
-  }
-  async function vaultGet(name) {
-    try {
-      const res = await vaultFetch('?name=' + encodeURIComponent(name));
-      const row = res.ok && (await res.json()).data;
-      if (!row) return null;
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: _unb64(row.iv), additionalData: new TextEncoder().encode(name) }, await vaultKey(), _unb64(row.ct));
-      return new TextDecoder().decode(plain);
-    } catch (_) { return null; }
-  }
-
-  global.KynectaVault = { nameFor: vaultName, put: vaultPut, get: vaultGet };
   global.KynectaE2EIdentity = {
     init, get enabled() { return enabled; }, get privateKey() { return privateKey; }, get publicKey() { return publicKeyB64; }, get keyId() { return keyId; }, get userId() { return uid(); }, ready: () => readyPromise,
     publicKeyFor, publicKeysForBatch, publicKeyForVersion, purgePublicKey, cachePublicKey, deriveShared, hkdf, aesEncrypt, aesDecrypt, wrapAtRest, unwrapAtRest,

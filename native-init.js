@@ -308,7 +308,7 @@
   // ---------------------------------------------------------------------------------------------
   var NATIVE_FRIENDS_DEFAULT = true;
   var nativeFriendsReady = null;
-  var nativeFriendsOpen = false;
+  var nativeFriendsOpen = 0; // time of last open: only guards against double taps
 
   function nativeFriendsFlag() {
     try {
@@ -387,8 +387,8 @@
   }
 
   async function openNativeFriendsScreen(section) {
-    if (nativeFriendsOpen) return true;
-    nativeFriendsOpen = true;
+    if (Date.now() - nativeFriendsOpen < 2000) return true;
+    nativeFriendsOpen = Date.now();
     try {
       var result = await window.NecpraNative.openNativeFriends(section);
       handleNativeFriendsResult(result);
@@ -397,7 +397,7 @@
       console.warn('[native-friends] could not open native screen:', err && err.message ? err.message : err);
       return false;
     } finally {
-      nativeFriendsOpen = false;
+      nativeFriendsOpen = 0;
     }
   }
 
@@ -438,7 +438,7 @@
   // no identity backup, native failure) the existing web Messages module runs exactly as before.
   // ---------------------------------------------------------------------------------------------
   var NATIVE_MESSAGES_DEFAULT = true;
-  var nativeMessagesOpen = false;
+  var nativeMessagesOpen = 0; // time of last open: only guards against double taps
 
   function nativeMessagesFlag() {
     try {
@@ -471,9 +471,9 @@
 
   // Resolves true when a native screen was shown (and has been closed again), false when the caller should fall back to web.
   async function openNativeMessagesScreen(opts) {
-    if (!nativeMessagesFlag() || nativeMessagesOpen) return false;
+    if (!nativeMessagesFlag() || Date.now() - nativeMessagesOpen < 2000) return false;
     if (!(await nativeMessagesUsable())) return false;
-    nativeMessagesOpen = true;
+    nativeMessagesOpen = Date.now();
     try {
       var result = await window.NecpraNative.openNativeMessages(opts || {});
       if (result && (result.sessionExpired)) handleNativeProfileResult({ sessionExpired: true });
@@ -489,7 +489,7 @@
       console.warn('[native-messages] could not open native screen:', err && err.message ? err.message : err);
       return false;
     } finally {
-      nativeMessagesOpen = false;
+      nativeMessagesOpen = 0;
     }
   }
 
@@ -555,7 +555,7 @@
   // closes it and opens the web Status page straight into Vibes.
   // ---------------------------------------------------------------------------------------------
   var NATIVE_STATUS_DEFAULT = true;
-  var nativeStatusOpen = false;
+  var nativeStatusOpen = 0; // time of last open: only guards against double taps
 
   function nativeStatusFlag() {
     try {
@@ -577,9 +577,9 @@
 
   // Resolves { opened, openVibes }. opened=false means the caller should run the web Status instead.
   async function openNativeStatusScreen(opts) {
-    if (!nativeStatusFlag() || nativeStatusOpen) return { opened: false };
+    if (!nativeStatusFlag() || Date.now() - nativeStatusOpen < 2000) return { opened: false };
     if (!(await nativeStatusUsable())) return { opened: false };
-    nativeStatusOpen = true;
+    nativeStatusOpen = Date.now();
     try {
       var result = await window.NecpraNative.openNativeStatus(opts || {});
       if (result && result.sessionExpired) handleNativeProfileResult({ sessionExpired: true });
@@ -591,7 +591,7 @@
       console.warn('[native-status] could not open native screen:', err && err.message ? err.message : err);
       return { opened: false };
     } finally {
-      nativeStatusOpen = false;
+      nativeStatusOpen = 0;
     }
   }
 

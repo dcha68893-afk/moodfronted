@@ -4,4 +4,5 @@
     <string name="title_activity_main">Necpra</string>
     <string name="package_name">com.necpa</string>
     <string name="custom_url_scheme">necpra</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://necpra.co.ke\"}}]</string>
 </resources>

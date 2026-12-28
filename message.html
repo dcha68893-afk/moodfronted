@@ -1906,6 +1906,15 @@
     //   preserveScroll === 'prepend'  → Load Earlier Messages only: shift
     //     scrollTop by exactly how much taller the log just got, so the
     //     messages already on screen don't jump.
+    function deviceSince() {
+      try {
+        let v = Number(localStorage.getItem('necpra_device_since'));
+        if (!v) { v = Date.now(); localStorage.setItem('necpra_device_since', String(v)); }
+        return v;
+      } catch (_) { return 0; }
+    }
+    deviceSince();
+
     function renderMessages(chatId, { preserveScroll = false } = {}) {
       const log = document.getElementById('messageLog');
       if (!log) return;
@@ -1917,7 +1926,10 @@
       const prevScrollHeight = log.scrollHeight;
 
       const currentUserId = window._kynCurrentUserId;
-      const msgs = window.MessageModule.getMessages(chatId);
+      // Messages from before this device's data began, which it has no key for, are left out rather than
+      // shown as locked. Anything it can open, and anything newer, is always shown.
+      const msgs = window.MessageModule.getMessages(chatId).filter(m => !(new Date(m.createdAt).getTime() < deviceSince()
+        && /^\uD83D\uDD12 (Encrypted message|Unable to decrypt this message)$/.test(String(m.displayContent || ''))));
 
       let html = '';
       let lastDateKey = null;
@@ -3260,5 +3272,6 @@
   <script src="back-nav.js"></script>
 <script src="report-problem.js" defer></script><script src="/js/header-labels.js" defer></script><script src="/js/feature-guide.js" defer></script>
 <link rel="stylesheet" href="/css/necpra-design.css">
+<script src="/js/advanced-settings.js" defer></script>
 </body>
 </html>

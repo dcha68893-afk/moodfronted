@@ -3276,7 +3276,7 @@
    * ══════════════════════════════════════════════════════════════════════════*/
   function patchDeleteButtons() {
     document.querySelectorAll('button, a').forEach(btn => {
-      if (btn._p1del) return;
+      if (btn._p1del || btn.closest('#__p1del')) return; // the dialog's own buttons must keep their handlers
       const t = (btn.textContent || '').toLowerCase();
       const id = (btn.id || '').toLowerCase();
       if (!((t.includes('delete') && t.includes('account')) || id.includes('deleteaccount') || id.includes('delete-account'))) return;
@@ -3293,7 +3293,7 @@
     d.innerHTML = `
       <div style="background:var(--kyn-bg-modal);border-radius:16px;padding:28px;width:100%;max-width:400px;color:var(--text-primary);box-shadow:0 20px 60px rgba(0,0,0,.5)">
         <h3 style="margin:0 0 6px;color:#ef4444;font-size:18px">⚠️ Delete Account</h3>
-        <p style="font-size:13px;color:var(--text-secondary);margin:0 0 20px">This is permanent. Your account is closed right away and your personal data is erased within 30 days. If your wallet still holds money, withdraw or send it first.</p>
+        <p style="font-size:13px;color:var(--text-secondary);margin:0 0 20px">This is permanent. Your account is closed right away and your personal data is erased within 30 days.</p>
         <label style="font-size:13px;display:block;margin-bottom:6px">Type <strong>delete my account</strong>:</label>
         <input id="__p1delc" type="text" placeholder="delete my account"
                style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #444;background:var(--kyn-bg-input);color:var(--text-primary);font-size:14px;margin-bottom:12px">
@@ -4247,5 +4247,6 @@
     </script>
 
 <link rel="stylesheet" href="settings-redesign.css"><script src="/js/settings-redesign.js" defer></script><script src="report-problem.js" defer></script><script src="/js/header-labels.js" defer></script><!-- Legacy standalone Bingwa agent link removed: Bingwa is managed inside Settings > Admin. --><script src="/js/feature-guide.js" defer></script>
+<script src="/js/advanced-settings.js" defer></script>
 </body>
 </html>

@@ -401,7 +401,13 @@
   }
 
   // ── Init: load or generate keys ───────────────────────────────────────────
-  async function init(password, legacyPassword) {
+  // Two identity layers (this one and its sibling) used to create a key at the same moment, leaving a
+  // user with two different keys and messages nobody could open. One at a time, across all frames.
+  function init(password, legacyPassword) {
+    const run = () => initUnlocked(password, legacyPassword);
+    return navigator.locks && navigator.locks.request ? navigator.locks.request('necpra-e2e-identity', run) : run();
+  }
+  async function initUnlocked(password, legacyPassword) {
     if (!subtle) {
       console.warn('[E2E] WebCrypto not available — encryption disabled');
       return false;

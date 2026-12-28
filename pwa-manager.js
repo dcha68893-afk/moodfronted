@@ -63,7 +63,13 @@
     return null;
   }
 
+  // Installed = running as an app now, or known to be installed on this device (PWA, APK or Play app).
+  var NATIVE_KEY = 'necpra_native_installed';
   function isStandalone() {
+    if (runsStandalone()) { ls('set', INSTALLED_KEY, '1'); return true; }
+    return ls('get', INSTALLED_KEY) === '1' || ls('get', NATIVE_KEY) === '1' || /NecpraPlay|NecpraAndroid/.test(navigator.userAgent);
+  }
+  function runsStandalone() {
     try {
       if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return true;
       return window.matchMedia('(display-mode: standalone)').matches ||
@@ -410,8 +416,16 @@
   var autoShown = false;
 
   if (isTop) {
+    // Chrome can tell a normal tab that the APK / Play app / PWA is already installed.
+    if (navigator.getInstalledRelatedApps) {
+      navigator.getInstalledRelatedApps().then(function (apps) {
+        if (apps && apps.length) { ls('set', NATIVE_KEY, '1'); closeInstallDialog(false); applyInstalledClass(); emit(); }
+        else ls('del', NATIVE_KEY);
+      }).catch(function () {});
+    }
     window.addEventListener('beforeinstallprompt', function (event) {
-      if (isStandalone()) return;
+      ls('del', INSTALLED_KEY);        // Chrome only offers this when the web app is NOT installed
+      if (isStandalone()) { event.preventDefault(); return; }
       if (isAndroid) {
         // Android users must install the native APK, not a second PWA copy.
         // preventDefault() suppresses the browser's install promotion where supported.
@@ -440,6 +454,7 @@
   }
 
   function applyInstalledClass() {
+    try { document.documentElement.classList.toggle('np-installed', isStandalone()); } catch (_) {}
     try { document.documentElement.classList.toggle('pwa-standalone', isStandalone()); } catch (_) {}
   }
 

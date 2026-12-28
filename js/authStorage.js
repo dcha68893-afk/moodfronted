@@ -89,7 +89,7 @@
     // indexedDB.databases() support (or where enumeration is flaky) never
     // cleared them on switch/relogin.
     const KNOWN_ACCOUNT_SCOPED_INDEXEDDB=['AppDB','calls-db','KnectaStatusDB','KnectaToolsDB','kynectaMesh','kyn_stories_v1','kyn_offline_queue','necpa_dq_v1','necpa_repair_v1'];
-    const WIPE_ALLOWLIST=new Set(['necpa_theme','necpa_nav_state',ACCOUNT_LIST_KEY,ACCOUNT_STATE_KEY,LAST_ACTIVE_ACCOUNT_KEY]);
+    const WIPE_ALLOWLIST=new Set(['necpra_device_since','necpa_theme','necpa_nav_state',ACCOUNT_LIST_KEY,ACCOUNT_STATE_KEY,LAST_ACTIVE_ACCOUNT_KEY]);
     function deleteOneDB(name){return new Promise(resolve=>{if(NEVER_WIPE_INDEXEDDB.has(name))return resolve(true);try{const req=indexedDB.deleteDatabase(name);let settled=false;const finish=ok=>{if(!settled){settled=true;resolve(ok);}};req.onsuccess=()=>finish(true);req.onerror=()=>finish(false);req.onblocked=()=>setTimeout(()=>finish(false),1500);}catch(_){resolve(false);}});}
 
     // FIX-ACCOUNT-SWITCH-RACE (root cause of stale calls/messages/friends/

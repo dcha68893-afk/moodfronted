@@ -4243,20 +4243,7 @@ export function loadAdvancedSection(container) {
                     </div>
                 </div>
                 
-                <div class="setting-item">
-                    <div class="setting-info">
-                        <div class="setting-label">Reconnection Attempts</div>
-                        <div class="setting-description">Number of reconnection attempts</div>
-                    </div>
-                    <div class="setting-control">
-                        <select class="setting-dropdown" id="reconnectionAttempts">
-                            <option value="3" ${settings.reconnectionAttempts === 3 ? 'selected' : ''}>3 attempts</option>
-                            <option value="5" ${(settings.reconnectionAttempts === 5 || !settings.reconnectionAttempts) ? 'selected' : ''}>5 attempts</option>
-                            <option value="10" ${settings.reconnectionAttempts === 10 ? 'selected' : ''}>10 attempts</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+                
         </div>
     `;
     

@@ -349,6 +349,11 @@
     // The ONE place a message (from any source) enters client state.
     // Handles: dedup by id, dedup by clientMessageId (optimistic reconciliation),
     // ordering by id (server-authoritative — spec §36), and decryption.
+    function _myId() {
+        if (window._kynCurrentUserId) return String(window._kynCurrentUserId);
+        try { const u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('currentUser') || 'null'); return u && (u.id || u.userId) ? String(u.id || u.userId) : ''; } catch (_) { return ''; }
+    }
+
     function applyIncomingMessage(message, { fromSelf = false, replay = false } = {}) {
         const chatId = message.chatId;
         const bucket = getOrCreateConversationBucket(chatId);
@@ -450,7 +455,7 @@
             // messageBroadcast.js's payload — see messageDeliveryService.js),
             // and fall back to combining firstName+lastName client-side too,
             // in case an older cached/offline payload predates that field.
-            otherUser: (!fromSelf && message.senderId)
+            otherUser: (!fromSelf && message.senderId && String(message.senderId) !== _myId())
                 ? Object.assign({}, state.conversations.get(chatId)?.otherUser, {
                     id: message.senderId,
                     username: (state.conversations.get(chatId)?.otherUser?.username)
@@ -1217,6 +1222,16 @@
     }
 
     async function _sendMessageCore({ chatId, receiverId, content, type = 'text', replyToId = null, attachment = null, otherUser = null, _resume = null }) {
+        // Never address (or encrypt) a direct message to yourself because a stored chat row says so.
+        if (receiverId && String(receiverId) === _myId()) {
+            const row = chatId && state.conversations.get(chatId);
+            const bucket = chatId && state.messagesByConversation.get(chatId);
+            const theirs = bucket && [...bucket.values()].find(m => m.senderId && String(m.senderId) !== _myId());
+            const peer = (theirs && theirs.senderId) || (bucket && [...bucket.values()].map(m => m.receiverId).find(r => r && String(r) !== _myId()));
+            if (!peer) return { success: false, error: 'Reopen this chat before sending.' };
+            receiverId = peer;
+            if (row && row.otherUser) row.otherUser.id = peer;
+        }
         const clientMessageId = _resume ? _resume.clientMessageId : generateClientMessageId();
         const optimisticId = `optimistic:${clientMessageId}`;
         const queueArgs = { chatId, receiverId, content, type, replyToId, attachment, otherUser };

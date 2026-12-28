@@ -141,7 +141,7 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
 <body>
 <main class="money">
 <section class="hero">
-  <div class="top"><div style="min-width:0"><h1><i class="fas fa-wallet"></i>&nbsp; NECPRA Wallet</h1><div class="caption" id="wUser" style="margin-top:3px;font-weight:700"></div></div><div style="display:flex;gap:8px;z-index:1"><button class="refresh" id="eyeBtn" data-hl-done="1" type="button" aria-label="Show or hide balance"><i class="fas fa-eye-slash"></i></button><button class="refresh" id="refreshBtn" data-hl-done="1" type="button" aria-label="Refresh"><i class="fas fa-rotate"></i></button></div></div>
+  <div class="top"><div style="min-width:0"><h1><i class="fas fa-wallet"></i>&nbsp; Money &amp; Chama</h1><div class="caption" id="wUser" style="margin-top:3px;font-weight:700"></div></div><div style="display:flex;gap:8px;z-index:1"><button class="refresh" id="eyeBtn" data-hl-done="1" type="button" aria-label="Show or hide balance"><i class="fas fa-eye-slash"></i></button><button class="refresh" id="refreshBtn" data-hl-done="1" type="button" aria-label="Refresh"><i class="fas fa-rotate"></i></button></div></div>
   <div class="caption" style="margin-top:12px">Available balance</div>
   <div class="balance" id="balance" style="margin-top:2px">KSh 0</div>
   <div class="caption" id="balCaption">Your personal spendable NECPRA wallet balance</div>
@@ -341,22 +341,19 @@ var KT={topup:'Money added',transfer_in:'Money received',transfer_out:'Money sen
 var KI={topup:'circle-plus',transfer_in:'circle-arrow-down',transfer_out:'paper-plane',withdrawal:'download',withdrawal_reversal:'rotate-left',order_payment:'bag-shopping',refund:'rotate-left',goal_deposit:'piggy-bank',goal_withdraw:'piggy-bank'};
 function dt(d){try{return new Date(d).toLocaleString('en-KE',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(_){return''}}
 function ud(r){return(r&&r.data!==undefined)?r.data:r}
-async function loadWallet(manual){
+async function loadWallet(manual){ S.walletErr='';return; /* records only: no wallet to load */
   try{S.wallet=ud(await api('/wallet/dashboard'));S.walletErr='';wSave('wallet',S.wallet)}catch(e){S.walletErr=e.message||'unavailable'}
   header();render()}
 async function loadGoals(){
   try{S.goals=(ud(await api('/wallet/goals'))||{}).items||[];S.goalsErr='';wSave('goals',S.goals)}catch(e){S.goals=S.goals||[];S.goalsErr=e.message||'Could not load goals'}
   if(S.page==='goals')render()}
+/* Records only: there is no wallet here any more. The home screen shows the Chama features with the same icon tiles. */
 function viewWallet(){
-  var w=S.wallet;
-  var wNote='';if(!w){wNote=S.walletErr?'<div class="notice warn">'+esc(S.walletErr)+' <button class="secondary small" data-act="retryWallet" type="button">Try again</button></div>':'<div class="notice">Updating your wallet…</div>';w={pendingTotal:0,savedInGoals:0,receivedThisMonth:0,spentThisMonth:0,pendingDeposits:0,pendingWithdrawals:0,recent:[]}}
-  var pend='';if(w.pendingDeposits>0)pend+='<div class="notice warn">'+wm(w.pendingDeposits)+' deposit waiting for M-PESA confirmation. Your balance updates automatically once it is confirmed.</div>';
-  if(w.pendingWithdrawals>0)pend+='<div class="notice">'+wm(w.pendingWithdrawals)+' is on its way to your M-PESA (already taken from your balance).</div>';
-  var rec=(w.recent||[]).map(function(x){var cr=x.type==='credit',t=(x.kind==='transfer_in'||x.kind==='transfer_out')&&x.description?x.description:(KT[x.kind]||(cr?'Money in':'Money out'));
-    return '<div class="row" data-act="receipt" data-id="'+esc(x.id)+'" style="cursor:pointer"><div class="ico" style="background:'+(cr?'#16a34a':'#2563eb')+'"><i class="fas fa-'+(KI[x.kind]||(cr?'circle-arrow-down':'circle-arrow-up'))+'"></i></div><div class="mid"><div class="row-title">'+esc(t)+'</div><div class="row-sub">'+esc(ago(x.createdAt))+(x.status&&x.status!=='completed'?' · '+chip(x.status):'')+'</div></div><div class="amt '+(cr?'pos':'')+'">'+(cr?'+':'-')+wm(x.amount)+'</div></div>'}).join('');
-  return wNote+pend+(w.savedInGoals>0?'<div class="card" style="margin-top:0"><div class="row" data-act="goto:goals" style="cursor:pointer"><div class="ico" style="background:#f59e0b"><i class="fas fa-piggy-bank"></i></div><div class="mid"><div class="row-title">Saved in goals</div><div class="row-sub">Set aside from your spendable balance</div></div><div class="amt">'+wm(w.savedInGoals)+'</div></div></div>':'')
-   +'<h4>Recent transactions</h4>'+(rec?'<div class="card">'+rec+'</div>':'<div class="card"><div class="empty"><i class="fas fa-receipt"></i>No wallet transactions yet.<div style="margin-top:12px"><button class="primary" data-act="addMoney" type="button">Add money</button></div></div></div>')
-   +'<div class="row-sub" style="text-align:center;margin:6px 0">Money Circles hold group contributions and are separate from this balance.</div>'+offers()}
+  var list=(S.circles||[]).slice(0,3);
+  if(!list.length)return '<div class="card" style="margin-top:0"><div class="empty"><i class="fas fa-users"></i>'+(S.loading?'Loading your groups\u2026':'Create or join a Chama to keep your group records.')+'<div style="margin-top:12px"><button class="primary" data-act="goto:circles" type="button">My Chamas</button></div></div></div>'+offers();
+  var tiles=[['chart-pie','#087f5b','Overview','Your position','overview'],['check-to-slot','#2563eb','Approvals','Proposals','governance'],['hand-holding-dollar','#b45309','Loans','Loan records','loans'],['bullseye','#7c3aed','Funds & goals','Progress','funds'],['calendar-days','#0e7490','Meetings','Minutes','meetings'],['layer-group','#475569','More tools','Receipts, fines','operations'],['chart-line','#be185d','Insights','Estimates','insights'],['chart-column','#15803d','Reports','Statements','reports']];
+  var play=/NecpraPlay/.test(navigator.userAgent);
+  return list.map(function(c){var id=esc(c.id);return '<h4>'+esc(c.name)+'</h4><div class="hub">'+tiles.filter(function(t){return !(play&&t[4]==='loans')}).map(function(t){return hubTile(t[0],t[1],t[2],t[3],'data-act="manageChama" data-cm="open-circle" data-circle-id="'+id+'" data-cm-open-tab="'+t[4]+'"')}).join('')+'</div>'}).join('')+offers()}
 var GCAT={school_fees:['School fees','graduation-cap'],rent:['Rent','house'],shopping:['Shopping','bag-shopping'],emergency:['Emergency','umbrella'],personal:['Personal project','star']};
 function viewGoals(){
   var GL=S.goals||[];
@@ -798,4 +795,6 @@ window.__moduleBackHandler=function(){
 <style>/* Records only: no adding, sending, withdrawing, requesting or paying money in the app. */[data-act="addMoney"],[data-act="sendMoney"],[data-act="withdraw"],[data-act="newGoal"],[data-act="goalDep"],[data-act="goalWd"],[data-act="receive"],[data-act="newRequest"],[data-act="payReq"],[data-act="contribute"],[data-act="goto:requests"],.hacts,#scAll,[data-remind],#safety{display:none!important}</style>
 <script src="/js/feature-guide.js" defer></script>
 <link rel="stylesheet" href="/css/necpra-design.css">
+<script src="/js/advanced-settings.js" defer></script>
+<style>.hero #balance,.hero #balCaption,.hero .wstats,.hero #eyeBtn,.hero>.caption,[data-act="goto:activity"],[data-act="goto:goals"]{display:none!important}</style>
 </body></html>
