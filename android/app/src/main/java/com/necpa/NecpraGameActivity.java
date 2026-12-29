@@ -1,5 +1,7 @@
 package com.necpa;
 
+import ke.co.necpra.BuildConfig;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
