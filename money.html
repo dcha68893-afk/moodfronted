@@ -417,69 +417,6 @@ function quoteRows(q){return '<div class="card" style="padding:2px 14px"><div cl
   +'<div class="row-sub" style="margin:8px 0">Limits: '+money(q.min)+' to '+money(q.max)+' per '+(q.type==='withdraw'?'withdrawal':'transfer')+' · '+money(q.dailyLimit)+' per day ('+money(q.dailyRemaining)+' left today)</div>'
   +(q.problems.length?'<div class="notice warn">'+q.problems.map(esc).join('<br>')+'</div>':'')}
 
-/* ----- add money (M-PESA STK push → status → reference → updated balance) ----- */
-var topupWatchId=0;
-function addMoney(){
-  modal('Add money','<div class="notice">You will get an M-PESA prompt on your phone. Your wallet is credited only after Safaricom confirms the payment.</div><label>Amount (KSh, 10 – 150,000)</label><input class="input" id="amAmt" type="number" inputmode="decimal" min="10" placeholder="1000"><label>Your M-PESA phone</label><input class="input" id="amPhone" inputmode="tel" placeholder="07XX XXX XXX" value="'+esc(lastPhone())+'"><div class="actions"><button class="secondary" data-act="close" type="button">Cancel</button><button class="primary" id="amGo" type="button">Send M-PESA prompt</button></div>');
-  $('amGo').onclick=async function(){var b=this;try{var amt=Number($('amAmt').value||0),ph=$('amPhone').value.trim();if(!(amt>=10))throw Error('Minimum deposit is KSh 10');if(!ph)throw Error('Enter your M-PESA phone');
-    busy(b,true,'Sending prompt…');var r=await api('/marketplace/wallet/topup',{method:'POST',body:JSON.stringify({amount:amt,phone:ph})});var d=ud(r)||{};var cid=d.checkout_request_id||d.checkoutRequestId;if(!cid)throw Error(r.message||'M-PESA prompt could not be started');
-    savePhone(ph);watchTopup(cid,d.amount||amt,!!d.sandbox)}catch(e){busy(b,false);toast(e.message,true)}}}
-async function watchTopup(cid,amount,sandbox){
-  var my=++topupWatchId;
-  function box(icon,title,body,btns){modal('Add money','<div style="text-align:center"><div class="ok-big" style="'+(icon==='clock'?'background:rgba(245,158,11,.16);color:#b45309':(icon==='xmark'?'background:rgba(239,68,68,.14);color:#dc2626':''))+'"><i class="fas fa-'+icon+(icon==='clock'?' fa-spin':'')+'"></i></div><div style="font-weight:800;font-size:17px">'+title+'</div><div class="row-sub" style="margin:6px 0 4px">'+body+'</div></div>'+(sandbox?'<div class="notice warn">Payments are in test (sandbox) mode: no real prompt reaches a phone.</div>':'')+'<div class="kv"><span>Reference</span><b>'+esc(cid)+'</b></div><div class="actions">'+btns+'</div>')}
-  box('clock','Waiting for M-PESA','Enter your M-PESA PIN on your phone to pay '+money(amount)+'.','<button class="secondary" data-act="close" type="button">Close</button>');
-  var miss=0;
-  for(var i=0;i<30;i++){
-    await new Promise(function(r){setTimeout(r,4000)});
-    if(my!==topupWatchId||!$('modal').classList.contains('open'))return;
-    var d;try{d=ud(await api('/marketplace/wallet/topup/'+encodeURIComponent(cid)))||{};miss=0}catch(e){
-      /* A 404 means the status row can't be matched (not a pending payment). Don't hammer the server
-         30 times: after a few misses, refresh the real wallet balance and stop polling. */
-      if(e&&e.status===404&&++miss>=3){await loadWallet();if(my===topupWatchId&&$('modal').classList.contains('open'))box('clock','Checking your balance','We could not read the live status of this deposit. If you already paid, your wallet balance above reflects it. You can close this safely.','<button class="primary" data-act="close" type="button">Close</button>');return}
-      continue}
-    if(d.status==='completed'){await loadWallet();var ref=cid;try{var rc=(S.wallet&&S.wallet.recent||[]).find(function(x){return x.kind==='topup'});if(rc)ref=rc.reference||cid}catch(_){}
-      modal('Money added','<div style="text-align:center"><div class="ok-big"><i class="fas fa-check"></i></div><div style="font-weight:800;font-size:22px">+'+money(amount)+'</div><div class="row-sub" style="margin-top:4px">Deposit confirmed</div></div><div class="card" style="margin-top:12px;padding:2px 14px"><div class="kv"><span>Transaction reference</span><b>'+esc(ref)+'</b></div><div class="kv"><span>New wallet balance</span><b>'+money(d.balance!=null?d.balance:(S.wallet&&S.wallet.balance))+'</b></div></div><div class="actions"><button class="primary" data-act="close" type="button">Done</button></div>');return}
-    if(d.status==='failed'){box('xmark','Deposit not completed',esc(friendlyMpesa(d.reason)),'<button class="secondary" data-act="close" type="button">Close</button><button class="primary" data-act="addMoney" type="button">Try again</button>');return}
-  }
-  if(my===topupWatchId&&$('modal').classList.contains('open'))box('clock','Still waiting','We have not received confirmation yet. If you already paid, your balance will update automatically once Safaricom confirms. You can close this safely.','<button class="primary" data-act="close" type="button">Close</button>');
-  loadWallet()}
-
-/* ----- send to another NECPRA user (username or phone), with fees + limits shown before confirming ----- */
-function sendMoney(){
-  modal('Send money','<div class="notice">Send wallet money to another NECPRA user. Find them by username or phone number.'+(navigator.onLine===false?' <b>You can save this payment now; it will be ready to send as soon as you are connected (you will confirm with your password then).</b>':'')+'</div><label>Username or phone</label><input class="input" id="smTo" placeholder="@username or 07XX XXX XXX" autocomplete="off"><div id="smWho" class="row-sub" style="margin-top:6px;min-height:16px"></div><label>Amount (KSh)</label><input class="input" id="smAmt" type="number" inputmode="decimal" min="1" placeholder="500"><div class="row-sub" id="smBal">Available: '+wm(S.wallet&&S.wallet.balance)+'</div><label>Note (optional)</label><input class="input" id="smNote" maxlength="140" placeholder="What is it for?"><div class="actions"><button class="secondary" data-act="close" type="button">Cancel</button><button class="primary" id="smGo" type="button">Review</button></div>');
-  var who=null,timer=null,seq=0;
-  async function resolve(v){var my=++seq,out=$('smWho');if(!out)return null;out.textContent='Looking up…';try{var r=ud(await api('/wallet/lookup?q='+encodeURIComponent(v)));if(my!==seq||!$('smWho'))return null;who=r;out.innerHTML='<b style="color:#16a34a">✓ '+esc(r.displayName||r.username)+'</b> (@'+esc(r.username)+')';return r}catch(e){if(my===seq){who=null;out.textContent=e.message}return null}}
-  $('smTo').addEventListener('input',function(){who=null;clearTimeout(timer);var v=this.value.trim();if(v.replace(/^@/,'').length<3){$('smWho').textContent='';return}if(navigator.onLine===false){$('smWho').textContent='The recipient is checked when you send.';return}timer=setTimeout(function(){resolve(v)},400)});
-  $('smGo').onclick=async function(){var b=this;clearTimeout(timer);try{var v=$('smTo').value.trim(),amt=Number($('smAmt').value||0),note=$('smNote').value.trim();
-    if(!v)throw Error('Enter a username or phone number');if(!(amt>0))throw Error('Enter an amount');if(navigator.onLine===false){var ds=dRead();ds.push({id:newIdem(),to:v,amount:amt,note:note,at:new Date().toISOString()});if(!dWrite(ds))throw Error('Could not save on this phone');closeModal();toast('Payment saved. Tap Send on it when you are ready.');render();return}
-    busy(b,true,'Checking…');
-    var r=who||await resolve(v);if(!r)throw Error('Recipient not found');var q=ud(await api('/wallet/quote?type=transfer&amount='+encodeURIComponent(amt)));busy(b,false);
-    modal('Confirm transfer','<div style="text-align:center;margin-bottom:8px"><div class="row-sub">Sending to</div><div style="font-weight:800;font-size:17px">'+esc(r.displayName||r.username)+'</div><div class="row-sub">@'+esc(r.username)+'</div></div>'+quoteRows(q)+(note?'<div class="row-sub">Note: '+esc(note)+'</div>':'')+'<div class="actions"><button class="secondary" id="smBack" type="button">Back</button><button class="primary" id="smConfirm" type="button"'+(q.canProceed?'':' disabled')+'>Send '+money(q.amount)+'</button></div>');
-    $('smBack').onclick=sendMoney;var idem=newIdem();
-    $('smConfirm').onclick=async function(){var c=this;try{busy(c,true,'Sending…');var res=await withStep(function(st){return api('/wallet/transfer',{method:'POST',headers:{'Idempotency-Key':idem,'X-Money-Step-Up':st},body:JSON.stringify({recipient:r.username,amount:amt,note:note||undefined,idempotencyKey:idem})})});
-      if(!res){busy(c,false);return}var d=ud(res)||{};draftDone();loadWallet();try{load()}catch(_){}
-      openReceipt({kind:'transfer_out',direction:'debit',status:'completed',amount:d.amount||amt,fee:q.fee,counterparty:'@'+((d.recipient&&d.recipient.username)||r.username),note:note,reference:d.transferId?'TRF-'+d.transferId:'',createdAt:d.createdAt||new Date().toISOString(),balanceAfter:d.balance})}
-     catch(e){busy(c,false);toast(e.message,true)}}}catch(e){busy(b,false);toast(e.message,true)}}}
-
-/* ----- withdraw to M-PESA ----- */
-function withdrawMoney(){
-  modal('Withdraw to M-PESA','<div class="notice">The money is taken from your wallet now and sent to your M-PESA. If the payout fails it is returned automatically.</div><label>Amount (KSh)</label><input class="input" id="wdAmt" type="number" inputmode="decimal" min="10" placeholder="1000"><div class="row-sub">Available: '+wm(S.wallet&&S.wallet.balance)+'</div><label>M-PESA phone</label><input class="input" id="wdPhone" inputmode="tel" placeholder="07XX XXX XXX" value="'+esc(lastPhone())+'"><div class="actions"><button class="secondary" data-act="close" type="button">Cancel</button><button class="primary" id="wdGo" type="button">Review</button></div>');
-  $('wdGo').onclick=async function(){var b=this;try{var amt=Number($('wdAmt').value||0),ph=$('wdPhone').value.trim();if(!(amt>0))throw Error('Enter an amount');if(!ph)throw Error('Enter your M-PESA phone');
-    busy(b,true,'Checking…');var q=ud(await api('/wallet/quote?type=withdraw&amount='+encodeURIComponent(amt)));busy(b,false);
-    modal('Confirm withdrawal','<div style="text-align:center;margin-bottom:8px"><div class="row-sub">Withdraw to M-PESA</div><div style="font-weight:800;font-size:17px">'+esc(ph)+'</div></div>'+quoteRows(q)+'<div class="actions"><button class="secondary" id="wdBack" type="button">Back</button><button class="primary" id="wdConfirm" type="button"'+(q.canProceed?'':' disabled')+'>Withdraw '+money(q.amount)+'</button></div>');
-    $('wdBack').onclick=withdrawMoney;var idem=newIdem();
-    $('wdConfirm').onclick=async function(){var c=this;try{busy(c,true,'Submitting…');var res=await withStep(function(st){return api('/wallet/withdraw',{method:'POST',headers:{'Idempotency-Key':idem,'X-Money-Step-Up':st},body:JSON.stringify({amount:amt,phone:ph,idempotencyKey:idem})})});
-      if(!res){busy(c,false);return}var d=ud(res)||{};savePhone(ph);loadWallet();
-      openReceipt({kind:'withdrawal',direction:'debit',status:d.status||'processing',amount:d.amount||amt,fee:d.fee!=null?d.fee:q.fee,counterparty:'M-PESA ****'+(d.phoneLast4||ph.slice(-4)),reference:d.id||'',mpesaReceipt:d.receipt||'',createdAt:d.createdAt||new Date().toISOString()})}
-     catch(e){busy(c,false);toast(e.message,true)}}}catch(e){busy(b,false);toast(e.message,true)}}}
-
-/* ----- receive + pay bills ----- */
-function receiveMoney(){
-  var u='';try{var p=JSON.parse(atob(token().split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));u=p.username||p.userName||''}catch(_){}
-  modal('Receive money','<div class="notice">Anyone on NECPRA can send you money using your username or the phone number on your account. You can also receive from M-PESA by adding money to your wallet.</div>'+(u?'<div class="card" style="text-align:center;padding:16px"><div class="row-sub">Your NECPRA username</div><div style="font-size:20px;font-weight:800;margin:4px 0">@'+esc(u)+'</div><button class="secondary small" id="rcCopy" type="button">Copy username</button></div>':'<div class="row-sub">Your username is shown on your profile.</div>')+'<div class="actions"><button class="secondary" data-act="addMoney" type="button">Add money from M-PESA</button><button class="primary" data-act="close" type="button">Done</button></div>');
-  var c=$('rcCopy');if(c)c.onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText('@'+u).then(function(){toast('Username copied')},function(){toast('Could not copy',true)})}}
-
-
 var CT={chama:['Chama','people-roof','#16a34a'],family:['Family fund','house-user','#2563eb'],trip:['Trip','plane','#0ea5e9'],event:['Event','champagne-glasses','#db2777'],emergency:['Emergency fund','life-ring','#dc2626'],project:['Project','diagram-project','#7c3aed'],purchase:['Purchase','bag-shopping','#f59e0b'],other:['Circle','users','#64748b']};
 function viewCircles(){
   if(!S.circles.length)return '<div class="card"><div class="empty"><i class="fas fa-users"></i>No circles yet.<br>Start a chama, family fund or trip pot and invite people to contribute.<div style="margin-top:12px"><button class="primary" data-act="newCircle" type="button">Create your first circle</button></div></div></div>';
@@ -749,7 +686,7 @@ document.addEventListener('click',function(e){
   var a=t.dataset.act,id=t.dataset.id;
   if(a==='draftSend'){draftSend(id);return}if(a==='draftDel'){dWrite(dRead().filter(function(x){return x.id!==id}));render();return}
   if(a==='buyOffer'){window.__dsvcOpenSku=id;openPage('airtime');return}
-  if(a==='addMoney')addMoney();else if(a==='sendMoney')sendMoney();else if(a==='withdraw')withdrawMoney();else if(a==='receive')receiveMoney();else if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
+  if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
   else if(a==='newCircle')newCircle();else if(a==='newRequest')newRequest();else if(a==='close')closeModal();
   else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){if(t.closest('#modal')){S.chamaId=t.getAttribute('data-circle-id');try{sessionStorage.setItem(PICK,S.chamaId)}catch(_){}closeModal();render()}return}else if(a==='pickChama')pickChama(id);else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
   else if(a==='payReq')payReq(id);else if(a==='cancelReq')cancelReq(id);
@@ -772,13 +709,12 @@ window.__necpraMoneyVoice={
   reveal:function(){if(!BAL_SHOWN&&$('eyeBtn'))$('eyeBtn').click()},
   toast:function(m){toast(m)},
   openAction:function(action){
-    var map={addMoney:addMoney,sendMoney:sendMoney,withdraw:withdrawMoney,receive:receiveMoney,newGoal:newGoal,newCircle:newCircle,newRequest:newRequest};
+    var map={newGoal:newGoal,newCircle:newCircle,newRequest:newRequest};
     var fn=map[action];if(!fn)return false;
-    // Receive and new-goal live on the Wallet screen; the rest are sheets that open over whatever is showing.
-    if(action==='receive'||action==='newGoal')closePage();
+    if(action==='newGoal')closePage();
     fn();return true;
   },
-  prepareTransfer:function(o){sendMoney();var t=$('smTo'),a=$('smAmt');if(t&&o.to){t.value=o.to;t.dispatchEvent(new Event('input'))}if(a&&o.amount>0)a.value=String(o.amount);var go=$('smGo');if(go)go.focus()}
+  
 };
 load(); })();
 </script>
