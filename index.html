@@ -3127,7 +3127,8 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                     <button type="button" class="password-toggle" id="toggleRegisterPassword" data-toggle-password data-target="registerPassword" aria-label="Show password"><i class="fas fa-eye"></i></button>
                                     <i class="fas fa-lock input-icon"></i>
                                 </div>
-                                <div class="password-warning"><i class="fas fa-exclamation-triangle"></i><small>Warning: Use a strong password with at least 6 characters. Avoid common passwords.</small></div>
+                                <div class="password-warning"><i class="fas fa-exclamation-triangle"></i><small>Warning: Use at least 8 characters that you have not used elsewhere. Passwords leaked from other websites are rejected, even if they look strong.</small></div>
+                                <button type="button" id="suggestPassword" style="background:none;border:0;padding:6px 0;color:inherit;text-decoration:underline;cursor:pointer;">Suggest a strong password</button>
                                 <div class="error-message" id="registerPasswordError"><i class="fas fa-exclamation-circle"></i><span id="registerPasswordErrorText">Minimum 8 characters</span></div>
                             </div>
                             
@@ -4299,7 +4300,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                             clearTimeout(wakeTimerReg);
                             const msg = response?.message || response?.data?.message || 'Registration failed. Please check your details and try again.';
                             window.CoreUtils.showNotification('Error', msg, 'error');
-                            showError('registerEmail', msg);
+                            showRegisterServerError(msg);
                         }
                     } catch (error) {
                         clearTimeout(wakeTimerReg);
@@ -4307,7 +4308,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                             ? 'Server is starting up. Please wait 30 seconds and try again.'
                             : (error.message || 'Registration failed — please try again.');
                         window.CoreUtils.showNotification('Error', msg, 'error');
-                        showError('registerEmail', msg);
+                        showRegisterServerError(msg);
                     } finally {
                         clearTimeout(wakeTimerReg);
                         setButtonLoadingState('register-button', 'registerButtonText', 'registerSpinner', 'Create Free Account', false);
@@ -4676,6 +4677,25 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             return valid;
         }
         
+        // Show a server rejection under the field that caused it.
+        function showRegisterServerError(msg) {
+            const field = /password/i.test(msg) ? 'registerPassword'
+                : /username/i.test(msg) ? 'registerUsername'
+                : 'registerEmail';
+            showError(field, msg);
+            document.getElementById(field)?.focus();
+        }
+
+        document.getElementById('suggestPassword')?.addEventListener('click', () => {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*?';
+            const password = Array.from(crypto.getRandomValues(new Uint32Array(14)), n => chars[n % chars.length]).join('');
+            ['registerPassword', 'registerConfirmPassword'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) { input.value = password; input.type = 'text'; }
+            });
+            document.getElementById('registerPasswordError')?.classList.remove('visible');
+        });
+
         function clearErrorMessages() {
             document.querySelectorAll('.error-message').forEach(el => el.classList.remove('visible'));
             document.querySelectorAll('.success-message').forEach(el => el.classList.remove('visible'));

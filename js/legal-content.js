@@ -102,7 +102,7 @@
                     '<li>Your device push-notification token and active login sessions.</li>' +
                     '<li>Your friend, block and report records.</li></ul>' +
                     '<h4>What may be retained, and why</h4>' +
-                    '<p>We may retain limited data beyond deletion where the law requires it (for example, wallet, payment and Duka Smart and wallet transaction records, kept for tax, accounting and fraud-prevention purposes) or to resolve a dispute or abuse report that was already in progress. Anything retained is kept only as long as legally necessary and is not used for any other purpose.</p>' +
+                    '<p>We may retain limited data beyond deletion where the law requires it (for example, wallet, payment and Duka Smart transaction records, kept for tax, accounting and fraud-prevention purposes) or to resolve a dispute or abuse report that was already in progress. Tax, payment and accounting records are kept for at least five years, as Kenyan tax law requires. Records tied to a dispute or abuse report are kept until it is closed. Records may be kept longer only where the law requires it, and are not used for any other purpose.</p>' +
                     '<h4>Timing</h4>' +
                     '<p>Your account is deactivated and your personal information anonymised immediately upon request. Remaining data is permanently purged within 30 days.</p>' +
                     '<h4>Questions</h4>' +
