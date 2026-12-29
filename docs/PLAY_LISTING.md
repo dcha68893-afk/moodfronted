@@ -57,7 +57,7 @@ Necpra is not a bank. Mobile-money transactions are provided with our payment pa
 ## Before you submit (checked against Play Console help, December 2026)
 - **Account type:** apps offering financial products and services must be published from an **organisation** developer account. Necpra has a wallet and money transfer, so plan for an organisation account (registered business and D-U-N-S number). Help answer 10788890.
 - **Testing:** personal accounts created after 13 November 2023 need 12 testers for 14 days before production. This rule is for personal accounts. Help answer 14151465.
-- **Child safety standards** (required for Social apps, and safest for a Communication app with chat): URL `https://necpra.co.ke/legal/child-safety.html`. In Play Console, certify in-app reporting and name a person as the child safety contact. Make sure you actually follow what the page says. Help answer 14747720.
+- **Child safety standards** (required for Social apps, and safest for a Communication app with chat): URL `https://necpra.co.ke/child-safety/`. In Play Console, certify in-app reporting and name a person as the child safety contact. Make sure you actually follow what the page says. Help answer 14747720.
 - **Financial features declaration:** every app must complete it. Tick mobile payments and digital wallets, and money transfer. Savings groups may also fall under "crowdfunding and chit funds"; confirm with a lawyer. Help answer 13849271.
 - **Account deletion URL:** `https://necpra.co.ke/legal/account-deletion.html`. Help answer 13327111.
 - **Target API:** 36 (already set).
