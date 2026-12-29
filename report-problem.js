@@ -13,6 +13,7 @@
     ['scam', 'Scam / fraud'], ['harassment', 'Harassment / bullying'], ['bias', 'Bias / discrimination'],
     ['hate_speech', 'Hate speech'], ['spam', 'Spam'], ['inappropriate_content', 'Inappropriate content'],
     ['fake_account', 'Fake account'], ['payment_issue', 'Payment problem'],
+    ['child_safety_csae', 'Child safety / suspected exploitation'],
     ['bug', 'Bug / something broken'], ['error', 'Error message'], ['other', 'Something else']
   ];
   function pick(f) { for (var i = 0; i < f.length; i++) { try { var v = f[i](); if (v) return v; } catch (_) {} } return ''; }
@@ -43,6 +44,7 @@
       '<div style="font-size:13px;color:#666;margin-bottom:12px">Goes straight to the admin team. Module: <b>' + (opts.module || moduleName()) + '</b></div>' +
       '<select id="__pr_cat" style="width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:15px;margin-bottom:10px">' +
       CATS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select>' +
+      '<div id="__pr_child_safety_note" role="note" style="display:none;padding:10px 12px;margin:0 0 10px;border:1px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#78350f;font-size:13px">Child-safety reports are prioritised for review. Describe what happened, where it appeared and the account involved. Do not download, attach, screenshot, forward or otherwise redistribute suspected child sexual abuse material. If a child is in immediate danger in Kenya, call 999/112 or Child Helpline 116.</div>' +
       '<div style="position:relative;margin-bottom:10px">' +
         '<div id="__pr_picked" style="display:none;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #f97316;border-radius:10px;background:#fff7ed;font-size:14px"></div>' +
         '<input id="__pr_who" type="text" autocomplete="off" placeholder="Who is causing this? Search a username (optional)" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:15px">' +
@@ -62,6 +64,18 @@
     card.querySelector('#__pr_cancel').onclick = close;
     if (opts.category) card.querySelector('#__pr_cat').value = opts.category;
     var msg = card.querySelector('#__pr_msg'), send = card.querySelector('#__pr_send');
+    var categorySelect = card.querySelector('#__pr_cat');
+    var childSafetyNote = card.querySelector('#__pr_child_safety_note');
+    var attachButton = card.querySelector('#__pr_attach'), attachInput = card.querySelector('#__pr_file');
+    function syncChildSafetyMode() {
+      var childSafety = categorySelect.value === 'child_safety_csae';
+      childSafetyNote.style.display = childSafety ? 'block' : 'none';
+      attachButton.disabled = childSafety; attachInput.disabled = childSafety;
+      attachButton.style.opacity = childSafety ? '.45' : '1';
+      attachButton.title = childSafety ? 'Do not attach suspected abuse material' : '';
+    }
+    categorySelect.addEventListener('change', syncChildSafetyMode);
+    syncChildSafetyMode();
 
     // Tag the user who is causing the problem (optional). Pre-filled when a screen passes targetUserId.
     var picked = opts.targetUserId ? { id: opts.targetUserId, name: opts.targetName || 'Selected user' } : null;
@@ -153,15 +167,16 @@
       var body = { category: card.querySelector('#__pr_cat').value, details: details, module: opts.module || moduleName(),
         targetUserId: (picked && picked.id) || opts.targetUserId || (refMsg && refMsg.senderId) || null, targetRef: opts.targetRef || null, subject: opts.subject || '',
         attachments: files.filter(function (f) { return f.status === 'done'; }).map(function (f) { return f.data; }) };
-      if (refMsg) body.messageRef = { messageId: refMsg.messageId, chatId: refMsg.chatId, senderId: refMsg.senderId, senderName: refMsg.senderName, text: refMsg.text, type: refMsg.type, media: refMsg.media || [], sentAt: refMsg.sentAt };
+      if (refMsg) body.messageRef = { messageId: refMsg.messageId, chatId: refMsg.chatId, senderId: refMsg.senderId, senderName: refMsg.senderName, text: refMsg.text, type: refMsg.type, media: body.category === 'child_safety_csae' ? [] : (refMsg.media || []), sentAt: refMsg.sentAt };
       return body;
     }
     send.onclick = function () {
       msg.style.color = '#c0392b';
       if (files.some(function (f) { return f.status === 'uploading'; })) { msg.textContent = 'Please wait for your files to finish uploading.'; return; }
       var details = card.querySelector('#__pr_txt').value.trim();
-      var hasEvidence = !!refMsg || files.some(function (f) { return f.status === 'done'; });
-      if (details.length < 5 && !hasEvidence) { msg.textContent = 'Please describe the problem, or attach a message or file.'; return; }
+      var isChildSafety = categorySelect.value === 'child_safety_csae';
+      var hasEvidence = !isChildSafety && (!!refMsg || files.some(function (f) { return f.status === 'done'; }));
+      if (details.length < 5 && (isChildSafety || !hasEvidence)) { msg.textContent = isChildSafety ? 'Please describe the child-safety concern. Do not attach or share suspected abuse material.' : 'Please describe the problem, or attach a message or file.'; return; }
       if (details.length < 5) details = refMsg ? 'Reported message (see below).' : 'See attached files.';
       var body = buildBody(details);
       send.disabled = true; send.textContent = 'Sending...';
