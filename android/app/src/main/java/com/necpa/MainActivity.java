@@ -1,5 +1,7 @@
 package com.necpa;
 
+import ke.co.necpra.BuildConfig;
+
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
