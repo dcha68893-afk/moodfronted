@@ -1,4 +1,4 @@
-/* First-time guides: step-by-step pointers the first time each feature is used. Shown once per device. */
+/* First-time guides: step-by-step pointers the first time each feature is used. Shown once, to new accounts only. */
 (function(){
 'use strict';
 if(window.NecpraGuide)return;
@@ -26,9 +26,15 @@ var G={
  'chama-reports':[['#cmContent','Reports','Your statement and the group totals show here.']],
  'chama-audit':[['#cmContent','Audit trail','Officials can see who did what, and when.']]
 };
-var PRE='necpra.guide2.';
-function get(k){try{if(k==='off'&&localStorage.getItem('necpra.guide.off'))return '1';return localStorage.getItem(PRE+k)}catch(_){return '1'}}
-function set(k,v){try{localStorage.setItem(PRE+k,v||'1')}catch(_){}}
+// Guides are for NEW accounts only. Progress is kept per account in a cookie, so logging out (localStorage.clear) does not bring them back.
+var NEW_DAYS=7;
+function user(){try{var u=JSON.parse(localStorage.getItem('currentUser')||localStorage.getItem('user')||'null');return u&&(u.user||u)}catch(_){return null}}
+function read(u){try{var m=document.cookie.match(new RegExp('(?:^|; )necpra_g_'+u.id+'=([^;]*)'));return m?JSON.parse(decodeURIComponent(m[1])):{}}catch(_){return {}}}
+function write(u,d){document.cookie='necpra_g_'+u.id+'='+encodeURIComponent(JSON.stringify(d))+'; max-age=34560000; path=/; SameSite=Lax'}
+function get(k){var u=user();if(!u||!u.id)return k==='off'?'1':null;var d=read(u);
+ if(k==='off'){if(d.off)return '1';if(d.force)return null;var age=Date.now()-Date.parse(u.createdAt);return age<NEW_DAYS*864e5?null:'1'}
+ return d[k]||null}
+function set(k,v){var u=user();if(!u||!u.id)return;var d=read(u);d[k]=v||'1';write(u,d)}
 // Modules are preloaded in hidden frames, so wait until this one is really on screen.
 function visible(){if(document.hidden)return false;try{var f=window.frameElement;if(f){var r=f.getBoundingClientRect(),s=window.parent.getComputedStyle(f);if(!r.width||!r.height||s.visibility==='hidden'||s.opacity==='0'||r.right<=0||r.left>=window.parent.innerWidth||r.bottom<=0||r.top>=window.parent.innerHeight)return false;var hit=window.parent.document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(hit!==f)return false}}catch(_){}return true}
 function page(){var p=(location.pathname.split('/').pop()||'').replace(/\.html$/,'').toLowerCase();return p==='game-v3'?'game':p}
@@ -40,6 +46,8 @@ function find(spec){var alts=spec.split('|');for(var i=0;i<alts.length;i++){var 
  for(var j=0;j<list.length;j++)if(onScreen(list[j]))return list[j]}return null}
 var live=null,missed=0;
 function close(){if(!live)return;document.removeEventListener('click',live.tap,true);live.box.remove();live=null}
+// The user moved elsewhere: end that module's guide for good.
+function leave(){if(live){set(live.key);close()}}
 function step(key){return Math.min(Number(get(key+'.step'))||0,G[key].length)}
 function next(key){var n=step(key)+1;missed=0;set(key+'.step',String(n));if(n>=G[key].length)set(key);close();setTimeout(check,350)}
 function place(){var el=live.el,ring=live.ring,card=live.card,tip=live.tip;
@@ -61,7 +69,8 @@ function show(key,i,el){var s=G[key][i],box=document.createElement('div');box.id
  document.addEventListener('click',tap,true);
  live={key:key,i:i,el:el,box:box,ring:box.children[0],tip:box.children[1],card:box.children[2],tap:tap};place()}
 function check(){if(get('off')){close();return}var key=current();
- if(live){if(live.key!==key||!visible()||(live.el&&(!live.el.isConnected||!onScreen(live.el))))close();else{place();return}}
+ if(live){if(live.key!==key||(!document.hidden&&!visible())){leave();return}
+  if((live.el&&(!live.el.isConnected||!onScreen(live.el))))close();else{place();return}}
  if(!key||!G[key]||get(key)||!visible())return;
  var i=step(key),s=G[key][i];if(!s){set(key);return}
  // Only one pointer at a time: the shell waits while a module frame is showing its own.
@@ -69,7 +78,10 @@ function check(){if(get('off')){close();return}var key=current();
  var el=s[0]?find(s[0]):null;
  if(s[0]&&!el){if(!s[3]&&++missed>=4)next(key);return}
  missed=0;show(key,i,el)}
-window.NecpraGuide={reset:function(){try{Object.keys(localStorage).forEach(function(k){if(k.indexOf('necpra.guide')===0)localStorage.removeItem(k)})}catch(_){}}};
+window.NecpraGuide={leave:leave,reset:function(){var u=user();if(u&&u.id)write(u,{force:1})}};
+// In the shell: tapping the navigation ends whatever guide a module frame is showing, at once.
+document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('.nav-icon,.mobile-nav-icon,#centerActionBtn'))return;
+ [].forEach.call(document.querySelectorAll('iframe'),function(f){try{var g=f.contentWindow.NecpraGuide;if(g&&g.leave)g.leave()}catch(_){}})},true);
 function start(){
  if(page()==='settings'){var b=document.createElement('button');b.type='button';b.textContent='Show first-time guides again';b.style.cssText='display:block;margin:16px auto 32px;padding:12px 18px;border-radius:12px;border:1px solid #087f5b;background:transparent;color:inherit';b.onclick=function(){window.NecpraGuide.reset();b.textContent='Guides will show again'};document.body.appendChild(b)}
  setTimeout(function(){check();setInterval(check,700);addEventListener('resize',check)},1200)}

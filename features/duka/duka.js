@@ -1,5 +1,11 @@
 (function () {
 'use strict';
+  // Money-style tiles for the DUKA tools: [icon, colour, subtitle].
+  var TILES = { dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Cash & debts'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'] };
+  function tileHtml(id, label) {
+    var x = TILES[id] || ['circle', '#475569', ''];
+    return '<i class="fas fa-' + x[0] + ' tile-ic" style="background:' + x[1] + '" aria-hidden="true"></i><b>' + label + '</b><small>' + x[2] + '</small>';
+  }
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var KSH = function (n) { return 'KSh ' + Number(n || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 }); };
@@ -52,9 +58,9 @@ async function api(method, path, body, opt) {
 /* ───── state ───── */
 var UNITS = ['piece', 'kg', 'g', 'litre', 'ml', 'packet', 'bottle', 'carton', 'dozen', 'bundle', 'tray', 'sack', 'metre'];
 var TYPES = ['Duka / Grocery', 'Wholesale', 'Hardware', 'Chemist', 'Butchery', 'Cereals & Produce', 'Salon / Barber', 'Electronics', 'Clothing', 'Mama Mboga', 'Other'];
-var S = { loading: true, err: '', shops: [], maxShops: 5, shopId: null, tab: 'dash', dash: null, products: [], total: 0, categories: [], q: '', cat: '', low: false, busy: false, draftId: null, opId: null,
+var S = { loading: true, err: '', shops: [], maxShops: 5, shopId: null, tab: 'home', dash: null, products: [], total: 0, categories: [], q: '', cat: '', low: false, busy: false, draftId: null, opId: null,
   cart: [], saleId: null, disc: { type: 'amount', value: '' }, posQ: '', customers: [], coId: null, sales: [], salesSummary: null, range: 'today' };
-try { S.shopId = localStorage.getItem(dukaStorageKey('necpra_duka_shop')); S.tab = pget('necpra_duka_tab') || 'dash'; } catch (_) {}
+try { S.shopId = localStorage.getItem(dukaStorageKey('necpra_duka_shop')); } catch (_) {}
 var shop = function () { return S.shops.filter(function (s) { return s.id === S.shopId; })[0] || null; };
 
 function toast(m, bad) { var t = document.createElement('div'); t.className = 'toast' + (bad ? ' err' : ''); t.textContent = m; $('toasts').appendChild(t); setTimeout(function () { t.remove(); }, 4200); }
@@ -133,7 +139,7 @@ function viewShell() {
   var tabs = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Money'], ['settings', 'My shop']];
   var bar = function (n) { var h = ''; for (var i = 0; i < n; i++) h += '<div class="card stat"><small>&nbsp;</small><b class="dk-skel">&nbsp;</b></div>'; return h; };
   return '<div class="hero"><h1>NECPRA DUKA SMART</h1><p>Your shop. Your stock. Your money. Your assistant.</p></div>' +
-    '<div class="tabs" style="pointer-events:none">' + tabs.map(function (t) { return '<button class="tab' + (t[0] === (S.tab || 'dash') ? ' on' : '') + '" type="button" tabindex="-1">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="tabs" style="pointer-events:none">' + tabs.map(function (t) { return '<button class="tab" type="button" tabindex="-1">' + tileHtml(t[0], t[1]) + '</button>'; }).join('') + '</div>' +
     '<div class="grid">' + bar(4) + '</div><div class="grid">' + bar(4) + '</div>';
 }
 function paintShell() { try { var app = $('app'); if (app && !app.getAttribute('data-live')) app.innerHTML = viewShell(); } catch (_) {} }
@@ -202,12 +208,20 @@ function shopForm(s) {
 function shopPayload() {
   return { name: val('fName'), businessType: val('fType') || null, phone: val('fPhone') || null, location: val('fLoc') || null, kraPin: val('fKra') || null, receiptFooter: val('fFoot') || null };
 }
+var DUKA_TOOLS = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Money'], ['settings', 'My shop']];
+// Home is like the Money screen: choose your duka, then tap an icon to open its details on their own screen.
 function header() {
-  var sw = S.shops.length > 1 ? '<select id="shopSel" class="grow" aria-label="Choose shop">' + S.shops.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === S.shopId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' : '<div class="grow"><b>' + esc(shop().name) + '</b><div class="s" style="font-size:12px;opacity:.8">' + esc(shop().location || shop().businessType || '') + '</div></div>';
+  var tools = DUKA_TOOLS.concat(S.isAdmin ? [['admin', 'Admin']] : []);
+  if (S.tab !== 'home') {
+    var name = (tools.filter(function (t) { return t[0] === S.tab; })[0] || ['', 'DUKA'])[1];
+    return '<div class="bar"><button class="btn2" type="button" data-act="tab" data-tab="home" aria-label="Back to DUKA"><i class="fas fa-arrow-left"></i></button><div class="grow"><b>' + esc(name) + '</b><div class="s">' + esc(shop() ? shop().name : '') + '</div></div></div>';
+  }
+  var chosen = S.picked || S.shops.length === 1;
   return '<div class="hero"><h1>NECPRA DUKA SMART</h1><p>Your shop. Your stock. Your money. Your assistant.</p></div>' +
-    '<div class="bar">' + sw + (S.shops.length < S.maxShops ? '<button class="btn2" type="button" data-act="newShop" title="Add another shop"><i class="fas fa-plus"></i> Shop</button>' : '') + '</div>' +
-    '<div class="tabs">' + [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Money'], ['settings', 'My shop']].concat(S.isAdmin ? [['admin', 'Admin']] : []).map(function (t) {
-      return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-act="tab" data-tab="' + t[0] + '" type="button">' + t[1] + (t[0] === 'pos' && S.cart.length ? ' (' + S.cart.length + ')' : '') + '</button>';
+    '<div class="card duka-pick"><label for="shopSel">Duka</label><div class="bar"><select id="shopSel" class="grow"><option value="">Choose a duka…</option>' + S.shops.map(function (s) { return '<option value="' + esc(s.id) + '"' + (chosen && s.id === S.shopId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
+    (S.shops.length < S.maxShops ? '<button class="btn2" type="button" data-act="newShop" title="Add another shop"><i class="fas fa-plus"></i> Shop</button>' : '') + '</div></div>' +
+    '<div class="tabs">' + tools.map(function (t) {
+      return '<button class="tab" data-act="tab" data-tab="' + t[0] + '" type="button">' + tileHtml(t[0], t[1] + (t[0] === 'pos' && S.cart.length ? ' (' + S.cart.length + ')' : '')) + '</button>';
     }).join('') + '</div>';
 }
 function viewDash() {
@@ -249,7 +263,7 @@ function render(keepFocus) {
   var html;
   if (S.err && !S.shops.length) html = '<div class="hero"><h1>NECPRA DUKA SMART</h1></div><div class="note err">' + esc(S.err) + '</div><div class="actions"><button class="btn" data-act="retry" type="button">Try again</button></div>';
   else if (!S.shops.length) html = viewOnboarding();
-  else html = header() + syncBar() + (S.err ? '<div class="note err">' + esc(S.err) + ' <a href="#" data-act="retry">Retry</a></div>' : '') + (S.tab === 'products' ? viewProducts() : S.tab === 'money' ? viewMoney() : S.tab === 'settings' ? viewSettings() : S.tab === 'pos' ? viewPos() : S.tab === 'sales' ? viewSales() : S.tab === 'group' ? viewGroup() : S.tab === 'waste' ? viewWaste() : S.tab === 'admin' ? viewAdmin() : viewDash());
+  else html = header() + syncBar() + (S.err ? '<div class="note err">' + esc(S.err) + ' <a href="#" data-act="retry">Retry</a></div>' : '') + (S.tab === 'home' ? '' : S.tab === 'products' ? viewProducts() : S.tab === 'money' ? viewMoney() : S.tab === 'settings' ? viewSettings() : S.tab === 'pos' ? viewPos() : S.tab === 'sales' ? viewSales() : S.tab === 'group' ? viewGroup() : S.tab === 'waste' ? viewWaste() : S.tab === 'admin' ? viewAdmin() : viewDash());
   app.innerHTML = html;
   if (fid && $(fid)) { $(fid).focus(); try { $(fid).setSelectionRange(pos, pos); } catch (_) {} }
 }
@@ -888,7 +902,7 @@ async function createShop(btn) {
   var o = shopPayload(); if (!o.name) return toast('Enter your shop name', true);
   o.id = S.draftId = S.draftId || uuid();
   busy(btn, true, 'Creating…');
-  try { var d = await api('POST', '/shops', o); S.draftId = null; S.shopId = d.shop.id; S.tab = 'dash'; closeModal(); await loadShops(); S.shopId = d.shop.id; try { localStorage.setItem(dukaStorageKey('necpra_duka_shop'), S.shopId); } catch (_) {} await refresh(); toast('Shop created'); }
+  try { var d = await api('POST', '/shops', o); S.draftId = null; S.shopId = d.shop.id; S.picked = true; S.tab = 'home'; closeModal(); await loadShops(); S.shopId = d.shop.id; try { localStorage.setItem(dukaStorageKey('necpra_duka_shop'), S.shopId); } catch (_) {} await refresh(); toast('Shop created'); }
   catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 function newShop() { S.draftId = uuid(); openModal('Add another shop', shopForm({}) + '<div class="actions"><button class="btn2" data-act="closeModal" type="button">Cancel</button><button class="btn" data-act="createShop" type="button">Create shop</button></div>'); }
@@ -900,7 +914,7 @@ async function saveShop(btn) {
 function archiveShop() { openModal('Archive this shop?', '<div class="note">“' + esc(shop().name) + '” will be hidden. Its records are kept.</div><div class="actions"><button class="btn2" data-act="closeModal" type="button">Cancel</button><button class="btnd" data-act="doArchive" type="button">Archive</button></div>'); }
 async function doArchive(btn) {
   busy(btn, true, 'Archiving…');
-  try { await api('DELETE', '/shops/' + S.shopId); closeModal(); S.shopId = null; S.dash = null; await loadShops(); S.tab = 'dash'; await refresh(); toast('Shop archived'); } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
+  try { await api('DELETE', '/shops/' + S.shopId); closeModal(); S.shopId = null; S.dash = null; await loadShops(); S.tab = 'home'; S.picked = false; await refresh(); toast('Shop archived'); } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 
 /* ───── Money (Phase 5): expenses, debts, suppliers, reports ─────
@@ -2535,7 +2549,7 @@ document.addEventListener('click', function (ev) {
   else if (a === 'exRun') exRun(t, t.dataset.k, t.dataset.f);
   else if (/^(gb|ws|fn|adm)[A-Z]/.test(a)) extraAct(a, t, id);
   else if (a === 'retry') { S.loading = true; boot(); }
-  else if (a === 'tab') { if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
+  else if (a === 'tab') { if (t.dataset.tab !== 'home' && S.shops.length > 1 && !S.picked) { toast('Choose a duka first', true); return; } if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
   else if (a === 'toggleLow') { S.low = !S.low; refresh(); }
   else if (a === 'addProduct') openAddProduct();
   else if (a === 'saveNewProduct') saveNewProduct(t);
@@ -2576,7 +2590,7 @@ document.addEventListener('click', function (ev) {
   else if (a === 'paySupplier') supEntry(t, 'payment');
 });
 document.addEventListener('change', function (ev) {
-  if (ev.target.id === 'shopSel') { S.shopId = ev.target.value; try { localStorage.setItem(dukaStorageKey('necpra_duka_shop'), S.shopId); } catch (_) {} S.dash = null; S.coId = null; loadCart(); refresh(); }
+  if (ev.target.id === 'shopSel') { if (!ev.target.value) return; S.picked = true; S.shopId = ev.target.value; try { localStorage.setItem(dukaStorageKey('necpra_duka_shop'), S.shopId); } catch (_) {} S.dash = null; S.coId = null; loadCart(); refresh(); }
   else if (ev.target.id === 'catSel') { S.cat = ev.target.value; refresh(); }
   else if (ev.target.id === 'rangeSel') { S.range = ev.target.value; refresh(); }
   else if (ev.target.id === 'dType') { S.disc.type = ev.target.value; saveCart(); updateCheckout(); }
