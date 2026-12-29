@@ -1,49 +1,77 @@
-/* First-time guides: one short card the first time each feature is opened. Shown once per device. */
+/* First-time guides: step-by-step pointers the first time each feature is used. Shown once per device. */
 (function(){
 'use strict';
 if(window.NecpraGuide)return;
+/* One pointer at a time. Each step: [target, title, text, wait].
+   target: CSS selector ('~text' matches a button by its label; '' = no pointer).
+   wait: stay hidden until the target appears (e.g. the message box, once a chat is opened). */
 var G={
- chat:['Welcome to NECPRA',['Use the menu buttons to move between Chats, Friends, Groups, Status and more.','Each section explains itself the first time you open it.','Settings lets you change your theme and account details.']],
- message:['Chats',['Tap a chat to open it, or start a new one.','Type your message and tap send. You can also attach a file.','Press and hold or use the menu on a message for more actions.']],
- friend:['Friends',['Search or browse people and send a friend request.','Accept or decline the requests you receive.','Use Nearby to find people close to you, only if you choose to.']],
- group:['Groups',['Create a group and add your friends.','Open a group to chat and share files.','Group admins manage members from the group information screen.']],
- status:['Status',['Share a photo, video or text update.','Tap a friend\u2019s update to view it.','Updates you have seen move to Viewed updates.']],
- money:['Money and Chama',['NECPRA keeps records only. Pay outside the app, then record the receipt.','Create a Chama or open one you belong to.','Inside a Chama you find approvals, funds, meetings, reports and more.']],
- settings:['Settings',['Change your profile, theme and notifications here.','Turn on two-step verification to protect your account.','You can show these guides again from the bottom of this screen.']],
- game:['Games',['Pick a game to start playing.','Use your device back button to return.']],
- duka:['DUKA SMART',['Add your goods under Products.','Use Sell to record each sale.','Check Sales and Dashboard to see how your shop is doing.']],
- tools:['Tools',['Choose a tool or category to open it.','Use your device back button to return.']],
- 'chama-overview':['Chama overview',['See your contributions, arrears and fines under My position.','Leaders also see what needs attention.','Use the tabs at the top to open each feature.']],
- 'chama-governance':['Approvals',['Submit a proposal or an expense.','Other members approve or reject it.','After approval, the treasurer records the payment made outside the app.']],
- 'chama-loans':['Loan records',['Record a loan request with amount and period.','Members agree the interest rate, then vote on the loan.','Officers record the payout and repayments. NECPRA never lends or sends money.']],
- 'chama-funds':['Funds and goals',['Leaders create funds and savings goals.','Progress shows how much has been set aside.']],
- 'chama-meetings':['Meetings',['Schedule a meeting with its agenda.','Officials record the minutes afterwards.','Cannot attend? Send an absence request under More tools.']],
- 'chama-operations':['More tools',['Submit your contribution receipt for an officer to verify.','Send absence or welfare requests, vote in elections or raise a dispute.','Leaders set the contribution policy, fines and documents here.']],
- 'chama-insights':['Insights',['Estimates based on your group\u2019s records.','They are a guide only, not a promise or a credit score.']],
- 'chama-reports':['Reports',['My statement lists your contributions and fines.','See the group\u2019s income, spending and arrears.']],
- 'chama-audit':['Audit trail',['Officials can see who did what, and when.']]
+ chat:[['.mobile-nav-icon','Move around','Tap these to switch between Chat, Games, Money and DUKA.'],['#centerActionBtn','Do something new','Tap + to start something new.']],
+ message:[['.conv-item|~Start a chat','1. Choose a friend','Tap a friend here, or start a new chat.'],['#composeInput','2. Type your message','Tap here and write.',1],['#sendBtn','3. Send it','Tap this button to send.',1],['#attachBtn','Attach a file','Send photos and documents from here.',1],['.bubble-menu-btn','Message actions','Reply, react, forward or delete from here.',1]],
+ friend:[['#search','1. Search','Type a username or name.'],['#searchBtn','2. Find them','Tap Search, then send a friend request.'],['[data-tab=requests]','3. Requests','Accept or decline requests you receive here.'],['[data-tab=sent]','Sent requests','See who has not answered yet.'],['[data-tab=nearby]','Nearby','Find people close to you, only if you choose to.']],
+ group:[['#createGroupBtn','1. Create a group','Tap + and add your friends.'],['#discoverBtn','2. Discover','Find groups you can join.'],['#search','3. Find a group','Search your groups here.']],
+ status:[['.ns-add','1. Share a moment','Add a photo, video or text update.'],['.ns-tab[data-tab=friends]|.ns-tab','2. Friends','Updates from your friends show here. Tap one to view it.'],['.ns-browse','3. Browse all','See every moment.']],
+ money:[['#chamaPick','1. Choose your chama','Pick the chama you want to work with.'],['#pane .hubt','2. Open a tool','These icons all work on the chama you chose.'],['[data-act="goto:circles"]','Create or join','Manage your chamas here.'],['[data-act="goto:airtime"]','Airtime and data','Buy with M-PESA here.']],
+ settings:[['#settingsSearch','Find a setting','Type what you want to change.'],['~Profile|a.menu-item','Profile','Change your name and photo.'],['~Security','Security','Change your password and turn on two-step verification.',0],['~Appearance','Appearance','Change theme and colours.']],
+ game:[['','Games','Pick a game to start playing. Use your device back button to return.']],
+ duka:[['[data-tab=products]','1. Add your goods','Start by adding what you sell.'],['[data-tab=pos]','2. Sell','Record each sale here.'],['[data-tab=sales]','3. Check sales','See what you have sold.'],['[data-tab=dash]','4. Dashboard','See how your shop is doing.']],
+ tools:[['','Tools','Choose a tool to open it. Use your device back button to return.']],
+ 'chama-overview':[['#cmNav','Chama sections','Tap a tab to open each section.'],['#cmContent','My position','Your contributions, arrears and fines show here.']],
+ 'chama-governance':[['#cmContent input|#cmContent select|#cmContent','1. Make a proposal','Fill in the proposal or expense, then submit.'],['#cmContent button','2. Submit','Members then approve or reject it.']],
+ 'chama-loans':[['#cmContent input|#cmContent','1. Request','Enter the amount and period.'],['#cmContent button','2. Submit','Members vote. NECPRA never lends or sends money.']],
+ 'chama-funds':[['#cmContent','Funds and goals','Leaders create funds and goals. Progress shows here.']],
+ 'chama-meetings':[['#cmContent input|#cmContent','1. Schedule','Set the meeting and its agenda.'],['#cmContent button','2. Save','Officials record minutes afterwards.']],
+ 'chama-operations':[['#cmContent input|#cmContent select|#cmContent','1. Your receipt','Submit a contribution receipt or a request here.'],['#cmContent button','2. Send','An officer then checks it.']],
+ 'chama-insights':[['#cmContent','Insights','Estimates from your records, not a promise or credit score.']],
+ 'chama-reports':[['#cmContent','Reports','Your statement and the group totals show here.']],
+ 'chama-audit':[['#cmContent','Audit trail','Officials can see who did what, and when.']]
 };
-var PRE='necpra.guide.';
-function get(k){try{return localStorage.getItem(PRE+k)}catch(_){return '1'}}
-function set(k){try{localStorage.setItem(PRE+k,'1')}catch(_){}}
+var PRE='necpra.guide2.';
+function get(k){try{if(k==='off'&&localStorage.getItem('necpra.guide.off'))return '1';return localStorage.getItem(PRE+k)}catch(_){return '1'}}
+function set(k,v){try{localStorage.setItem(PRE+k,v||'1')}catch(_){}}
 // Modules are preloaded in hidden frames, so wait until this one is really on screen.
 function visible(){if(document.hidden)return false;try{var f=window.frameElement;if(f){var r=f.getBoundingClientRect(),s=window.parent.getComputedStyle(f);if(!r.width||!r.height||s.visibility==='hidden'||s.opacity==='0'||r.right<=0||r.left>=window.parent.innerWidth||r.bottom<=0||r.top>=window.parent.innerHeight)return false;var hit=window.parent.document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(hit!==f)return false}}catch(_){}return true}
 function page(){var p=(location.pathname.split('/').pop()||'').replace(/\.html$/,'').toLowerCase();return p==='game-v3'?'game':p}
 function current(){var w=document.getElementById('cmWorkspace');if(w&&w.classList.contains('open')){var t=w.querySelector('.cm-tab.active');return t?'chama-'+t.getAttribute('data-cm-tab'):null}return page()}
-function show(key){var g=G[key],box=document.createElement('div');box.id='npGuide';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',g[0]);
- box.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))';
- box.innerHTML='<div style="background:#fff;color:#14231d;border-radius:18px;padding:20px;width:100%;max-width:420px;font:14px/1.5 system-ui,sans-serif;max-height:80%;overflow:auto"><h3 style="margin:0 0 10px;font-size:18px;color:#14231d">'+g[0]+'</h3><ol style="margin:0 0 16px;padding-left:20px">'+g[1].map(function(x){return '<li style="margin-bottom:6px;color:#14231d">'+x+'</li>'}).join('')+'</ol><button type="button" data-ok style="width:100%;padding:12px;border:0;border-radius:12px;background:#087f5b;color:#fff;font-weight:700">Got it</button><button type="button" data-off style="width:100%;padding:10px;border:0;background:none;color:#4b5f56">Do not show guides again</button></div>';
- box.addEventListener('click',function(e){e.stopPropagation();if(e.target.hasAttribute('data-off'))set('off');if(e.target.hasAttribute('data-ok')||e.target.hasAttribute('data-off')){set(key);box.remove()}});
- document.body.appendChild(box);box.querySelector('[data-ok]').focus()}
-function check(){if(get('off'))return;var key=current(),open=document.getElementById('npGuide');
- if(open){if(open.getAttribute('data-key')!==key)open.remove();return}
+function onScreen(el){var r=el.getBoundingClientRect(),cs=getComputedStyle(el);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight}
+function find(spec){var alts=spec.split('|');for(var i=0;i<alts.length;i++){var a=alts[i],list;
+ if(a.charAt(0)==='~'){var want=a.slice(1).toLowerCase();list=[].filter.call(document.querySelectorAll('button,a'),function(e){return e.textContent.trim().toLowerCase().indexOf(want)===0})}
+ else list=document.querySelectorAll(a);
+ for(var j=0;j<list.length;j++)if(onScreen(list[j]))return list[j]}return null}
+var live=null,missed=0;
+function close(){if(!live)return;document.removeEventListener('click',live.tap,true);live.box.remove();live=null}
+function step(key){return Math.min(Number(get(key+'.step'))||0,G[key].length)}
+function next(key){var n=step(key)+1;missed=0;set(key+'.step',String(n));if(n>=G[key].length)set(key);close();setTimeout(check,350)}
+function place(){var el=live.el,ring=live.ring,card=live.card,tip=live.tip;
+ if(!el){ring.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);pointer-events:none';card.style.bottom='calc(16px + env(safe-area-inset-bottom,0px))';card.style.top='';tip.style.display='none';return}
+ var r=el.getBoundingClientRect(),top=Math.max(r.top-6,2),h=Math.min(r.height+12,innerHeight-top-2),left=Math.max(r.left-6,2),w=Math.min(r.width+12,innerWidth-left-2);
+ ring.style.cssText='position:fixed;pointer-events:none;border:3px solid #22c55e;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);left:'+left+'px;top:'+top+'px;width:'+w+'px;height:'+h+'px';
+ var below=innerHeight-(top+h)>=top,x=Math.min(Math.max(left+w/2,30),innerWidth-30);
+ tip.style.cssText='position:fixed;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;pointer-events:none;left:'+(x-10)+'px;'+(below?'top:'+(top+h+4)+'px;border-bottom:12px solid #fff':'bottom:'+(innerHeight-top+4)+'px;border-top:12px solid #fff');
+ var room=below?innerHeight-(top+h)-20:top-20;
+ if(room<card.offsetHeight){card.style.top=below?'':'12px';card.style.bottom=below?'12px':'';tip.style.display='none';return}
+ card.style.top=below?(top+h+15)+'px':'';card.style.bottom=below?'':(innerHeight-top+15)+'px'}
+function show(key,i,el){var s=G[key][i],box=document.createElement('div');box.id='npGuide';box.setAttribute('data-key',key);
+ box.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000';
+ box.innerHTML='<div></div><div></div><div role="dialog" aria-label="'+s[1]+'" style="position:fixed;left:12px;right:12px;margin:0 auto;max-width:380px;background:#fff;color:#14231d;border-radius:16px;padding:14px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)"><div style="font-size:12px;color:#4b5f56">Step '+(i+1)+' of '+G[key].length+'</div><b style="display:block;font-size:16px;margin:2px 0">'+s[1]+'</b><div style="margin-bottom:10px">'+s[2]+'</div><button type="button" data-ok style="padding:9px 18px;border:0;border-radius:10px;background:#087f5b;color:#fff;font-weight:700">'+(i+1<G[key].length?'Next':'Done')+'</button> <button type="button" data-skip style="padding:9px;border:0;background:none;color:#4b5f56">Skip</button> <button type="button" data-off style="padding:9px;border:0;background:none;color:#4b5f56">Do not show guides again</button></div>';
+ box.addEventListener('click',function(e){e.stopPropagation();var t=e.target;if(t.hasAttribute('data-off')){set('off');close()}else if(t.hasAttribute('data-skip')){set(key);close()}else if(t.hasAttribute('data-ok'))next(key)});
+ document.body.appendChild(box);
+ // Using the highlighted control also moves the guide on; the tap itself goes through to the app.
+ var tap=function(e){if(el&&el.contains(e.target))setTimeout(function(){if(live&&live.el===el)next(key)},0)};
+ document.addEventListener('click',tap,true);
+ live={key:key,i:i,el:el,box:box,ring:box.children[0],tip:box.children[1],card:box.children[2],tap:tap};place()}
+function check(){if(get('off')){close();return}var key=current();
+ if(live){if(live.key!==key||!visible()||(live.el&&(!live.el.isConnected||!onScreen(live.el))))close();else{place();return}}
  if(!key||!G[key]||get(key)||!visible())return;
- // Only one guide at a time: the shell waits while a module frame is showing its own.
- try{var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length;i++){var d=fr[i].contentDocument;if(d&&d.getElementById('npGuide'))return}}catch(_){}
- show(key);document.getElementById('npGuide').setAttribute('data-key',key)}
-window.NecpraGuide={reset:function(){try{Object.keys(localStorage).forEach(function(k){if(k.indexOf(PRE)===0)localStorage.removeItem(k)})}catch(_){}}};
+ var i=step(key),s=G[key][i];if(!s){set(key);return}
+ // Only one pointer at a time: the shell waits while a module frame is showing its own.
+ try{var fr=document.querySelectorAll('iframe');for(var n=0;n<fr.length;n++){var d=fr[n].contentDocument;if(d&&d.getElementById('npGuide'))return}}catch(_){}
+ var el=s[0]?find(s[0]):null;
+ if(s[0]&&!el){if(!s[3]&&++missed>=4)next(key);return}
+ missed=0;show(key,i,el)}
+window.NecpraGuide={reset:function(){try{Object.keys(localStorage).forEach(function(k){if(k.indexOf('necpra.guide')===0)localStorage.removeItem(k)})}catch(_){}}};
 function start(){
  if(page()==='settings'){var b=document.createElement('button');b.type='button';b.textContent='Show first-time guides again';b.style.cssText='display:block;margin:16px auto 32px;padding:12px 18px;border-radius:12px;border:1px solid #087f5b;background:transparent;color:inherit';b.onclick=function(){window.NecpraGuide.reset();b.textContent='Guides will show again'};document.body.appendChild(b)}
- setTimeout(function(){check();setInterval(check,900)},1200)}
+ setTimeout(function(){check();setInterval(check,700);addEventListener('resize',check)},1200)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

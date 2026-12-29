@@ -78,8 +78,9 @@
 
   function bind() {
     const socket = currentSocket();
-    if (!socket) {
-      if (!bindTimer) bindTimer = setTimeout(() => { bindTimer = null; bind(); }, 300);
+    // The shared layer can fall back to a plain WebSocket (no .on); wait until it is a Socket.IO client.
+    if (!socket || typeof socket.on !== 'function') {
+      if (!bindTimer) bindTimer = setTimeout(() => { bindTimer = null; bind(); }, socket ? 3000 : 300);
       return;
     }
     if (boundSocket === socket) return;

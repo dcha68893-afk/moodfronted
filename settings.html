@@ -3214,6 +3214,46 @@
   }
   function el(id) { return document.getElementById(id); }
 
+  /* Email: verification status, resend, and the receipts / Chama email switch. Shown inside Security only. */
+  let emailCardLoading = false;
+  async function injectEmailCard() {
+    const body = document.getElementById('securitySectionBody');
+    if (!body || el('__emailCard') || emailCardLoading) return;
+    emailCardLoading = true;
+    try {
+      const res = await api('GET', '/api/auth/me');
+      const me = res && (res.data && (res.data.user || res.data) || res.user);
+      if (!me || !me.email || el('__emailCard') || !body.isConnected) return;
+      const div = document.createElement('div');
+      div.id = '__emailCard';
+      div.style.cssText = 'background:var(--kyn-bg-modal);border-radius:14px;padding:20px;border:1px solid var(--border,#2a2a3e);margin:24px 0';
+      div.innerHTML = '<div style="font-weight:600;font-size:15px">Email</div>' +
+        '<div id="__emailAddr" style="font-size:13px;color:var(--text-secondary);margin:4px 0 10px;word-break:break-all"></div>' +
+        '<button id="__emailVerify" type="button" style="display:none;width:100%;padding:10px;border-radius:10px;border:none;background:var(--kyn-accent-primary);color:#fff;font-weight:600;cursor:pointer;margin-bottom:10px">Send verification email</button>' +
+        '<label style="display:flex;gap:10px;align-items:center;font-size:13px;cursor:pointer"><input id="__emailUpdates" type="checkbox"> Email me receipts and Chama updates</label>' +
+        '<div style="font-size:11px;color:var(--text-secondary);margin-top:8px">Security emails are always sent.</div>';
+      body.appendChild(div);
+      el('__emailAddr').textContent = me.email + (me.isVerified ? ' (verified)' : ' (not verified: verify to get receipts)');
+      const btn = el('__emailVerify');
+      if (!me.isVerified) btn.style.display = 'block';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const r = await api('POST', '/api/auth/resend-verification', { email: me.email });
+        const ok = r && (r.success || r.status === 'success');
+        toast(ok ? 'Verification email sent. Check your inbox.' : (r && r.message) || 'Could not send. Try again later.', ok ? 'success' : 'error');
+        if (ok) btn.textContent = 'Sent. Check your inbox'; else btn.disabled = false;
+      });
+      const box = el('__emailUpdates');
+      box.checked = me.emailUpdates !== false;
+      box.addEventListener('change', async () => {
+        const r = await api('PATCH', '/api/settings/notifications', { notifications: { emailUpdates: box.checked } });
+        const ok = r && (r.success || r.status === 'success');
+        if (!ok) box.checked = !box.checked;
+        toast(ok ? 'Saved' : 'Could not save', ok ? 'success' : 'error');
+      });
+    } finally { emailCardLoading = false; }
+  }
+
   /* ════════════════════════════════════════════════════════════════════════════
    * 1. BLOCKED USERS — real API, Unblock buttons
    * ══════════════════════════════════════════════════════════════════════════*/
@@ -3434,19 +3474,23 @@
       const on = r.data?.mfaEnabled === true;
 
       const status = el('__p12faStatus'), btn = el('__p12faBtn');
-      if (status) {
+      // Only write when the value changes: the body MutationObserver calls this
+      // function, so an unconditional write re-triggers it forever.
+      if (status && status.dataset.on !== String(on)) {
+        status.dataset.on = String(on);
         status.textContent = on ? '✓ Enabled' : 'Disabled';
         status.style.background = on ? '#14532d' : '#3a3a4e';
         status.style.color = on ? '#86efac' : '#aaa';
       }
-      if (btn) btn.textContent = on ? 'Manage 2FA' : 'Set Up 2FA';
+      const label = on ? 'Manage 2FA' : 'Set Up 2FA';
+      if (btn && btn.textContent !== label) btn.textContent = label;
       if (el('__p12faDisable')) el('__p12faDisable').style.display = on ? 'block' : 'none';
       if (el('__p12faSetup') && on) el('__p12faSetup').style.display = 'none';
       // Keep the toggle rendered by settings-ui.js's loadSecuritySection in sync
       const uiToggle = el('twoFactorAuthToggle');
       if (uiToggle) uiToggle.checked = on;
       const uiDesc = el('twoFactorAuthDesc');
-      if (uiDesc) uiDesc.textContent = on
+      if (uiDesc && uiDesc.dataset.on !== String(on)) uiDesc.dataset.on = String(on), uiDesc.textContent = on
         ? 'Enabled — your account requires a verification code at login'
         : 'Add an extra layer of security to your account';
     } catch {
@@ -3588,6 +3632,7 @@
     const securityBody = document.getElementById('securitySectionBody');
     const panel = el('__p12fa');
     if (securityBody) {
+      injectEmailCard();
       // Only sync status if the panel is already open, or just the toggle
       // if it isn't — never creates the panel itself.
       load2FAStatus();

@@ -70,6 +70,12 @@
 
       // Check if already subscribed
       let sub = await swReg.pushManager.getSubscription();
+      // A subscription made with an older server key can never receive anything: replace it.
+      const oldKey = sub && sub.options && sub.options.applicationServerKey;
+      if (oldKey) {
+        const a = new Uint8Array(oldKey);
+        if (a.length !== uint8.length || a.some((v, i) => v !== uint8[i])) { await sub.unsubscribe(); sub = null; }
+      }
       if (!sub) {
         // Request permission first
         const perm = await Notification.requestPermission();
@@ -168,6 +174,23 @@
       setTimeout(initPush, 3000);
     }
   });
+
+  // Browsers only allow the permission question after a tap, and nothing in the app ever triggered it. Offer a button.
+  function _offerNotifications() {
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return;
+    if (!('Notification' in window) || Notification.permission !== 'default' || !_token()) return;
+    if (Date.now() - Number(localStorage.getItem('necpra.push.later') || 0) < 3 * 24 * 60 * 60 * 1000) return;
+    const bar = document.createElement('div');
+    bar.id = 'necpraPushOffer';
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:2147482000;background:#fff;color:#14231d;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35);padding:14px;font:14px/1.4 system-ui,sans-serif';
+    bar.innerHTML = '<div style="margin-bottom:10px"><b>Turn on notifications</b><br>See new messages even when Necpra is closed.</div>' +
+      '<button type="button" data-yes style="padding:10px 16px;border:0;border-radius:10px;background:#087f5b;color:#fff;font-weight:700">Allow</button> ' +
+      '<button type="button" data-no style="padding:10px 14px;border:0;background:none;color:#4b5f56">Not now</button>';
+    bar.querySelector('[data-yes]').onclick = function () { bar.remove(); initPush(); };
+    bar.querySelector('[data-no]').onclick = function () { localStorage.setItem('necpra.push.later', String(Date.now())); bar.remove(); };
+    document.body.appendChild(bar);
+  }
+  setTimeout(_offerNotifications, 4000);
 
   // Auto-init if permission already granted (returning user)
   if (Notification.permission === 'granted') {

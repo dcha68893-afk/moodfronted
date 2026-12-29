@@ -349,11 +349,22 @@ async function loadGoals(){
   if(S.page==='goals')render()}
 /* Records only: there is no wallet here any more. The home screen shows the Chama features with the same icon tiles. */
 function viewWallet(){
-  var list=(S.circles||[]).slice(0,3);
+  var list=S.circles||[];
   if(!list.length)return '<div class="card" style="margin-top:0"><div class="empty"><i class="fas fa-users"></i>'+(S.loading?'Loading your groups\u2026':'Create or join a Chama to keep your group records.')+'<div style="margin-top:12px"><button class="primary" data-act="goto:circles" type="button">My Chamas</button></div></div></div>'+offers();
   var tiles=[['chart-pie','#087f5b','Overview','Your position','overview'],['check-to-slot','#2563eb','Approvals','Proposals','governance'],['hand-holding-dollar','#b45309','Loans','Loan records','loans'],['bullseye','#7c3aed','Funds & goals','Progress','funds'],['calendar-days','#0e7490','Meetings','Minutes','meetings'],['layer-group','#475569','More tools','Receipts, fines','operations'],['chart-line','#be185d','Insights','Estimates','insights'],['chart-column','#15803d','Reports','Statements','reports']];
   var play=/NecpraPlay/.test(navigator.userAgent);
-  return list.map(function(c){var id=esc(c.id);return '<h4>'+esc(c.name)+'</h4><div class="hub">'+tiles.filter(function(t){return !(play&&t[4]==='loans')}).map(function(t){return hubTile(t[0],t[1],t[2],t[3],'data-act="manageChama" data-cm="open-circle" data-circle-id="'+id+'" data-cm-open-tab="'+t[4]+'"')}).join('')+'</div>'}).join('')+offers()}
+  /* One set of tools for the chama chosen above, not a full set per chama. */
+  var sel=chosenChama(list);
+  var shown=tiles.filter(function(t){return !(play&&t[4]==='loans')});
+  var picker='<div class="card" style="margin-top:0"><label for="chamaPick" style="margin-top:0">Chama</label><select class="input" id="chamaPick">'+(sel?'':'<option value="">Choose a chama\u2026</option>')+list.map(function(c){return '<option value="'+esc(c.id)+'"'+(sel&&String(sel.id)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>'}).join('')+'</select></div>';
+  return picker+'<div class="hub">'+shown.map(function(t){return hubTile(t[0],t[1],t[2],t[3],sel?'data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(sel.id)+'" data-cm-open-tab="'+t[4]+'"':'data-act="pickChama" data-id="'+t[4]+'"')}).join('')+'</div>'+offers()}
+var PICK='necpra.money.chama';
+function chosenChama(list){if(list.length===1)return list[0];var v='';try{v=sessionStorage.getItem(PICK)||''}catch(_){}
+  return list.find(function(c){return String(c.id)===String(S.chamaId||v)})||null}
+function setChama(id){S.chamaId=id;try{sessionStorage.setItem(PICK,id)}catch(_){}render()}
+function pickChama(tab){
+  modal('Which chama?',(S.circles||[]).map(function(c){return '<button class="secondary" type="button" style="display:block;width:100%;margin-bottom:8px" data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(c.id)+'" data-cm-open-tab="'+esc(tab)+'">'+esc(c.name)+'</button>'}).join(''))}
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='chamaPick'&&e.target.value)setChama(e.target.value)});
 var GCAT={school_fees:['School fees','graduation-cap'],rent:['Rent','house'],shopping:['Shopping','bag-shopping'],emergency:['Emergency','umbrella'],personal:['Personal project','star']};
 function viewGoals(){
   var GL=S.goals||[];
@@ -740,7 +751,7 @@ document.addEventListener('click',function(e){
   if(a==='buyOffer'){window.__dsvcOpenSku=id;openPage('airtime');return}
   if(a==='addMoney')addMoney();else if(a==='sendMoney')sendMoney();else if(a==='withdraw')withdrawMoney();else if(a==='receive')receiveMoney();else if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
   else if(a==='newCircle')newCircle();else if(a==='newRequest')newRequest();else if(a==='close')closeModal();
-  else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){return}else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
+  else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){if(t.closest('#modal')){S.chamaId=t.getAttribute('data-circle-id');try{sessionStorage.setItem(PICK,S.chamaId)}catch(_){}closeModal();render()}return}else if(a==='pickChama')pickChama(id);else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
   else if(a==='payReq')payReq(id);else if(a==='cancelReq')cancelReq(id);
   else if(a==='groupMsg')openGroupChat(true);else if(a==='groupView')openGroupChat(false);else if(a==='linkGroup')linkGroup();else if(a==='syncGroup')syncGroup();else if(a==='setOrder')setOrder();else if(a==='recPayout')recPayout();else if(a==='panelSettings'){P.view='settings';drawPanel()}
   else if(a&&a.indexOf('sub:')===0){P.sub=a.slice(4);drawPanel();$('pBody').scrollTop=0}

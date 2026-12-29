@@ -3,6 +3,50 @@
 <head>
 <style>.necpra-native-auth-pending #landingScreen,.necpra-native-auth-pending #authPanel,.necpra-native-auth-pending .landing-screen{visibility:hidden!important}/* ONE-SCREEN LAUNCH: installed app + signed in (or native session being restored) shows ONLY the app icon, never the landing page, then goes straight into the app. */html[data-necpa-session="active"],html.necpra-native-auth-pending{background:#fff url(/icons/necpra-192.png) no-repeat center/112px!important}html[data-necpa-session="active"] body{display:none!important}html.necpra-native-auth-pending body{background:transparent!important}</style>
 <script>
+/* Password reset and email verification links: index.html?force=1#reset=TOKEN or #verify=TOKEN.
+   Runs first so the token is read before the landing code rewrites the address. */
+(function () {
+    var m = /^#(reset|verify)=([^&]+)$/.exec(location.hash);
+    if (!m) return;
+    var mode = m[1], token = decodeURIComponent(m[2]);
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {}
+    window.addEventListener('DOMContentLoaded', function () {
+        var api = (window.__getApiOrigin ? window.__getApiOrigin() : '') + '/api/auth/';
+        var box = document.createElement('div');
+        box.id = 'emailLinkBox';
+        box.setAttribute('role', 'dialog');
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#f5f6fb;color:#1f2430;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif';
+        var field = 'style="width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #c7cad6;border-radius:8px;font-size:16px;background:#fff;color:#1f2430"';
+        box.innerHTML = '<form style="width:100%;max-width:360px;text-align:center"><h2 style="margin:0 0 14px">' +
+            (mode === 'reset' ? 'Choose a new password' : 'Verifying your email') + '</h2>' +
+            (mode === 'reset' ? '<input id="elPass" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" ' + field + '>' +
+                '<input id="elPass2" type="password" autocomplete="new-password" placeholder="Repeat new password" ' + field + '>' +
+                '<button id="elSave" type="submit" style="width:100%;padding:12px;border:0;border-radius:8px;background:#4f46e5;color:#fff;font-size:16px">Save password</button>' : '') +
+            '<p id="elMsg" role="status" style="min-height:20px"></p><a href="index.html" style="color:#4f46e5">Go to sign in</a></form>';
+        document.body.appendChild(box);
+        var msg = box.querySelector('#elMsg');
+        function read(r) {
+            return r.json().then(function (d) { msg.textContent = d.message || (r.ok ? 'Done.' : 'Something went wrong.'); return r.ok && d.success !== false; });
+        }
+        function offline() { msg.textContent = 'Could not reach the server. Check your connection and try again.'; return false; }
+        box.querySelector('form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (mode !== 'reset') return;
+            var p = box.querySelector('#elPass').value, btn = box.querySelector('#elSave');
+            if (p.length < 8) { msg.textContent = 'Use at least 8 characters.'; return; }
+            if (p !== box.querySelector('#elPass2').value) { msg.textContent = 'The passwords do not match.'; return; }
+            btn.disabled = true; msg.textContent = 'Saving…';
+            fetch(api + 'reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token, newPassword: p }) })
+                .then(read, offline).catch(offline).then(function (ok) { btn.disabled = ok; });
+        });
+        if (mode === 'verify') {
+            msg.textContent = 'Please wait…';
+            fetch(api + 'verify-email?token=' + encodeURIComponent(token)).then(read, offline).catch(offline);
+        }
+    });
+})();
+</script>
+<script>
     (function(){try{var raw=localStorage.getItem("kynecta_auth"),a=raw?JSON.parse(raw):null,t=a&&a.token,v=false;if(t&&t.split(".").length===3){var p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"),x=JSON.parse(atob(p+"=".repeat((4-p.length%4)%4)));v=!x.exp||x.exp*1000>Date.now()}/* FIX (WEBSITE SKIPPED, APP OPENED DIRECTLY): the auto-launch below used to run for EVERY visit, including a plain browser tab, so
        anyone who had ever logged in on that browser never saw the landing page (Install / Login / Sign up). UPDATE (mode separation): browser tabs ALWAYS show the landing page (Login / Sign up), logged in before or not; only the installed app (PWA standalone / Capacitor / TWA) skips it for a signed-in user. Previously the app-first launch only
        happened when the site is running as an installed app (home-screen PWA, Android app / TWA, Capacitor). In a normal browser tab the

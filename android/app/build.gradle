@@ -1,12 +1,12 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.necpa"
+    namespace = "ke.co.necpra"
     compileSdk = rootProject.ext.compileSdkVersion
     buildFeatures { buildConfig = true }
 
     defaultConfig {
-        applicationId "com.necpa"
+        applicationId "ke.co.necpra"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes -PNECPA_VERSION_CODE=<n> (see .github/workflows) so every Play upload gets a
