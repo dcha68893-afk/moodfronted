@@ -84,8 +84,8 @@
     if (!rows.length) {
       if (state.error) { body.innerHTML = '<div class="empty">' + esc(state.error) + '<br><button type="button" class="smallbtn" id="discoverRetry" style="margin-top:8px">Try again</button></div>'; var rb = body.querySelector('#discoverRetry'); if (rb) rb.onclick = function () { load(true); }; return; }
       if (state.loaded && state.q) { body.innerHTML = '<div class="empty">No groups match &ldquo;' + esc(state.q) + '&rdquo;.</div>'; return; }
-      var hint = state.tab === 'nearby' ? 'No groups nearby yet. Allow location access to see public groups around you.' :
-        state.tab === 'friends' ? "No groups from your friends to suggest right now." : 'No public groups to show yet.';
+      var hint = state.tab === 'nearby' ? (state.pos ? 'No public groups within 50 km yet. Admins can add theirs under My groups.' : 'Turn on location for this site to see public groups near you.') :
+        state.tab === 'friends' ? "No groups from your friends to suggest. Their admins must set them to Friends or Public." : 'No public groups yet. Admins can set one to Public under My groups.';
       body.innerHTML = '<div class="empty">' + (state.loaded ? hint : 'Loading&hellip;') + '</div>'; return;
     }
     body.innerHTML = rows.map(function (g) {
@@ -142,7 +142,7 @@
     body.querySelectorAll('[data-vis]').forEach(function (s) {
       s.onchange = async function () {
         var prev = state.manage.find(function (g) { return String(g.id) === s.getAttribute('data-vis'); });
-        try { await api('/group-suggestions/' + s.getAttribute('data-vis') + '/visibility', { method: 'PUT', body: { visibility: s.value } }); if (prev) prev.visibility = s.value; }
+        try { await api('/group-suggestions/' + s.getAttribute('data-vis') + '/visibility', { method: 'PUT', body: Object.assign({ visibility: s.value }, s.value === 'public' && (await position()) && confirm('Show this group under Nearby, using your current approximate location?') ? state.pos : {}) }); if (prev) prev.visibility = s.value; }
         catch (e) { alert(e.message || 'Could not change this.'); if (prev) s.value = prev.visibility; }
       };
     });

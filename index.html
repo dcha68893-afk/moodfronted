@@ -76,7 +76,7 @@
         document.documentElement.setAttribute("data-necpa-session","active");
         setTimeout(function(){document.documentElement.removeAttribute("data-necpa-session")},15000);/* failsafe: only if navigation never happened */
         try{sessionStorage.setItem("necpa_resume",JSON.stringify({t:Date.now(),n:rn+1}))}catch(_){}
-        location.replace("chat.html");
+        if(!/[?&]install=1/.test(location.search))location.replace("chat.html");
     }
     /* ANDROID APP RESUME FIX: the native app keeps tokens in the native secure store and never
        writes kynecta_auth into the WebView, so the check above can never match there. When the OS
@@ -87,7 +87,7 @@
     var native=!!((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||((navigator.userAgent||"").indexOf("NecpraApp/")>=0));/* ONE-SCREEN LAUNCH: in the installed app the landing page must never paint while native-init.js is still asking whether a session exists (it loads at the end of the body, too late). Hide it from the first paint; native-init removes the class when the landing is really needed, with a failsafe so it can never stay hidden. */if(native){/* Play policy: the installed app must not offer an APK download. */var nd=document.createElement("style");nd.textContent='a[href^="/download"],p.nl-note{display:none!important}';document.head.appendChild(nd);document.documentElement.classList.add("necpra-native-auth-pending");window.__necpraRevealLanding=function(){try{if(window.__necpraLandingFailsafe)clearTimeout(window.__necpraLandingFailsafe);document.documentElement.classList.remove("necpra-native-auth-pending")}catch(_){}};window.__necpraLandingFailsafe=setTimeout(window.__necpraRevealLanding,10000);}
     if(!a&&native&&localStorage.getItem("kynecta_ever_authenticated")==="1"&&!/[?&](reason|logout|force)=/.test(location.search)&&window.top===window.self){
         document.documentElement.setAttribute("data-necpa-session","active");
-        location.replace("chat.html");
+        if(!/[?&]install=1/.test(location.search))location.replace("chat.html");
     }}catch(_){}})();
     </script>
 <script src="/session-restore.js"></script><script src="/app-protect.js"></script><script src="/privacy-consent.js" defer></script>
@@ -4377,7 +4377,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                 try { sessionStorage.setItem('necpa_resume', JSON.stringify({ t: Date.now(), n: n + 1 })); } catch (_) {}
                 document.documentElement.setAttribute('data-necpa-session', 'active');
                 setTimeout(function () { document.documentElement.removeAttribute('data-necpa-session'); }, 15000);
-                location.replace('chat.html');
+                if(!/[?&]install=1/.test(location.search))location.replace('chat.html');
             } catch (_) {}
         }
 

@@ -76,7 +76,7 @@
         window.matchMedia('(display-mode: fullscreen)').matches ||
         window.matchMedia('(display-mode: minimal-ui)').matches ||
         window.navigator.standalone === true ||
-        (document.referrer || '').indexOf('android-app://com.necpa') === 0;
+        /^android-app:\/\/(ke\.co\.necpra|com\.necpa)/.test(document.referrer || '');
     } catch (_) { return false; }
   }
 
@@ -414,11 +414,12 @@
    * 4. beforeinstallprompt / appinstalled — the only listeners in the app
    * ====================================================================== */
   var autoShown = false;
+  var relatedChecked = Promise.resolve(); // resolves once Chrome has said whether an app is installed
 
   if (isTop) {
     // Chrome can tell a normal tab that the APK / Play app / PWA is already installed.
     if (navigator.getInstalledRelatedApps) {
-      navigator.getInstalledRelatedApps().then(function (apps) {
+      relatedChecked = navigator.getInstalledRelatedApps().then(function (apps) {
         if (apps && apps.length) { ls('set', NATIVE_KEY, '1'); closeInstallDialog(false); applyInstalledClass(); emit(); }
         else ls('del', NATIVE_KEY);
       }).catch(function () {});
@@ -547,6 +548,7 @@
       card.appendChild(mk('p', 'np-text', 'Install Necpra on your device for faster access and offline support.'));
       if (sheetHint) card.appendChild(mk('p', 'np-hint', sheetHint));
       card.appendChild(button('Install', '', function () {
+        if (!/^\/(index\.html)?$/.test(location.pathname)) { location.assign('/index.html?install=1'); return; }
         sheetHint = '';
         install().then(function (r) {
           if (r.outcome === 'accepted') { closeInstallDialog(false); return; }
@@ -616,10 +618,12 @@
   function scheduleAutoDialog(delay) {
     if (!isTop || autoShown) return;
     setTimeout(function () {
-      if (autoShown || sheet || isStandalone() || recentlyDismissed()) return;
-      if (!document.body) return;
-      autoShown = true;
-      openInstallDialog();
+      relatedChecked.then(function () { // never prompt before the installed check has answered
+        if (autoShown || sheet || isStandalone() || recentlyDismissed()) return;
+        if (!document.body) return;
+        autoShown = true;
+        openInstallDialog();
+      });
     }, delay);
   }
 
@@ -630,6 +634,10 @@
     if (isAndroid && ls('get', INSTALLED_KEY) !== '1') {
       setTimeout(function () { if (!deferredPrompt) scheduleAutoDialog(1200); }, 1200);
     }
+  }
+
+  if (isTop && /[?&]install=1/.test(location.search)) {
+    window.addEventListener('load', function () { relatedChecked.then(function () { if (!isStandalone() && !sheet) { autoShown = true; openInstallDialog(); } }); });
   }
 
   // Click delegation: every Install button on every page goes through the controller.
