@@ -16,6 +16,12 @@
     </style>
 
 
+    <!-- Arcade screens draw behind the system bars. Set here so the app code does not call the deprecated colour APIs. -->
+    <style name="AppTheme.Game" parent="AppTheme.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
     </style>
