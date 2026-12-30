@@ -3,7 +3,7 @@
 **App name (max 30):** Necpra
 **Short description (max 80):** Chat, games, wallet and a shop manager in one app.
 **Category:** Communication  ·  **Tags:** messaging, social, finance tools (pick what the console offers)
-**Contact:** support@necpra.co.ke (check the mailbox receives mail before submitting) + https://necpra.co.ke/contact/  ·  **Privacy policy:** https://necpra.co.ke/legal/privacy.html
+**Contact:** dcha68893@gmail.com (check the mailbox receives mail before submitting) + https://necpra.co.ke/contact/  ·  **Privacy policy:** https://necpra.co.ke/legal/privacy.html
 
 ## Full description (max 4000)
 Necpra brings your everyday tools into one app for adults (18+).

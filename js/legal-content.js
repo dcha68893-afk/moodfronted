@@ -72,7 +72,7 @@
                     '<h4>Data retention and deletion</h4>' +
                     '<p>You may delete your account at any time from Settings, or via our <a href="/legal/account-deletion.html">account deletion page</a> if you no longer have the app installed. On deletion, your profile is immediately anonymised, your active sessions are revoked, and you leave all groups. Remaining data — including messages, Status/Vibe posts and their hosted media, and account records — is permanently deleted within 30 days. We may retain limited information beyond that where required by law (e.g. transaction records for tax/fraud purposes) or to resolve an active dispute, and will disclose any such retention if it applies to you.</p>' +
                     '<h4>Contact DPO</h4>' +
-                    '<p>Data Protection Officer: <a href="mailto:support@necpra.co.ke">support@necpra.co.ke</a></p>';
+                    '<p>Data Protection Officer: <a href="mailto:dcha68893@gmail.com">dcha68893@gmail.com</a></p>';
             }
         },
 
@@ -92,7 +92,7 @@
                     '<li>Go to <strong>Settings → Account → Delete Account</strong>.</li>' +
                     '<li>Confirm by typing "delete my account" and, if your account has a password, entering it. Accounts created with Google sign-in are not asked for a password.</li></ol>' +
                     '<h4>Option 2 — Request deletion by email</h4>' +
-                    '<p>If you no longer have the app installed, email <a href="mailto:support@necpra.co.ke?subject=Account%20Deletion%20Request">support@necpra.co.ke</a> from the address on your account (or include your Necpra username/email in the message) with the subject "Account Deletion Request." We will verify the request and begin deletion within 5 business days.</p>' +
+                    '<p>If you no longer have the app installed, email <a href="mailto:dcha68893@gmail.com?subject=Account%20Deletion%20Request">dcha68893@gmail.com</a> from the address on your account (or include your Necpra username/email in the message) with the subject "Account Deletion Request." We will verify the request and begin deletion within 5 business days.</p>' +
                     '<h4>Before you delete: your wallet</h4>' +
                     '<p>If your wallet still holds money (or a withdrawal is pending) we cannot delete the account, so that your money is never lost. Withdraw it to M-Pesa or send it first, then delete.</p>' +
                     '<h4>What gets deleted</h4>' +
@@ -106,7 +106,7 @@
                     '<h4>Timing</h4>' +
                     '<p>Your account is deactivated and your personal information anonymised immediately upon request. Remaining data is permanently purged within 30 days.</p>' +
                     '<h4>Questions</h4>' +
-                    '<p>Contact <a href="mailto:support@necpra.co.ke">support@necpra.co.ke</a> with any questions about this process.</p>';
+                    '<p>Contact <a href="mailto:dcha68893@gmail.com">dcha68893@gmail.com</a> with any questions about this process.</p>';
             }
         },
 

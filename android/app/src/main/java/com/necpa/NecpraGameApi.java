@@ -179,7 +179,13 @@ public final class NecpraGameApi {
     }
 
     public static JSONObject joinRoom(Context ctx, String code) throws Exception {
-        return call(ctx, "POST", "/rooms/" + code.trim().toUpperCase() + "/join", new JSONObject());
+        return joinRoom(ctx, code, null);
+    }
+
+    public static JSONObject joinRoom(Context ctx, String code, String school) throws Exception {
+        JSONObject b = new JSONObject();
+        if (school != null) b.put("school", school);
+        return call(ctx, "POST", "/rooms/" + code.trim().toUpperCase() + "/join", b);
     }
 
     public static JSONObject changeGame(Context ctx, String code, String game, int level, String subject) throws Exception {

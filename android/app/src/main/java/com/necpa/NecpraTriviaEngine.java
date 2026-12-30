@@ -146,24 +146,19 @@ public final class NecpraTriviaEngine {
         return s;
     }
 
+    /** Each level is its own block of questions, easiest first. Nothing repeats until the subject's bank is used up. */
     private static List<Raw> tieredSet(int level, String subject, Random rnd) {
         List<Raw> src = source(subject);
-        double[] w = tierWeights(level);
+        java.util.Collections.sort(src, new java.util.Comparator<Raw>() {
+            @Override public int compare(Raw x, Raw y) {
+                if (x.tier != y.tier) return Integer.compare(x.tier, y.tier);
+                int c = Integer.compare((x.id * 7919) % 1009, (y.id * 7919) % 1009);
+                return c != 0 ? c : Integer.compare(x.id, y.id);
+            }
+        });
+        int start = (int) (((level - 1L) * QUESTIONS_PER_LEVEL) % src.size());
         List<Raw> out = new ArrayList<>();
-        Set<Integer> seen = new HashSet<>();
-        for (int i = 0; i < QUESTIONS_PER_LEVEL; i++) {
-            List<Raw> unused = new ArrayList<>();
-            for (Raw r : src) if (!seen.contains(r.id)) unused.add(r);
-            List<Raw> pool = unused.isEmpty() ? src : unused;
-            double r0 = rnd.nextDouble();
-            int tier = r0 < w[0] ? 1 : (r0 < w[0] + w[1] ? 2 : 3);
-            List<Raw> tp = new ArrayList<>();
-            for (Raw r : pool) if (r.tier == tier) tp.add(r);
-            List<Raw> from = tp.isEmpty() ? pool : tp;
-            Raw chosen = from.get(rnd.nextInt(from.size()));
-            out.add(chosen);
-            seen.add(chosen.id);
-        }
+        for (int i = 0; i < QUESTIONS_PER_LEVEL; i++) out.add(src.get((start + i) % src.size()));
         return out;
     }
 

@@ -414,6 +414,29 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
     // ---- create: step 3, make the room and show the code
 
     private void createMatch(final String game, final long targetId, final String targetName) {
+        if ("trivia".equals(game)) pickExamSubject(game, targetId, targetName);
+        else createMatchNow(game, targetId, targetName);
+    }
+
+    private void pickExamSubject(final String game, final long targetId, final String targetName) {
+        final String[] labels = {"Mixed", "General", "Science", "Maths", "Geography", "History", "Kenya", "Tech", "Sports", "Entertainment", "Arts & Books"};
+        LinearLayout c = column();
+        c.addView(text("Choose the exam subject", 20, cText, true));
+        final Modal m = modal(c, true);
+        for (int i = 0; i < NecpraTriviaEngine.SUBJECTS.length; i++) {
+            final String key = NecpraTriviaEngine.SUBJECTS[i];
+            c.addView(space(8));
+            c.addView(button(labels[i], SECONDARY, new Runnable() {
+                @Override public void run() {
+                    store.setTriviaSubject(key);
+                    m.dismiss();
+                    createMatchNow(game, targetId, targetName);
+                }
+            }));
+        }
+    }
+
+    private void createMatchNow(final String game, final long targetId, final String targetName) {
         toast("Creating your match…");
         final int level = "chess".equals(game) ? 1 : store.level(game);
         final String subject = "trivia".equals(game) ? store.triviaSubject() : null;

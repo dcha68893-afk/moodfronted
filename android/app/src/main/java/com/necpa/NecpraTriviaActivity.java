@@ -85,8 +85,8 @@ public class NecpraTriviaActivity extends NecpraGameActivity {
                     }
                 }
             });
-            room.start();
             setAnswersEnabled(false);
+            askSchool();
             return;
         }
         if ("daily".equals(getIntent().getStringExtra(EXTRA_MODE))) {
@@ -535,7 +535,7 @@ public class NecpraTriviaActivity extends NecpraGameActivity {
 
     @Override protected void onBackRequested() {
         if (roomMode && !submittedRoom) {
-            confirm("Leave the match?", "Your opponent keeps playing and you forfeit this round.", "Leave", "Stay", true,
+            confirm("Leave the match?", "The others keep playing and you forfeit this exam.", "Leave", "Stay", true,
                     new Runnable() { @Override public void run() { finish(); } });
             return;
         }
@@ -549,6 +549,88 @@ public class NecpraTriviaActivity extends NecpraGameActivity {
     }
 
     // ------------------------------------------------------------------ rooms
+
+    /** Every player states their school before joining the exam. The last one is remembered. */
+    private void askSchool() {
+        final android.content.SharedPreferences sp = getSharedPreferences("necpra_trivia", MODE_PRIVATE);
+        LinearLayout c = column();
+        c.addView(text("Which school are you from?", 20, cText, true));
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setSingleLine(true);
+        in.setHint("School name");
+        in.setTextColor(cText);
+        in.setHintTextColor(cSub);
+        in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        in.setText(sp.getString("school", ""));
+        c.addView(in, new LinearLayout.LayoutParams(-1, -2));
+        final Modal m = modal(c, false);
+        c.addView(button("Join exam", GOLD, new Runnable() {
+            @Override public void run() {
+                String school = in.getText().toString().trim();
+                if (school.isEmpty()) {
+                    toast("Enter your school first");
+                    return;
+                }
+                sp.edit().putString("school", school).apply();
+                m.dismiss();
+                room.setSchool(school);
+                room.start();
+            }
+        }));
+        c.addView(space(8));
+        c.addView(button("Cancel", SECONDARY, new Runnable() {
+            @Override public void run() { m.dismiss(); finish(); }
+        }));
+    }
+
+    private TextView tvBoard;
+
+    /** Ranked list of everyone: most correct answers first, then fastest. */
+    private void showBoard() {
+        JSONObject r = room.room();
+        org.json.JSONArray a = r == null ? null : r.optJSONArray("players");
+        if (a == null) return;
+        if (tvBoard == null) {
+            answersBox.removeAllViews();
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            tvBoard = text("", 15, cText, false);
+            tvBoard.setLineSpacing(0, 1.2f);
+            tvBoard.setPadding(dp(8), dp(12), dp(8), dp(12));
+            sv.addView(tvBoard);
+            answersBox.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+            answersBox.addView(button("Done", SECONDARY, new Runnable() {
+                @Override public void run() { finish(); }
+            }));
+        }
+        java.util.List<JSONObject> done = new java.util.ArrayList<>();
+        int working = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject p = a.optJSONObject(i);
+            if (p == null) continue;
+            if (p.optBoolean("completed")) done.add(p);
+            else working++;
+        }
+        java.util.Collections.sort(done, new java.util.Comparator<JSONObject>() {
+            @Override public int compare(JSONObject x, JSONObject y) {
+                int c = Integer.compare(y.optInt("correct"), x.optInt("correct"));
+                return c != 0 ? c : Long.compare(x.optLong("timeMs"), y.optLong("timeMs"));
+            }
+        });
+        int total = Math.max(1, eng.total());
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < done.size(); i++) {
+            JSONObject p = done.get(i);
+            boolean mine = String.valueOf(p.opt("userId")).equals(room.myId());
+            out.append(i + 1).append(". ").append(p.optString("name", "Player")).append(mine ? " (you)" : "")
+               .append("\n     ").append(p.optString("school", "No school"))
+               .append("\n     ").append(p.optInt("correct")).append("/").append(total)
+               .append(" marks (").append(Math.round(p.optInt("correct") * 100f / total)).append("%)\n\n");
+        }
+        if (working > 0) out.append(working).append(" still doing the exam");
+        tvBoard.setText(out.toString());
+        tvQuestion.setText(room.finished() ? "Final results" : "Results so far");
+    }
+
 
     private void onRoomUpdate(JSONObject r) {
         if (!roomStarted) {
@@ -565,16 +647,12 @@ public class NecpraTriviaActivity extends NecpraGameActivity {
         boolean playing = "playing".equals(st) || "finished".equals(st);
         if (playing && matchStartMs == 0) matchStartMs = System.currentTimeMillis();
         if (!submittedRoom && eng != null && !eng.answered() && !eng.finished()) setAnswersEnabled(playing);
-        if (!playing) tvHint.setText("Waiting for your friend…  Code " + roomCode);
+        if (!playing) tvHint.setText("Waiting for players…  Code " + roomCode);
         if (!playing) tvHint.setVisibility(View.VISIBLE);
         else if (tvHint.getText().toString().startsWith("Waiting")) tvHint.setVisibility(View.GONE);
-        JSONObject opp = room.opponent();
-        if (opp != null) {
-            tvOpp.setVisibility(View.VISIBLE);
-            tvOpp.setText("Opponent · " + opp.optInt("answered", 0) + "/" + (eng == null ? 0 : eng.total()) + "  ·  "
-                    + opp.optInt("score", 0) + " pts" + (opp.optBoolean("completed") ? "  ✓ done" : ""));
-        }
-        if (room.finished() && submittedRoom) showRoomResult();
+        tvOpp.setVisibility(View.VISIBLE);
+        tvOpp.setText(room.playerCount() + " players in this exam");
+        if (submittedRoom) showBoard();
     }
 
     private void roomProgress() {
@@ -601,24 +679,8 @@ public class NecpraTriviaActivity extends NecpraGameActivity {
         room.submit(score, t, total, correct, new NecpraRoomSession.ResultCallback() {
             @Override public void onResult(JSONObject response, String error) {
                 if (error != null) toast(error);
-                if (room != null && room.finished()) showRoomResult();
+                if (room != null) showBoard();
             }
         });
-    }
-
-    private void showRoomResult() {
-        if (modalOpen()) return;
-        JSONObject me = room.mePlayer(), opp = room.opponent();
-        int mine = me == null ? 0 : me.optInt("score", 0), theirs = opp == null ? 0 : opp.optInt("score", 0);
-        int reward = room.myReward();
-        boolean won = mine > theirs;
-        boolean draw = mine == theirs;
-        pullServerCoins();
-        sfx.play(won ? NecpraSfx.WIN : NecpraSfx.FAIL);
-        resultCard(won ? "You won!" : (draw ? "It's a draw" : "Match finished"),
-                won ? "Higher score takes the match." : (draw ? "Same score — the reward is shared." : "Better luck in the rematch."),
-                won ? 3 : (draw ? 2 : 1),
-                new String[][]{{"You", mine + " pts"}, {"Opponent", theirs + " pts"}, {"Reward", reward > 0 ? "🪙 " + reward : "—"}},
-                "Done", new Runnable() { @Override public void run() { finish(); } }, null, null);
     }
 }

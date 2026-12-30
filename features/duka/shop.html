@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shops &amp; orders | Necpra Duka</title>
+<script src="/js/runtime-config.js"></script><script src="/js/config.js"></script>
+<style>
+:root{color-scheme:light dark}body{font:16px system-ui,sans-serif;margin:0 auto;max-width:640px;padding:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap}button,input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886}
+button{background:#2563eb;color:#fff;border:0;margin:4px 0}input,select{width:100%;box-sizing:border-box;margin:4px 0}
+.c{border:1px solid #8886;border-radius:12px;padding:12px;margin:10px 0}
+</style></head><body>
+<a href="/duka.html">← My Duka</a>
+<nav><button id="t1">Find shops</button><button id="t2">My orders</button><button id="t3">Owner: orders</button></nav>
+<div id="v"></div>
+<script>
+const v=document.getElementById('v');
+function token(){try{const o=JSON.parse(localStorage.getItem('kynecta_auth'));if(o&&o.token)return o.token}catch(_){}
+  return window.__kynToken||window.__accessToken||localStorage.getItem('authToken')||localStorage.getItem('token')||localStorage.getItem('necpa_token')||localStorage.getItem('accessToken')||''}
+function base(){return String((window.__getApiBase&&window.__getApiBase())||(window.__kynAPI&&window.__kynAPI.baseUrl)||window.API_BASE_URL||'').replace(/\/+$/,'').replace(/\/api$/,'')}
+async function api(path,method,body){
+  const r=await fetch(base()+'/api/duka'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||'Please sign in and check your internet');return j.data}
+// textContent only: shop and product names are typed by other people.
+function el(tag,text,parent,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;(parent||v).appendChild(e);return e}
+function btn(text,fn,parent){const b=el('button',text,parent);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alert(e.message)}b.disabled=false};return b}
+function field(label,parent,value){const i=el('input',null,parent);i.placeholder=label;i.value=value||'';return i}
+function go(fn){v.textContent='Loading…';fn().catch(e=>{v.textContent=e.message})}
+const ksh=n=>'KSh '+Number(n).toLocaleString();
+
+async function find(q){
+  const d=await api('/market/shops?search='+encodeURIComponent(q||''));v.textContent='';
+  const s=field('Search shop name or place',v,q);btn('Search',()=>find(s.value));
+  if(!d.shops.length)el('p','No shops found.');
+  d.shops.forEach(x=>{const c=el('div',null,v,'c');el('b',x.name,c);el('div',x.location||'',c);
+    btn(x.joined?'Open':'Join',async()=>{if(!x.joined)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id)},c)});
+}
+async function shop(id){
+  const {shop:s,products}=await api('/market/shops/'+id);v.textContent='';
+  el('h2',s.name);const picks=[];
+  products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',ksh(p.price)+' per '+p.unit+(p.discountPercent?' · '+p.discountPercent+'% off':'')+(p.available>0?'':' · out of stock'),c);
+    if(p.available>0){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
+  if(!s.payTo)el('p','This shop has not added its Pochi number yet. You can see prices but cannot order.');
+  const total=el('h3','Total: KSh 0');
+  function sum(){const t=picks.reduce((a,x)=>a+x.p.price*(1-x.p.discountPercent/100)*(Number(x.i.value)||0),0);total.textContent='Total: '+ksh(Math.round(t*100)/100)}
+  el('p','Sending someone to collect? Enter their details.');
+  const cn=field('Collector name (optional)'),cp=field('Collector phone (optional)');
+  if(s.payTo)btn('Place order',async()=>{
+    const items=picks.filter(x=>Number(x.i.value)>0).map(x=>({productId:x.p.id,qty:Number(x.i.value)}));
+    await api('/market/shops/'+id+'/orders','POST',{items,collectorName:cn.value,collectorPhone:cp.value});
+    await mine()});
+}
+function card(o){const c=el('div',null,v,'c');el('b',(o.shopName?o.shopName+' · ':'')+ksh(o.total)+' · '+o.status.replace('_',' '),c);
+  el('div',new Date(o.createdAt).toLocaleString(),c);
+  o.items.forEach(i=>el('div',i.qty+' '+i.unit+' × '+i.name+' = '+ksh(i.lineTotal),c));
+  if(o.discount)el('div','Discount: '+ksh(o.discount),c);
+  el('div','Pickup code: '+o.pickupCode,c);
+  el('div','Collector: '+(o.collectorName?o.collectorName+' '+(o.collectorPhone||''):'the customer'),c);
+  if(o.mpesaReceipt)el('div','M-PESA code: '+o.mpesaReceipt,c);return c}
+async function mine(){
+  const d=await api('/market/orders');v.textContent='';if(!d.orders.length)el('p','No orders yet.');
+  d.orders.forEach(o=>{const c=card(o);
+    if(o.status==='awaiting_payment'||o.status==='payment_sent'){
+      el('p','Pay '+ksh(o.total)+' on M-PESA: Pochi la Biashara → number '+o.payTo.replace('+254','0')+'. Check the name, then enter the code from your SMS.',c);
+      const i=field('M-PESA code',c,o.mpesaReceipt);
+      btn('I have paid',async()=>{await api('/market/orders/'+o.id+'/paid','POST',{mpesaReceipt:i.value});await mine()},c)}
+    if(o.status==='awaiting_payment')btn('Cancel order',async()=>{await api('/market/orders/'+o.id+'/cancel','POST',{});await mine()},c);
+  });
+}
+async function owner(){
+  const {shops}=await api('/shops');v.textContent='';if(!shops.length){el('p','You have no shop yet.');return}
+  const sel=el('select');shops.forEach(s=>{el('option',s.name,sel).value=s.id});const box=el('div');
+  async function load(){
+    const id=sel.value,st=await api('/shops/'+id+'/market-settings'),d=await api('/shops/'+id+'/orders');box.textContent='';
+    const ph=field('Your Pochi la Biashara number',box,st.pochiPhone);
+    btn('Save',async()=>{await api('/shops/'+id+'/market-settings','PUT',{pochiPhone:ph.value});alert('Saved')},box);
+    el('h3','Discount for each product (0 = none)',box);
+    st.products.forEach(p=>{const c=el('div',null,box,'c');el('div',p.name+' · '+ksh(p.price),c);const i=field('Discount %',c,String(p.discountPercent));i.type='number';
+      btn('Save discount',async()=>{await api('/shops/'+id+'/products/'+p.id+'/discount','PUT',{discountPercent:Number(i.value)||0});alert('Saved')},c)});
+    el('p','Confirm only after you see the same code and amount in your own M-PESA message.',box);
+    d.orders.forEach(o=>{const c=card(o);box.appendChild(c);
+      const act=(label,a)=>btn(label,async()=>{await api('/shops/'+id+'/orders/'+o.id+'/'+a,'POST',{});await load()},c);
+      if(o.status==='payment_sent'){act('Money received','confirm');act('Not received','reject')}
+      if(o.status==='confirmed')act('Goods collected (check pickup code)','collected')});
+  }
+  sel.onchange=()=>load().catch(e=>alert(e.message));await load();
+}
+t1.onclick=()=>go(()=>find());t2.onclick=()=>go(mine);t3.onclick=()=>go(owner);go(()=>find());
+</script></body></html>

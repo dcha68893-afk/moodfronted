@@ -35,6 +35,7 @@ public final class NecpraRoomSession {
     private final String me;
 
     private volatile JSONObject room;
+    private volatile String school;
     private volatile String role = "";
     private JSONObject pendingState;
     private int pendingScore;
@@ -52,6 +53,9 @@ public final class NecpraRoomSession {
 
     public String code() { return code; }
 
+    /** Set before start() so it is sent with the join. */
+    public void setSchool(String s) { school = s; }
+
     public String role() { return role; }
 
     public JSONObject room() { return room; }
@@ -64,7 +68,7 @@ public final class NecpraRoomSession {
         io.execute(new Runnable() {
             @Override public void run() {
                 try {
-                    JSONObject r = NecpraGameApi.joinRoom(ctx, code);
+                    JSONObject r = NecpraGameApi.joinRoom(ctx, code, school);
                     role = r.optString("role", "");
                     publish(r.optJSONObject("room"));
                 } catch (Exception e) {
