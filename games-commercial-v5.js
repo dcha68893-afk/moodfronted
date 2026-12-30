@@ -43,8 +43,9 @@ async function joinRoom(code){
  catch(e){toast(e.message)}
 }
 async function openRoom(){
- const m=roomModal();m.classList.add('show');if(!room){const code=new URLSearchParams(location.search).get('gameRoom');if(code)await joinRoom(code)}renderRoom();startRoomPoll();
+ const m=roomModal();m.classList.add('show');m.querySelector('#gameRoomCreate').hidden=roomGame()==='home';if(!room){const code=new URLSearchParams(location.search).get('gameRoom');if(code)await joinRoom(code)}renderRoom();startRoomPoll();
 }
+window.__openGameRoom=openRoom;
 function launchMatchIfReady(){if(!room||!['ready','playing'].includes(room.status))return;window.__gameRoomMatch=room;const active=document.querySelector('.screen.active')?.id;if(active!==room.gameType&&typeof window.openGame==='function'){try{window.openGame(room.gameType)}catch(_){}}const m=document.getElementById('gameRoomModal');if(m)m.classList.remove('show');renderLiveMatch();try{window.dispatchEvent(new CustomEvent('game:match-ready',{detail:room}))}catch(_){} }
 function startRoomPoll(){stopRoomPoll();roomPoll=setInterval(async()=>{if(!room)return;try{const j=await roomApi('/'+encodeURIComponent(room.code));const prevGame=room.gameType;room=j.room;if(prevGame&&room.gameType!==prevGame)toast('Your partner switched to '+(GAME_LABEL[room.gameType]||room.gameType));if(j.role)window.__gameRoomRole=j.role;renderRoom();launchMatchIfReady()}catch(_){}},1500)}
 function stopRoomPoll(){if(roomPoll){clearInterval(roomPoll);roomPoll=null}}

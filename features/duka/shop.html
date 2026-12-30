@@ -13,9 +13,11 @@ button{background:#2563eb;color:#fff;border:0;margin:4px 0}input,select{width:10
 <div id="v"></div>
 <script>
 const v=document.getElementById('v');
-function token(){try{const o=JSON.parse(localStorage.getItem('kynecta_auth'));if(o&&o.token)return o.token}catch(_){}
-  return window.__kynToken||window.__accessToken||localStorage.getItem('authToken')||localStorage.getItem('token')||localStorage.getItem('necpa_token')||localStorage.getItem('accessToken')||''}
-function base(){return String((window.__getApiBase&&window.__getApiBase())||(window.__kynAPI&&window.__kynAPI.baseUrl)||window.API_BASE_URL||'').replace(/\/+$/,'').replace(/\/api$/,'')}
+const P=window.parent!==window?window.parent:{};
+function token(){try{const a=window.getAuthSession&&window.getAuthSession();if(a&&a.token)return a.token}catch(_){}
+  try{const o=JSON.parse(localStorage.getItem('kynecta_auth'));if(o&&o.token)return o.token}catch(_){}
+  return window.__kynToken||window.__accessToken||localStorage.getItem('authToken')||localStorage.getItem('token')||localStorage.getItem('necpa_token')||localStorage.getItem('accessToken')||P.__kynToken||P.__accessToken||''}
+function base(){return String((window.__getApiBase&&window.__getApiBase())||(window.__kynAPI&&window.__kynAPI.baseUrl)||window.API_BASE_URL||(P.__getApiBase&&P.__getApiBase())||P.API_BASE_URL||'').replace(/\/+$/,'').replace(/\/api$/,'')}
 async function api(path,method,body){
   const r=await fetch(base()+'/api/duka'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||'Please sign in and check your internet');return j.data}
@@ -30,14 +32,17 @@ async function find(q){
   const d=await api('/market/shops?search='+encodeURIComponent(q||''));v.textContent='';
   const s=field('Search shop name or place',v,q);btn('Search',()=>find(s.value));
   if(!d.shops.length)el('p','No shops found.');
-  d.shops.forEach(x=>{const c=el('div',null,v,'c');el('b',x.name,c);el('div',x.location||'',c);
-    btn(x.joined?'Open':'Join',async()=>{if(!x.joined)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id)},c)});
+  d.shops.forEach(x=>{const c=el('div',null,v,'c');el('b',x.name,c);el('div',[x.location,x.productCount+' product'+(x.productCount===1?'':'s'),x.mine?'your shop':''].filter(Boolean).join(' · '),c);
+    btn(x.mine?'View my shop':x.joined?'Open':'Join',async()=>{if(!x.joined&&!x.mine)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id)},c)});
 }
 async function shop(id){
   const {shop:s,products}=await api('/market/shops/'+id);v.textContent='';
   el('h2',s.name);const picks=[];
+  if(!products.length)el('p','No products in this shop yet.');
+  if(s.mine)el('p','This is how customers see your shop.');
   products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',ksh(p.price)+' per '+p.unit+(p.discountPercent?' · '+p.discountPercent+'% off':'')+(p.available>0?'':' · out of stock'),c);
-    if(p.available>0){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
+    if(p.available>0&&!s.mine){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
+  if(s.mine){if(!s.payTo)el('p','Add your Pochi number under “Owner: orders” so customers can order.');return}
   if(!s.payTo)el('p','This shop has not added its Pochi number yet. You can see prices but cannot order.');
   const total=el('h3','Total: KSh 0');
   function sum(){const t=picks.reduce((a,x)=>a+x.p.price*(1-x.p.discountPercent/100)*(Number(x.i.value)||0),0);total.textContent='Total: '+ksh(Math.round(t*100)/100)}
@@ -83,5 +88,5 @@ async function owner(){
   }
   sel.onchange=()=>load().catch(e=>alert(e.message));await load();
 }
-t1.onclick=()=>go(()=>find());t2.onclick=()=>go(mine);t3.onclick=()=>go(owner);go(()=>find());
+t1.onclick=()=>go(()=>find());t2.onclick=()=>go(mine);t3.onclick=()=>go(owner);go(location.hash==='#orders'?owner:()=>find());
 </script></body></html>

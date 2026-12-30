@@ -1,7 +1,7 @@
 (function () {
 'use strict';
   // Money-style tiles for the DUKA tools: [icon, colour, subtitle].
-  var TILES = { dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Cash & debts'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'] };
+  var TILES = { dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Cash & debts'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'], join: ['right-to-bracket', '#0369a1', 'Shops to buy from'], orders: ['bag-shopping', '#c2410c', 'Pochi & discounts'] };
   function tileHtml(id, label) {
     var x = TILES[id] || ['circle', '#475569', ''];
     return '<i class="fas fa-' + x[0] + ' tile-ic" style="background:' + x[1] + '" aria-hidden="true"></i><b>' + label + '</b><small>' + x[2] + '</small>';
@@ -222,6 +222,8 @@ function header() {
     (S.shops.length < S.maxShops ? '<button class="btn2" type="button" data-act="newShop" title="Add another shop"><i class="fas fa-plus"></i> Shop</button>' : '') + '</div></div>' +
     '<div class="tabs">' + tools.map(function (t) {
       return '<button class="tab" data-act="tab" data-tab="' + t[0] + '" type="button">' + tileHtml(t[0], t[1] + (t[0] === 'pos' && S.cart.length ? ' (' + S.cart.length + ')' : '')) + '</button>';
+    }).join('') + [['join', 'Join a duka'], ['orders', 'Customer orders']].map(function (t) {
+      return '<a class="tab" style="text-decoration:none" href="/features/duka/shop.html#' + t[0] + '">' + tileHtml(t[0], t[1]) + '</a>';
     }).join('') + '</div>';
 }
 function viewDash() {
