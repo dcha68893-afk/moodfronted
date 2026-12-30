@@ -3,13 +3,25 @@
 <title>Shops &amp; orders | Necpra Duka</title>
 <script src="/js/runtime-config.js"></script><script src="/js/config.js"></script>
 <style>
-:root{color-scheme:light dark}body{font:16px system-ui,sans-serif;margin:0 auto;max-width:640px;padding:12px}
-nav{display:flex;gap:6px;flex-wrap:wrap}button,input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886}
-button{background:#2563eb;color:#fff;border:0;margin:4px 0}input,select{width:100%;box-sizing:border-box;margin:4px 0}
-.c{border:1px solid #8886;border-radius:12px;padding:12px;margin:10px 0}
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14211c;--soft:#5d6b65;--line:#dde5e1;--a:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1714;--card:#18231f;--ink:#e8f0ec;--soft:#9db0a7;--line:#2b3a34}}
+body{font:15px/1.45 system-ui,sans-serif;margin:0 auto;max-width:640px;padding:12px;background:var(--bg);color:var(--ink)}
+body.own{--a:#047857}a{color:var(--a);text-decoration:none;font-weight:600}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hero{background:var(--a);color:#fff;border-radius:18px;padding:16px;margin:10px 0}.hero h1{font-size:22px;margin:0}.hero p{margin:4px 0 0}
+.roles,nav{display:flex;gap:8px;margin:10px 0}
+button,input,select{font:inherit;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{font-weight:650;cursor:pointer}.c button,#v>button{background:var(--a);border-color:var(--a);color:#fff;margin:6px 6px 0 0}
+.roles button,nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#fff}
+input,select{width:100%;box-sizing:border-box;margin:4px 0}h3{margin:20px 0 4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.c.mine{border:2px solid #047857}.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;margin-bottom:6px;background:#1d4ed822;color:var(--a)}
+.mine .tag{background:#04785722;color:#059669}
 </style></head><body>
 <a href="/duka.html">← My Duka</a>
-<nav><button id="t1">Find shops</button><button id="t2">My orders</button><button id="t3">Owner: orders</button></nav>
+<div class="hero"><h1 id="title"></h1><p id="sub"></p></div>
+<div class="roles" id="roles"></div><nav id="menu"></nav>
 <div id="v"></div>
 <script>
 const v=document.getElementById('v');
@@ -27,33 +39,42 @@ function btn(text,fn,parent){const b=el('button',text,parent);b.onclick=async()=
 function field(label,parent,value){const i=el('input',null,parent);i.placeholder=label;i.value=value||'';return i}
 function go(fn){v.textContent='Loading…';fn().catch(e=>{v.textContent=e.message})}
 const ksh=n=>'KSh '+Number(n).toLocaleString();
-
+const I={buy:'<path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/>',own:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6H3zM10 20v-5h4v5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',tag:'<path d="M3 12V4h8l10 10-8 8zM7.5 8h.01"/>',pay:'<path d="M3 6h18v12H3zM3 10h18"/>'};
+let owned=[],role='buy',page='shops',shopSel='';
+function tab(box,icon,text,on,fn){const b=el('button',null,box);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+I[icon]+'</svg>';el('span',text,b);b.setAttribute('aria-pressed',on);b.onclick=fn}
+const PAGES={buy:[['shops','buy','Shops',()=>find()],['mine','list','My orders',()=>mine()]],own:[['orders','list','Customer orders',()=>owner()],['prices','tag','Discounts',()=>owner()],['payment','pay','Payment number',()=>owner()]]};
+function show(r,p){role=r;page=p||PAGES[r][0][0];document.body.className=r==='own'?'own':'';
+  roles.textContent='';tab(roles,'buy','I am buying',r==='buy',()=>show('buy'));tab(roles,'own','My shop (owner)',r==='own',()=>show('own'));
+  menu.textContent='';PAGES[r].forEach(x=>tab(menu,x[1],x[2],x[0]===page,()=>show(r,x[0])));
+  title.textContent=r==='own'?'Manage your shop':'Shop from others';sub.textContent=r==='own'?'Handle orders, set discounts and receive payments.':'Join a duka, order and collect your goods.';
+  go(PAGES[r].find(x=>x[0]===page)[3])}
+function shopCard(x,isMine){const c=el('div',null,v,isMine?'c mine':'c');el('span',isMine?'You own this shop':x.joined?'Joined':'Not joined',c,'tag');el('br',null,c);el('b',x.name,c);
+  el('div',[x.location,x.productCount!=null?x.productCount+' products':''].filter(Boolean).join(', '),c);
+  if(isMine){btn('Manage shop',async()=>{shopSel=x.id;show('own')},c);btn('Preview as customer',async()=>{if(!x.joined)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id,true)},c)}
+  else btn(x.joined?'Open shop':'Join shop',async()=>{if(!x.joined)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id)},c)}
 async function find(q){
   const d=await api('/market/shops?search='+encodeURIComponent(q||''));v.textContent='';
   const s=field('Search shop name or place',v,q);btn('Search',()=>find(s.value));
-  if(!d.shops.length)el('p','No shops found.');
-  d.shops.forEach(x=>{const c=el('div',null,v,'c');el('b',x.name,c);el('div',[x.location,x.productCount+' product'+(x.productCount===1?'':'s'),x.mine?'your shop':''].filter(Boolean).join(' · '),c);
-    btn(x.mine?'View my shop':x.joined?'Open':'Join',async()=>{if(!x.joined&&!x.mine)await api('/market/shops/'+x.id+'/join','POST',{});await shop(x.id)},c)});
+  const ids=new Set(owned.map(o=>o.id)),isMine=x=>x.mine||ids.has(x.id);
+  [['Your own shop',d.shops.filter(isMine),true],['Shops you joined',d.shops.filter(x=>!isMine(x)&&x.joined)],['Other shops to join',d.shops.filter(x=>!isMine(x)&&!x.joined)]].forEach(([h,list,m])=>{if(list.length){el('h3',h);list.forEach(x=>shopCard(x,m))}});
+  if(!d.shops.length)el('p','No shops match. Try another name or place.');
 }
-async function shop(id){
-  const {shop:s,products}=await api('/market/shops/'+id);v.textContent='';
-  el('h2',s.name);const picks=[];
-  if(!products.length)el('p','No products in this shop yet.');
-  if(s.mine)el('p','This is how customers see your shop.');
-  products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',ksh(p.price)+' per '+p.unit+(p.discountPercent?' · '+p.discountPercent+'% off':'')+(p.available>0?'':' · out of stock'),c);
-    if(p.available>0&&!s.mine){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
-  if(s.mine){if(!s.payTo)el('p','Add your Pochi number under “Owner: orders” so customers can order.');return}
-  if(!s.payTo)el('p','This shop has not added its Pochi number yet. You can see prices but cannot order.');
+async function shop(id,preview){
+  const {shop:s,products}=await api('/market/shops/'+id);v.textContent='';const own=preview||s.mine||owned.some(o=>o.id===s.id);
+  el('h2',s.name);if(own)el('p','Preview: this is what customers see. You cannot order from your own shop.');
+  const picks=[];if(!products.length)el('p','No products in this shop yet.');
+  products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',ksh(p.price)+' per '+p.unit+(p.discountPercent?', '+p.discountPercent+'% off':'')+(p.available>0?'':', out of stock'),c);
+    if(p.available>0&&!own){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
+  if(own)return;
+  if(!s.payTo){el('p','This shop has not added its Pochi number yet, so you cannot order.');return}
   const total=el('h3','Total: KSh 0');
   function sum(){const t=picks.reduce((a,x)=>a+x.p.price*(1-x.p.discountPercent/100)*(Number(x.i.value)||0),0);total.textContent='Total: '+ksh(Math.round(t*100)/100)}
   el('p','Sending someone to collect? Enter their details.');
   const cn=field('Collector name (optional)'),cp=field('Collector phone (optional)');
-  if(s.payTo)btn('Place order',async()=>{
-    const items=picks.filter(x=>Number(x.i.value)>0).map(x=>({productId:x.p.id,qty:Number(x.i.value)}));
-    await api('/market/shops/'+id+'/orders','POST',{items,collectorName:cn.value,collectorPhone:cp.value});
-    await mine()});
+  btn('Place order',async()=>{const items=picks.filter(x=>Number(x.i.value)>0).map(x=>({productId:x.p.id,qty:Number(x.i.value)}));
+    await api('/market/shops/'+id+'/orders','POST',{items,collectorName:cn.value,collectorPhone:cp.value});show('buy','mine')});
 }
-function card(o){const c=el('div',null,v,'c');el('b',(o.shopName?o.shopName+' · ':'')+ksh(o.total)+' · '+o.status.replace('_',' '),c);
+function card(o){const c=el('div',null,v,'c');el('b',(o.shopName?o.shopName+', ':'')+ksh(o.total)+', '+o.status.replace('_',' '),c);
   el('div',new Date(o.createdAt).toLocaleString(),c);
   o.items.forEach(i=>el('div',i.qty+' '+i.unit+' × '+i.name+' = '+ksh(i.lineTotal),c));
   if(o.discount)el('div','Discount: '+ksh(o.discount),c);
@@ -71,22 +92,23 @@ async function mine(){
   });
 }
 async function owner(){
-  const {shops}=await api('/shops');v.textContent='';if(!shops.length){el('p','You have no shop yet.');return}
-  const sel=el('select');shops.forEach(s=>{el('option',s.name,sel).value=s.id});const box=el('div');
+  v.textContent='';if(!owned.length){el('p','You do not own a shop yet. Create one in My Duka.');return}
+  const sel=el('select');owned.forEach(s=>{el('option',s.name,sel).value=s.id});if(shopSel)sel.value=shopSel;const box=el('div');const at=page;
   async function load(){
-    const id=sel.value,st=await api('/shops/'+id+'/market-settings'),d=await api('/shops/'+id+'/orders');box.textContent='';
-    const ph=field('Your Pochi la Biashara number',box,st.pochiPhone);
-    btn('Save',async()=>{await api('/shops/'+id+'/market-settings','PUT',{pochiPhone:ph.value});alert('Saved')},box);
-    el('h3','Discount for each product (0 = none)',box);
-    st.products.forEach(p=>{const c=el('div',null,box,'c');el('div',p.name+' · '+ksh(p.price),c);const i=field('Discount %',c,String(p.discountPercent));i.type='number';
+    const id=shopSel=sel.value;box.textContent='Loading…';
+    const d=at==='orders'?await api('/shops/'+id+'/orders'):await api('/shops/'+id+'/market-settings');box.textContent='';
+    if(at==='payment'){const c=el('div',null,box,'c mine');const ph=field('Your Pochi la Biashara number',c,d.pochiPhone);
+      btn('Save number',async()=>{await api('/shops/'+id+'/market-settings','PUT',{pochiPhone:ph.value});alert('Saved')},c)}
+    if(at==='prices')d.products.forEach(p=>{const c=el('div',null,box,'c');el('b',p.name,c);el('div',ksh(p.price)+'. Discount % (0 = none)',c);const i=field('Discount %',c,String(p.discountPercent));i.type='number';
       btn('Save discount',async()=>{await api('/shops/'+id+'/products/'+p.id+'/discount','PUT',{discountPercent:Number(i.value)||0});alert('Saved')},c)});
-    el('p','Confirm only after you see the same code and amount in your own M-PESA message.',box);
-    d.orders.forEach(o=>{const c=card(o);box.appendChild(c);
-      const act=(label,a)=>btn(label,async()=>{await api('/shops/'+id+'/orders/'+o.id+'/'+a,'POST',{});await load()},c);
-      if(o.status==='payment_sent'){act('Money received','confirm');act('Not received','reject')}
-      if(o.status==='confirmed')act('Goods collected (check pickup code)','collected')});
+    if(at==='orders'){el('p','Confirm only after you see the same code and amount in your own M-PESA message.',box);if(!d.orders.length)el('p','No customer orders yet.',box);
+      d.orders.forEach(o=>{const c=card(o);box.appendChild(c);
+        const act=(label,a)=>btn(label,async()=>{await api('/shops/'+id+'/orders/'+o.id+'/'+a,'POST',{});await load()},c);
+        if(o.status==='payment_sent'){act('Money received','confirm');act('Not received','reject')}
+        if(o.status==='confirmed')act('Goods collected (check pickup code)','collected')})}
   }
   sel.onchange=()=>load().catch(e=>alert(e.message));await load();
 }
-t1.onclick=()=>go(()=>find());t2.onclick=()=>go(mine);t3.onclick=()=>go(owner);go(location.hash==='#orders'?owner:()=>find());
+(async()=>{v.textContent='Loading…';try{owned=(await api('/shops')).shops}catch(_){}
+  const h=location.hash;if(h==='#orders')show('own');else show('buy',h==='#mine'?'mine':'shops')})();
 </script></body></html>
