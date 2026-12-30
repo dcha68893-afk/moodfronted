@@ -149,7 +149,9 @@ html,body{background:var(--kyn-bg-root);color:var(--kyn-text-primary)}
 @media(prefers-reduced-motion:reduce){#block .cell.filled{transform:none}}</style>
 <style id="necpra-block-parity">.block-mode{display:flex;gap:6px;justify-content:center;margin:2px 0 8px}.block-mode[hidden]{display:none}.block-mode button{min-width:92px;height:34px;border-radius:999px;border:1px solid var(--g-line,#fff3);background:var(--g-surface,#fff1);color:var(--kyn-text-primary,inherit);font-weight:900;font-size:12px;letter-spacing:.4px}.block-mode button.on{background:var(--g-accent,var(--kyn-accent-purple,#8b5cf6));color:#fff;border-color:transparent}</style>
 <link rel="stylesheet" href="/css/necpra-polish.css">
-</head><body><div id="app"><section id="home" class="screen active"><div class="top"><span class="icon spacer" aria-hidden="true"></span><div class="title">NECPRA ARCADE</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()"><span id="sndBtn" role="button" aria-label="Sound and vibration" onclick="event.stopPropagation();toggleSound()" style="cursor:pointer;margin-right:10px;font-size:16px">🔊</span>🪙 <span id="coins">1,200</span></div></div><div class="home"><div class="hero"><div class="eyebrow">PREMIUM GAME ROOM</div><h1>Play. Flow. Win.</h1><p>Touch-first games with fluid animation, sound and satisfying feedback.</p></div><div style="display:grid;gap:8px;margin:0 0 14px"><b>Play Together</b><button type="button" class="subject-choice" onclick="window.__triviaForRoom=false;window.__openGameRoom&&window.__openGameRoom()">🔑 Join a room with a code</button><button type="button" class="subject-choice" onclick="window.__triviaForRoom=true;openGame('trivia')">🧠 Create a trivia exam room</button></div><div class="grid" id="arcadeGames"></div><div class="stats"><div class="stat"><b id="games">0</b><span>Games</span></div><div class="stat"><b id="best">0</b><span>Best Score</span></div><div class="stat"><b id="streak">0</b><span>Streak</span></div></div></div></section>
+<style>.tv-pick{display:grid;gap:10px}.tv-pick button{display:grid;grid-template-columns:52px 1fr;column-gap:12px;text-align:left;align-items:center;padding:12px;border-radius:18px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:inherit}
+.tv-pick i{grid-row:span 2;width:52px;height:52px;border-radius:16px;background:var(--c);display:grid;place-items:center;font-size:26px;font-style:normal;color:#fff}
+body:has(#home.active) :is(#v4Challenge,#v4DifficultyButton,#necpraLevelDone,#triviaSubjects){display:none!important}</style></head><body><div id="app"><section id="home" class="screen active"><div class="top"><span class="icon spacer" aria-hidden="true"></span><div class="title">NECPRA ARCADE</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()"><span id="sndBtn" role="button" aria-label="Sound and vibration" onclick="event.stopPropagation();toggleSound()" style="cursor:pointer;margin-right:10px;font-size:16px">🔊</span>🪙 <span id="coins">1,200</span></div></div><div class="home"><div class="hero"><div class="eyebrow">PREMIUM GAME ROOM</div><h1>Play. Flow. Win.</h1><p>Touch-first games with fluid animation, sound and satisfying feedback.</p></div><div style="display:grid;gap:8px;margin:0 0 14px"><b>Play Together</b><button type="button" class="subject-choice" onclick="window.__triviaForRoom=false;window.__openGameRoom&&window.__openGameRoom()">🔑 Join a room with a code</button></div><div class="grid" id="arcadeGames"></div><div class="stats"><div class="stat"><b id="games">0</b><span>Games</span></div><div class="stat"><b id="best">0</b><span>Best Score</span></div><div class="stat"><b id="streak">0</b><span>Streak</span></div></div></div></section>
 
 <section id="water" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Water Sort</div><div class="coins">LEVEL <span id="wl">1</span></div></div><div class="ws-body"><div class="ws-info">Moves <b id="wsMoves">0</b></div><div id="wsBoard" class="ws-board"></div><div class="ws-tools"><button type="button" id="wsUndo">Undo</button><button type="button" id="wsRestart">Restart</button><button type="button" id="wsTube">+ Tube (10 coins)</button></div></div></section>
 <section id="block" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Block Puzzle</div><div class="coins">LEVEL <span id="bl">1</span></div></div><div class="blockbody"><div><div class="score" id="bs">0</div><div class="target">LEVEL GOAL <b id="blockTarget">500</b> POINTS</div><div id="blockOpponent" class="block-opponent" hidden></div></div><div class="block-mode" id="blockMode"><button type="button" data-m="levels">Levels</button><button type="button" data-m="classic">Classic</button><button type="button" data-m="daily">Daily</button></div><div id="board" class="board"></div><div id="tray" class="tray"></div><div class="block-dock" id="blockControls"><button id="blockHold" class="block-hold" type="button" title="Hold" aria-label="Hold one piece">HOLD</button><button class="block-tool" type="button" onclick="rotateBlockPower()" title="Rotate" aria-label="Rotate"><b>↻</b></button><button class="block-tool" type="button" onclick="shuffleBlockPower()" title="Shuffle" aria-label="Shuffle"><b>⇄</b></button><button class="block-tool" type="button" onclick="blastBlockPower()" title="Blast" aria-label="Blast"><b>●</b></button></div></div><div id="bo" class="overlay"><div class="modal"><div class="big">🏆</div><h2>NO MOVES</h2><p id="bot">Score: 0</p><p>Reopen space for <b>10 coins</b> or restart the level.</p><div class="row"><button class="primary" onclick="continueBlockWithCoins()">🪙 10 COINS</button><button onclick="restartBlock()">Restart</button></div><button class="action" onclick="home()">Exit</button></div></div></section>
@@ -287,7 +289,7 @@ addEventListener('message',function(ev){if(ev.data&&ev.data.type==='NECPRA_GAMES
 // relays these straight up to chat.html — see the message listener added
 // there.
 function notifyGamesPanel(open){try{parent.postMessage({type:open?'GAMES_PANEL_OPENED':'GAMES_PANEL_CLOSED'},'*')}catch(e){}}
-function home(){show('home');if(__gameHist){__gameHist=false;try{history.back()}catch(e){}}try{clearInterval(timer);clearTimeout(triviaAdvance)}catch(e){};try{clearInterval(window.__dailyTimer)}catch(e){};window.__dailyTimer=null;$('prog')?.style.setProperty('width','0%');$('answers')?.replaceChildren();if($('q'))$('q').textContent='';$('triviaSubjects')?.classList.remove('show');updateHome();notifyGamesPanel(false)}
+function home(){$('triviaSubjects')?.remove();$('necpraLevelDone')?.classList.remove('show');window.__triviaForRoom=false;show('home');if(__gameHist){__gameHist=false;try{history.back()}catch(e){}}try{clearInterval(timer);clearTimeout(triviaAdvance)}catch(e){};try{clearInterval(window.__dailyTimer)}catch(e){};window.__dailyTimer=null;$('prog')?.style.setProperty('width','0%');$('answers')?.replaceChildren();if($('q'))$('q').textContent='';$('triviaSubjects')?.classList.remove('show');updateHome();notifyGamesPanel(false)}
 var __gameHist=false;function __openGameWeb(x){if(!__gameHist){try{history.pushState({arcade:1},'');__gameHist=true}catch(e){}}data.games++;save();notifyGamesPanel(true);show(x);x==='water'?window.__openWater():x==='block'?initBlock():x==='trivia'?openTriviaChooser():x==='crossword'?openCrossword():x==='chess'&&window.__MOOD_CHESS_OPEN__?.()}
 /* ---- Native 3D arcade (Android APK). Falls back to the web game whenever the APK is older, the game is not native, a live room is
    active, or localStorage necpra_native_games is '0' (kill switch). The iframe has no Capacitor of its own, so the plugin wrapper
@@ -310,7 +312,7 @@ function __openNativeGame(x){return new Promise(function(res){const P=__ngPlugin
  }).catch(function(){res(false)})})}
 setTimeout(function(){const P=__ngPlugin();if(P&&P.nativeGameState)P.nativeGameState().then(__ngAdopt).catch(function(){})},900);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){const P=__ngPlugin();if(P&&P.nativeGameState)P.nativeGameState().then(__ngAdopt).catch(function(){})}});
-function openGame(x){if((x==='water'||x==='block'||x==='trivia'||x==='crossword'||x==='chess')&&!window.__gameRoomMatch){__openNativeGame(x).then(function(ok){if(!ok)__openGameWeb(x)});return}__openGameWeb(x)}
+function openGame(x){if((x==='water'||x==='block'||x==='crossword'||x==='chess')&&!window.__gameRoomMatch){__openNativeGame(x).then(function(ok){if(!ok)__openGameWeb(x)});return}__openGameWeb(x)}
 
 // FIX (CROSSWORD-PLACEHOLDER-STUCK): games-crossword-v4.js is injected into
 // this document asynchronously by game.html (added to the DOM only once the
@@ -553,16 +555,33 @@ setTimeout(paintSound,0);
 // startTrivia(), but the function did not exist anywhere (ReferenceError) -- Trivia could not
 // start and Play Again did nothing, which looked like the app hanging. It (re)builds one level
 // from the tiered question pool and clears every timer/state left over from the previous run.
-function openTriviaChooser(){
+function openTriviaChooser(pick){
   show('trivia');
   const rm=window.__gameRoomMatch;
   if(rm&&rm.gameType==='trivia'&&['ready','playing'].includes(rm.status)){window.__triviaDaily=false;window.__triviaSelectedSubject=selectedTriviaSubject=(rm.state&&rm.state.subject)||'general';startTrivia();return}
-  const subjects=[['daily','Daily Challenge'],['general','Mixed (All)'],['science','Science'],['geography','Geography'],['history','History'],['math','Math'],['sports','Sports'],['entertainment','Entertainment'],['arts','Arts & Books'],['africa','Africa & Kenya']];
+  clearInterval(timer);clearTimeout(triviaAdvance);
+  if(!pick){askTrivia();return}
+  const subjects=(window.__triviaExam||window.__triviaForRoom?[]:[['daily','Daily Challenge']]).concat([['general','Mixed (All)'],['science','Science'],['geography','Geography'],['history','History'],['math','Math'],['sports','Sports'],['entertainment','Entertainment'],['arts','Arts & Books'],['africa','Africa & Kenya']]);
   const old=$('triviaSubjects');if(old)old.remove();
   const ov=document.createElement('div');ov.id='triviaSubjects';ov.className='overlay show';
   ov.innerHTML='<div class="modal"><div class="big">🏆</div><h2>Choose Your Subject</h2><p>Questions will come only from the subject you select.</p><div class="subject-grid">'+subjects.map(function(s){return '<button class="subject-choice" data-subject="'+s[0]+'">'+s[1]+'</button>'}).join('')+'</div></div>';
   $('trivia').appendChild(ov);
-  ov.querySelectorAll('[data-subject]').forEach(function(b){b.onclick=function(){window.__triviaDaily=b.dataset.subject==='daily';window.__triviaSelectedSubject=window.__triviaDaily?'general':b.dataset.subject;selectedTriviaSubject=window.__triviaSelectedSubject;ov.remove();startTrivia();if(window.__triviaForRoom){window.__triviaForRoom=false;window.__openGameRoom&&window.__openGameRoom()}}});
+  ov.querySelectorAll('[data-subject]').forEach(function(b){b.onclick=function(){window.__triviaDaily=b.dataset.subject==='daily';window.__triviaSelectedSubject=window.__triviaDaily?'general':b.dataset.subject;selectedTriviaSubject=window.__triviaSelectedSubject;ov.remove();if(window.__triviaForRoom){window.__triviaForRoom=false;$('q').textContent='Invite players, then start the game from the room.';$('answers').innerHTML='';window.__openGameRoom&&window.__openGameRoom()}else startTrivia()}});
+}
+function askCard(title,items){
+  $('triviaSubjects')?.remove();const ov=document.createElement('div');ov.id='triviaSubjects';ov.className='overlay show';
+  ov.innerHTML='<div class="modal"><h2>'+title+'</h2><div class="tv-pick">'+items.map((x,i)=>'<button type="button" data-i="'+i+'" style="--c:'+x[3]+'"><i>'+x[0]+'</i><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>';
+  $('trivia').appendChild(ov);ov.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>items[b.dataset.i][4]());
+}
+function askTrivia(){$('q').textContent='Choose how you want to play.';$('answers').innerHTML='';
+  askCard('What would you like to do?',[['🧠','Trivia','For fun, with lifelines','#8b5cf6',()=>askWho(false)],['📝','Exam','Test yourself, no lifelines','#0ea5e9',()=>askWho(true)]]);
+}
+function askWho(exam){window.__triviaExam=exam;
+  askCard('Who is taking part?',[['👤','Just me','Play on your own','#22c55e',()=>{window.__triviaForRoom=false;
+      const web=()=>openTriviaChooser(true);if(exam){web();return}
+      __openNativeGame('trivia').then(ok=>{if(ok)home();else web()})}],
+    ['👥','Invite others','Create a room and share the code','#f59e0b',()=>{window.__triviaForRoom=true;openTriviaChooser(true)}],
+    ['←','Back','Change activity','#64748b',askTrivia]]);
 }
 function chooseTriviaSubject(){openTriviaChooser()}
 function competitiveTriviaSet(lv,subject,seed){
@@ -580,7 +599,7 @@ function triviaMatchElapsed(){const t=window.__gameRoomMatch?.state?.matchStarte
 function startTrivia(){
   clearInterval(timer);clearTimeout(triviaAdvance);
   qi=0;tscore=0;tstreak=0;tcorrect=0;used={a:false,b:false,c:false};
-  ['l50','ls','lh'].forEach(id=>{const b=$(id);if(b)b.disabled=false});
+  document.querySelector('#trivia .lifelines').style.display=(window.__triviaExam||window.__gameRoomMatch)?'none':'';['l50','ls','lh'].forEach(id=>{const b=$(id);if(b)b.disabled=false});
   $('necpraLevelDone')?.classList.remove('show');
   selectedTriviaSubject=window.__triviaSelectedSubject||selectedTriviaSubject||'general';
   const match=window.__gameRoomMatch?.gameType==='trivia'&&window.__gameRoomMatch?.seed;
