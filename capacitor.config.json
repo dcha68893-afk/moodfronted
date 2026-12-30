@@ -24,7 +24,6 @@
     "appendUserAgent": "NecpraApp/1.2"
   },
   "server": {
-    "url": "https://necpra.co.ke",
     "cleartext": false,
     "errorPath": "offline.html",
     "allowNavigation": [
