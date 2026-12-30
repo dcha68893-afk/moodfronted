@@ -29,7 +29,7 @@
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
-            android:name=".MainActivity"
+            android:name="com.necpa.MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
@@ -57,7 +57,7 @@
         <!-- Native Profile / Settings screen. Not exported: only MainActivity (via NecpraNativePlugin)
              can start it. configChanges keeps in-progress edits across rotation. -->
         <activity
-            android:name=".NecpraProfileActivity"
+            android:name="com.necpa.NecpraProfileActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden"
@@ -65,7 +65,7 @@
 
         <!-- Native Friends screen. Not exported: only MainActivity (via NecpraNativePlugin) can start it. -->
         <activity
-            android:name=".NecpraFriendsActivity"
+            android:name="com.necpa.NecpraFriendsActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden"
@@ -73,7 +73,7 @@
 
         <!-- Native Messages (conversation list + chat). Not exported: only MainActivity (via NecpraNativePlugin) can start them. -->
         <activity
-            android:name=".NecpraConversationsActivity"
+            android:name="com.necpa.NecpraConversationsActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
@@ -81,14 +81,14 @@
 
         <!-- Native group manager (create group, members, roles, rename, leave). Not exported. -->
         <activity
-            android:name=".NecpraGroupActivity"
+            android:name="com.necpa.NecpraGroupActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".NecpraChatActivity"
+            android:name="com.necpa.NecpraChatActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
@@ -96,7 +96,7 @@
 
         <!-- Native Status (feed, story viewer, composer). Not exported: only MainActivity (via NecpraNativePlugin) can start it. -->
         <activity
-            android:name=".NecpraStatusActivity"
+            android:name="com.necpa.NecpraStatusActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/AppTheme.NoActionBar"
@@ -105,14 +105,14 @@
 
         <!-- Native 3D arcade: Water Sort, Daily Challenge and live water matches. Not exported: only the native plugin starts it. -->
         <activity
-            android:name=".NecpraWaterActivity"
+            android:name="com.necpa.NecpraWaterActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
 
         <activity
-            android:name=".NecpraBlockActivity"
+            android:name="com.necpa.NecpraBlockActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:enableOnBackInvokedCallback="true"
@@ -121,7 +121,7 @@
         <!-- Native arcade hub (games list, daily challenge, Play Together) and the three board/word games. Not exported:
              only the native plugin or the hub starts them. -->
         <activity
-            android:name=".NecpraArcadeActivity"
+            android:name="com.necpa.NecpraArcadeActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:windowSoftInputMode="adjustResize"
@@ -129,21 +129,21 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity
-            android:name=".NecpraTriviaActivity"
+            android:name="com.necpa.NecpraTriviaActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity
-            android:name=".NecpraWordActivity"
+            android:name="com.necpa.NecpraWordActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity
-            android:name=".NecpraChessActivity"
+            android:name="com.necpa.NecpraChessActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:enableOnBackInvokedCallback="true"
@@ -151,7 +151,7 @@
 
         <!-- Native Settings screen. Not exported: only MainActivity via the native plugin can start it. -->
         <activity
-            android:name=".NecpraSettingsActivity"
+            android:name="com.necpa.NecpraSettingsActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
@@ -161,7 +161,7 @@
              forwards everything else to the Capacitor push plugin. It REPLACES Capacitor's own
              MessagingService (removed below) so only one service handles each push. -->
         <service
-            android:name=".NecpraMessagingService"
+            android:name="com.necpa.NecpraMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -173,7 +173,7 @@
 
         <!-- "Mark as read" button on notifications (runs with no UI). -->
         <receiver
-            android:name=".NecpraNotificationActionReceiver"
+            android:name="com.necpa.NecpraNotificationActionReceiver"
             android:exported="false" />
 
         <provider
