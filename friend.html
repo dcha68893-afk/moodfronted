@@ -122,7 +122,7 @@ async function silentSync(){
   }finally{_syncing=false}
 }
 window.__kynFriendsSync=silentSync;
-setInterval(()=>{if(document.visibilityState!=='hidden')silentSync()},25000);
+setInterval(()=>{if(document.visibilityState!=='hidden'&&!(window.frameElement&&window.frameElement.closest('.hidden')))silentSync()},90000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')silentSync()});
 window.addEventListener('focus',silentSync);
 window.addEventListener('pageshow',silentSync);

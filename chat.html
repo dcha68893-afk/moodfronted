@@ -345,6 +345,12 @@
             }
         }
 
+        /* Four header actions on a phone: icons only, so the page title is not cut off. */
+        @media (max-width: 480px) {
+            .header-actions:has(> :nth-child(3)) .header-action-btn .header-action-label { display: none !important; }
+            .header-actions:has(> :nth-child(3)) .header-action-btn { min-width: 40px !important; }
+        }
+
         .profile-avatar-sm {
             width: 36px;
             height: 36px;

@@ -329,38 +329,8 @@ public final class NativeBackgroundSync {
         }
         if (ok == 0) throw new Exception("Background sync: every endpoint failed");
 
-        // Bounded message history for the conversations the lists returned.
-        JSONArray chatList = extractArray(snapshot.opt("chats"), "chats", "conversations", "data");
-        if (chatList != null) {
-            int count = Math.min(chatList.length(), 50);
-            for (int i = 0; i < count; i++) {
-                JSONObject chat = chatList.optJSONObject(i);
-                String id = safeId(chat, "id", "chatId");
-                if (id == null) continue;
-                try {
-                    snapshot.put("messages_" + id,
-                            getWithRefresh(context, origin + "/api/messages/" + id + "?limit=100", access));
-                } catch (SessionExpiredException e) {
-                    throw e;
-                } catch (Exception ignored) {}
-            }
-        }
-
-        JSONArray groupList = extractArray(snapshot.opt("groups"), "groups", "data");
-        if (groupList != null) {
-            int count = Math.min(groupList.length(), 50);
-            for (int i = 0; i < count; i++) {
-                JSONObject group = groupList.optJSONObject(i);
-                String id = safeId(group, "id", "groupId");
-                if (id == null) continue;
-                try {
-                    snapshot.put("groupMessages_" + id,
-                            getWithRefresh(context, origin + "/api/group-messages/" + id + "/messages?limit=100", access));
-                } catch (SessionExpiredException e) {
-                    throw e;
-                } catch (Exception ignored) {}
-            }
-        }
+        // Message history is NOT downloaded here: it cost far more data than everything else together.
+        // New messages arrive by push, and a chat loads what is new when it is opened.
 
         long now = System.currentTimeMillis();
         writeSnapshot(context, snapshot.toString());

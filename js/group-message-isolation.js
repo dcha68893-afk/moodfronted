@@ -303,7 +303,7 @@
   function boot() {
     ensureSidebar();
     loadGroups();
-    setInterval(loadGroups, 15000);
+    setInterval(() => { if (document.visibilityState !== 'hidden' && !(window.frameElement&&window.frameElement.closest('.hidden'))) loadGroups(); }, 60000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });

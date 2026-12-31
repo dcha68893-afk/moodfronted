@@ -1006,6 +1006,7 @@ public class NecpraNativePlugin extends Plugin {
         Intent d = result == null ? null : result.getData();
         if (d != null) {
             out.put("sessionExpired", d.getBooleanExtra(NecpraFriendsActivity.RES_SESSION_EXPIRED, false));
+            out.put("unavailable", d.getBooleanExtra(NecpraFriendsActivity.RES_UNAVAILABLE, false));
             out.put("friendsChanged", d.getBooleanExtra(NecpraFriendsActivity.RES_CHANGED, false));
             out.put("requestCount", d.getIntExtra(NecpraFriendsActivity.RES_REQUEST_COUNT, 0));
             String friendsJson = d.getStringExtra(NecpraFriendsActivity.RES_FRIENDS_JSON);

@@ -117,7 +117,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
     static final String RES_OPEN_VIBES = "openVibes";
     static final String RES_CHANGED = "statusChanged";
 
-    private static final long POLL_MS = 20_000L;
+    private static final long POLL_MS = 60_000L;
     private static final long MAX_STORY_MS = 20_000L;
     private static final String K_OWNER = "ns_owner";
     private static final String K_STATE = "ns_state";

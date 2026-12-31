@@ -41,7 +41,9 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(BingwaWorkerPlugin.class);
         registerPlugin(NecpraNotifyPlugin.class);
         registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
+        androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        showLaunchCover();
 
         // Hardware / gesture back. Capacitor core has no back handling of its own (that lives in @capacitor/app, which
         // this project does not include), so back closed the app from any web screen. Step back through WebView history
@@ -78,6 +80,64 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Keeps the large app icon on screen (same picture as the system splash) until the first real screen has
+     * painted, so the user never sees an empty white WebView. Removed after 10 s at the latest.
+     */
+    private void showLaunchCover() {
+        try {
+            final android.webkit.WebView web = getBridge() == null ? null : getBridge().getWebView();
+            if (web == null) return;
+            boolean night = (getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            // Colour shown between page loads, matching the phone's light / dark setting.
+            web.setBackgroundColor(android.graphics.Color.parseColor(night ? "#0B1220" : "#FFFFFF"));
+
+            final android.widget.FrameLayout cover = new android.widget.FrameLayout(this);
+            cover.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, ke.co.necpra.R.color.ic_launcher_background));
+            cover.setClickable(true);
+            android.widget.ImageView icon = new android.widget.ImageView(this);
+            icon.setImageResource(ke.co.necpra.R.drawable.necpra_splash_icon);
+            int size = Math.round(288 * getResources().getDisplayMetrics().density);
+            cover.addView(icon, new android.widget.FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER));
+            addContentView(cover, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+
+            final long started = android.os.SystemClock.uptimeMillis();
+            final String ready = "(function(){var d=document.documentElement,b=document.body;"
+                    + "if(!b||location.protocol.indexOf('http')!==0||document.readyState==='loading')return false;"
+                    + "if(d.classList.contains('necpra-native-auth-pending')||d.getAttribute('data-necpa-session')==='active')return false;"
+                    // In the app shell, also wait until every module screen has been loaded.
+                    + "var f=document.querySelectorAll('iframe[data-src]:not(#adminIframe)');"
+                    + "if(%WAIT%)for(var i=0;i<f.length;i++){var x=f[i].contentDocument;"
+                    + "if(!f[i].getAttribute('src')||!x||x.readyState!=='complete'||x.URL==='about:blank')return false;}"
+                    + "return b.offsetHeight>0;})()";
+            final Runnable[] poll = new Runnable[1];
+            final int[] hits = {0};
+            poll[0] = () -> {
+                if (cover.getParent() == null || isFinishing() || isDestroyed()) return;
+                if (android.os.SystemClock.uptimeMillis() - started > 10000L) { removeCover(cover); return; }
+                // Wait for all modules for up to 7 s; after that the first screen alone is enough.
+                String waitAll = android.os.SystemClock.uptimeMillis() - started < 7000L ? "true" : "false";
+                web.evaluateJavascript(ready.replace("%WAIT%", waitAll), value -> {
+                    hits[0] = "true".equals(value) ? hits[0] + 1 : 0;
+                    if (hits[0] >= 2) removeCover(cover);   // twice in a row, so the frame has been drawn
+                });
+                cover.postDelayed(poll[0], 150);
+            };
+            cover.postDelayed(poll[0], 150);
+        } catch (Throwable t) {
+            Log.w("NecpraLaunch", "Could not show launch cover", t);
+        }
+    }
+
+    private void removeCover(final android.view.View cover) {
+        cover.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            android.view.ViewParent p = cover.getParent();
+            if (p instanceof android.view.ViewGroup) ((android.view.ViewGroup) p).removeView(cover);
+        }).start();
+    }
+
     @Override
     public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -94,51 +154,6 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         NecpraPushRegistrar.sync(getApplicationContext(), false);
     }
 
-    /**
-     * One-time prompt: many Android phones (Tecno, Infinix, itel, Xiaomi, Samsung, Oppo) freeze a swiped-away app and
-     * block its pushes. Opens the system battery settings so the user can set Necpra to "Unrestricted".
-     * Shown once ever, and only after notifications are allowed.
-     */
-    private void maybeShowBatteryDialog() {
-        try {
-            if (isFinishing()) return;
-            if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
-            final android.content.SharedPreferences sp = getSharedPreferences("necpra_battery_prompt", Context.MODE_PRIVATE);
-            if (sp.getBoolean("shown", false)) return;
-            try {
-                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
-                if (pm != null && android.os.Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                    sp.edit().putBoolean("shown", true).apply();
-                    return;
-                }
-            } catch (Throwable ignored) {}
-            sp.edit().putBoolean("shown", true).apply();   // mark first so a re-created activity never shows it twice
-            new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Get messages when the app is closed")
-                    .setMessage("Your phone may pause Necpra in the background and block notifications. "
-                            + "Open battery settings and set Necpra to \"Unrestricted\" so you never miss a message.")
-                    .setPositiveButton("Open settings", (d, w) -> openBatterySettings())
-                    .setNegativeButton("Not now", null)
-                    .show();
-        } catch (Throwable t) {
-            Log.w("NecpraBattery", "Could not show battery dialog", t);
-        }
-    }
-
-    private void openBatterySettings() {
-        try {
-            startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            return;
-        } catch (Throwable ignored) {}
-        try {
-            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            i.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(i);
-        } catch (Throwable t) {
-            Log.w("NecpraBattery", "Could not open battery settings", t);
-        }
-    }
-
     @Override
     public void onStop() {
         NecpraNotifier.appForeground = false;
@@ -149,11 +164,11 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         try {
             Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
             PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(
-                    NecpraBackgroundWorker.class, 15, TimeUnit.MINUTES).setConstraints(constraints).build();
+                    NecpraBackgroundWorker.class, 6, TimeUnit.HOURS).setConstraints(constraints).build();
 
             WorkManager.getInstance(getApplicationContext()).enqueueUniquePeriodicWork(
                     BACKGROUND_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
+                    ExistingPeriodicWorkPolicy.UPDATE,   // also replaces the old 15-minute job on updated phones
                     request
             );
         } catch (Throwable t) {
@@ -269,8 +284,6 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         try {
             if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         } catch (Throwable ignored) {}
-        // onResume (not onStart) so it runs again right after the notification-permission dialog closes.
-        maybeShowBatteryDialog();
     }
 
     @Override

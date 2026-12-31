@@ -390,8 +390,13 @@
     if (Date.now() - nativeFriendsOpen < 2000) return true;
     nativeFriendsOpen = Date.now();
     try {
+      var startedAt = Date.now();
       var result = await window.NecpraNative.openNativeFriends(section);
       handleNativeFriendsResult(result);
+      // The native screen can close itself before showing anything (no native session, unlock error).
+      // Returning false opens the web Friends module, so a tap is never silently ignored.
+      var acted = result && (result.chatUserId || result.friendsChanged);
+      if (!acted && (!result || result.unavailable || result.sessionExpired || Date.now() - startedAt < 900)) return false;
       return true;
     } catch (err) {
       console.warn('[native-friends] could not open native screen:', err && err.message ? err.message : err);

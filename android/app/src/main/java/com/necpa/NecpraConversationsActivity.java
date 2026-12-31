@@ -70,7 +70,7 @@ public class NecpraConversationsActivity extends AppCompatActivity implements Ne
                 reload();
                 if (id > 0) chatLauncher.launch(NecpraChatActivity.intent(this, id, 0L, d.getStringExtra(NecpraGroupActivity.RES_CREATED_TITLE), null));
             });
-    private static final long POLL_MS = 10_000L;
+    private static final long POLL_MS = 30_000L;
 
     // ---------------------------------------------------------------- shared look (also used by NecpraChatActivity)
 

@@ -97,6 +97,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
 
     static final String EXTRA_SECTION = "section";
     static final String RES_SESSION_EXPIRED = "sessionExpired";
+    static final String RES_UNAVAILABLE = "unavailable";   // screen could not be shown: web Friends takes over
     static final String RES_CHANGED = "friendsChanged";
     static final String RES_REQUEST_COUNT = "requestCount";
     static final String RES_CHAT_USER_ID = "chatUserId";
@@ -105,7 +106,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
     static final String RES_FRIENDS_JSON = "friendsJson";
 
     private static final long UNLOCK_WINDOW_MS = 15 * 60 * 1000L; // must match NecpraNativePlugin
-    private static final long POLL_MS = 30_000L;                 // foreground-only refresh (no native socket yet)
+    private static final long POLL_MS = 90_000L;                 // foreground-only refresh (no native socket yet)
     private static final String K_OWNER = "nf_owner";
     private static final String K_STATE = "nf_state";
     private static final String K_PENDING = "nf_pending";
@@ -219,7 +220,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
 
         // Logged-out user: no private friend data is ever shown.
         if (!hasSession()) {
-            setResult(RESULT_OK, new Intent().putExtra(RES_SESSION_EXPIRED, true));
+            setResult(RESULT_OK, new Intent().putExtra(RES_SESSION_EXPIRED, true).putExtra(RES_UNAVAILABLE, true));
             finishing = true;
             finish();
             return;
@@ -390,7 +391,10 @@ public class NecpraFriendsActivity extends AppCompatActivity {
 
                     @Override
                     public void onAuthenticationError(int errorCode, CharSequence errString) {
-                        setResult(RESULT_CANCELED);
+                        boolean userClosed = errorCode == BiometricPrompt.ERROR_USER_CANCELED
+                                || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                || errorCode == BiometricPrompt.ERROR_CANCELED;
+                        setResult(RESULT_CANCELED, new Intent().putExtra(RES_UNAVAILABLE, !userClosed));
                         finishing = true;
                         finish();
                     }

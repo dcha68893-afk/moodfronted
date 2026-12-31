@@ -171,19 +171,6 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
 <script>
 (function(){
 'use strict';
-// The installed Play build exposes only the Airtime & Data purchase surface.
-// Keep the full Money/Chama experience available on the website, but never
-// initialise or render it inside the Play WebView.
-if(/NecpraPlay/i.test(navigator.userAgent)){
-  document.body.innerHTML='<main id="necpraPlayServices" style="max-width:760px;margin:0 auto;padding:16px 14px 120px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--kyn-text-primary,#111b21)"><header style="padding:16px 4px 12px"><h1 style="font-size:20px;margin:0 0 5px">Airtime &amp; Data</h1><p style="font-size:13px;margin:0;color:var(--kyn-text-secondary,#667781)">Buy airtime and data bundles securely.</p></header><section id="necpraPlayServicesContent"></section></main>';
-  var playBox=document.getElementById('necpraPlayServicesContent');
-  if(playBox&&typeof window.__renderDigitalServices==='function'){
-    window.__renderDigitalServices(playBox,{tab:'airtime'});
-  }else if(playBox){
-    playBox.innerHTML='<p role="status">Airtime &amp; Data is temporarily unavailable. Please refresh and try again.</p>';
-  }
-  return;
-}
 var $=function(id){return document.getElementById(id)};
 function token(){return window.__kynToken||window.__accessToken||localStorage.getItem('authToken')||localStorage.getItem('token')||localStorage.getItem('accessToken')||(window.parent&&(window.parent.__kynToken||window.parent.__accessToken))||''}
 function apiBase(){return((window.__getApiBase&&window.__getApiBase())||(window.__kynAPI&&window.__kynAPI.baseUrl)||window.API_BASE_URL||(window.parent&&window.parent.__getApiBase&&window.parent.__getApiBase())||(window.parent&&window.parent.API_BASE_URL)||'').replace(/\/$/,'')}
