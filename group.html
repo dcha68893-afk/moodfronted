@@ -1041,15 +1041,7 @@ window.__kynGroupsVoice={state:()=>S,open:openGroup,close:closeGroup,reload:load
      handleAppBackNavigation() and back-nav.js's _visibleGenericModal() for
      the other half of this fix. -->
 <script src="js/group-message-local-db.js"></script>
-<!-- FIX-ROUND (GROUP-ATTACH-MISSING): group.html had no attach button or upload
-     flow of its own; the only implementation that existed (js/group-chat-features.js)
-     was never actually included on this page — only listed in service-worker.js's
-     network-first patterns, which does not load or execute it. Fixed the file's
-     attachment routing (it now sends through window.__NECPRA_GROUP_SEND below,
-     the same encrypted/correctly-tagged pipeline text messages use) and stripped
-     its duplicate Edit/Delete/fetch-patch code, which duplicated the working ⋮ menu
-     this page already has. Now actually connecting it. -->
-<script defer src="js/group-chat-features.js?v=fixround-1"></script>
+<!-- Composer emoji + attach controls come from js/group-platform.js only (group-chat-features.js added a second pair). -->
 <script src="js/group-discover.js"></script>
 <script src="/js/voice/necpra-voice-engine.js"></script><script src="/js/voice/necpra-voice-ui.js"></script><script src="/js/voice/necpra-voice-intents.js"></script><script src="/js/voice/necpra-voice-bridge.js"></script><script src="/js/voice/necpra-voice-remote.js"></script><script src="/js/voice/necpra-voice-init.js"></script><script src="/js/voice/necpra-voice-groups.js"></script><script>try{NecpraVoiceInit.start({fab:false});NecpraVoiceGroups.init()}catch(e){console.error('[voice]',e)}</script><script src="back-nav.js"></script>
 <script src="report-problem.js" defer></script><script src="/js/header-labels.js" defer></script><script src="/js/feature-guide.js" defer></script>

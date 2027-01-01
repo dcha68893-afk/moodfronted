@@ -1,7 +1,7 @@
 /*! NECPRA Hands-Free Mode (foundation). Visible, consented, foreground-only listening loop.
  *  Honest limits: no wake word and no background listening (browsers/PWA/Android WebView do not allow it reliably).
- *  Activation without tapping: Alt+V, Android Voice Access / TalkBack ("tap voice assistant"), and auto-resume
- *  when the app is opened with Hands-Free already enabled (needs mic permission already granted). */
+ *  Activation without tapping: Alt+V, Android Voice Access / TalkBack ("tap voice assistant"), and nothing else:
+ *  it never resumes by itself when the app opens. */
 (function (root) {
   'use strict';
   var V = root.NecpraVoice, UI = root.NecpraVoiceUI, doc = root.document;
@@ -90,11 +90,7 @@
   function pause() { paused = true; loopId++; if (V.isListening()) V.cancel(); }
   function resume() { if (!on) return; paused = false; idleRuns = 0; loop(++loopId); }
   doc.addEventListener('visibilitychange', function () { if (!on) return; if (doc.hidden) { loopId++; if (V.isListening()) V.cancel(); } else if (!paused) loop(++loopId); });
-  // Auto-resume only if the user previously enabled it AND the browser already granted the microphone (never prompts silently)
-  function autoResume() {
-    if (!V.getSettings().handsFree || on) return;
-    var q = root.navigator && root.navigator.permissions && root.navigator.permissions.query ? root.navigator.permissions.query({ name: 'microphone' }) : Promise.reject();
-    q.then(function (s) { if (s.state === 'granted') enable({ skipConsent: true }); }, function () {});
-  }
+  // The microphone is never opened by itself when the app opens: Hands-Free starts only when the person turns it on in this session.
+  function autoResume() { if (!on && V.getSettings().handsFree) V.setSettings({ handsFree: false }); }
   root.NecpraHandsFree = { enable: enable, disable: disable, pause: pause, resume: resume, isOn: function () { return on; }, autoResume: autoResume, _builtin: builtin };
 })(typeof window !== 'undefined' ? window : globalThis);

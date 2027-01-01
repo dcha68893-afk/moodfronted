@@ -1945,6 +1945,10 @@
 
     <link rel="stylesheet" href="/css/suppress-webgl.css">
 <link rel="stylesheet" href="/css/necpra-polish.css">
+<style id="nx-settings-icons">/* Settings icons as tinted tiles, matching the other modules */
+.menu-item .menu-icon,.section-header .section-icon{display:inline-grid!important;place-items:center;width:38px!important;height:38px;flex:none;border-radius:12px;font-size:16px;color:var(--c,#4f46e5)!important;background:color-mix(in srgb,var(--c,#4f46e5) 14%,transparent)}
+.menu-item:nth-of-type(6n+2){--c:#047857}.menu-item:nth-of-type(6n+3){--c:#b45309}.menu-item:nth-of-type(6n+4){--c:#0284c7}.menu-item:nth-of-type(6n+5){--c:#7c3aed}.menu-item:nth-of-type(6n){--c:#be185d}.menu-item.danger{--c:#dc2626}
+</style>
 </head>
 <body>
 
@@ -2259,7 +2263,7 @@
                 
                 <!-- Status -->
                 <a href="#" class="menu-item" data-section="status" id="menu-status">
-                    <div class="menu-icon"><i class="fas fa-circle"></i></div>
+                    <div class="menu-icon"><i class="fas fa-circle-notch"></i></div>
                     <div class="menu-text">Status</div>
                 </a>
                 

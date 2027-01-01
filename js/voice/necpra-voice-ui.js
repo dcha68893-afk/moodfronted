@@ -37,6 +37,7 @@
     '.nv-fab:before{content:"";position:absolute;right:2px;bottom:3px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid #fff;z-index:1}.nv-fab:active{transform:scale(.95)}',
     '.nv-ava{width:44px;height:44px;border-radius:50%;flex:none;display:block;background:linear-gradient(160deg,#34d399,#0f9d6b)}.nv-hd{display:flex;align-items:center;gap:10px;min-width:0}.nv-hd small{display:block;font-weight:500;font-size:.78rem;color:var(--nv-mut)}',
     '.nv-trow{display:flex;gap:8px;width:100%;margin-top:12px;align-items:center}.nv-trow input{flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)}.nv-trow button{flex:0 0 auto;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-bg);color:var(--nv-fg);font:inherit;font-weight:700;cursor:pointer}.nv-trow button.pri{background:var(--nv-fg);color:var(--nv-bg);border-color:var(--nv-fg);padding:0 14px}',
+    'button.nv-orb{border:0;padding:0;cursor:pointer;color:var(--nv-fg)}button.nv-orb svg{width:32px;height:32px}button.nv-orb:focus-visible{outline:3px solid #2563eb;outline-offset:3px}.nv-sheet[data-muted] .nv-wave,.nv-sheet[data-muted] .nv-row .pri,.nv-sheet[data-muted] .nv-text:empty{display:none}.nv-sheet[data-muted] .nv-prompt{margin:6px 0 4px}',
     '.nv-bar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482500;background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:600}',
     '.nv-bar .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;flex:none}.nv-bar span.t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nv-bar button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700}',
     '@media (prefers-reduced-motion:reduce){.nv-wave i,.nv-ov,.nv-sheet,.nv-orb{transition:none;animation:none!important}}'
@@ -105,6 +106,9 @@
 
   /* ───────── capture sheet: bottom sheet = mic + live words + a few suggestions. Everything else lives behind the gear. ───────── */
   var sheetOpen = false;
+  var typedRun = false;   // true while a TYPED request is being carried out: its follow-up questions must not open the microphone
+  var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+  var MIC_ON = MIC + '</svg>', MIC_OFF = MIC + '<path d="M4 4l16 16"/></svg>';
   function capture(o) {
     o = o || {};
     if (sheetOpen || V.isListening()) return Promise.resolve({ ok: false, error: 'busy', message: V.message('busy'), transcript: '' });
@@ -120,36 +124,37 @@
       var gear = el('button', { class: 'nv-x', type: 'button', 'aria-label': T('Voice settings', 'Mipangilio ya sauti'), 'aria-expanded': 'false' }, '⚙'); head.appendChild(gear); sh.appendChild(head);
 
       var mainBox = el('div', { class: 'nv-main' }); sh.appendChild(mainBox);
-      mainBox.appendChild(el('div', { class: 'nv-orb', 'aria-hidden': 'true' }, '🎤'));
+      // The assistant (and any follow-up to a typed request) opens MUTED. The microphone starts only when the person taps this button.
+      var muted = !!(o.assistant || typedRun);
+      var micBtn = el('button', { class: 'nv-orb', type: 'button' }); mainBox.appendChild(micBtn);
       var st = el('span', { class: 'nv-state', 'data-s': 'requesting', role: 'status' }, STATE_LABEL('requesting')); mainBox.appendChild(st);
       if (o.prompt) mainBox.appendChild(el('p', { class: 'nv-prompt' }, o.prompt));
       var wave = el('div', { class: 'nv-wave', 'aria-hidden': 'true' }), bars = []; for (var i = 0; i < 27; i++) { var b = el('i'); bars.push(b); wave.appendChild(b); } mainBox.appendChild(wave);
       var txt = el('div', { class: 'nv-text', 'data-ph': T('What I hear shows here…', 'Sema unachotaka kufanya…'), 'aria-label': T('What I heard', 'Nilichosikia'), tabindex: '0' }); mainBox.appendChild(txt);
-      var chipPick = '', chips = null;
-      if (mode === 'command' && o.hints !== false) {
+      var chips = null;
+      if (mode === 'command' && o.hints !== false && (o.assistant || !typedRun)) {
         chips = el('div', { class: 'nv-chips', role: 'group', 'aria-label': T('Suggestions', 'Mapendekezo') });
         (o.hints || contextHints()).slice(0, 4).forEach(function (h) {
           var c = el('button', { class: 'nv-chip', type: 'button' }, h);
-          c.onclick = function () { chipPick = h; if (V.isListening()) V.cancel(); else { aborted = true; V.cancelSpeech(); close(typedResult(h)); } };
+          c.onclick = function () { pick(h); };
           chips.appendChild(c);
         });
         mainBox.appendChild(chips);
       }
-      var typing = false, tInput = null;
-      if (mode === 'command' && o.assistant) {
-        var trow = el('div', { class: 'nv-trow' }); tInput = el('input', { type: 'text', 'aria-label': T('Type your request', 'Andika ombi lako'), placeholder: T('Or type here, e.g. open wallet', 'Au andika hapa, mfano fungua wallet'), enterkeyhint: 'send', autocomplete: 'off' });
-        var tMic = el('button', { type: 'button', 'aria-label': T('Speak', 'Ongea') }, '\ud83c\udf99'), tGo = el('button', { type: 'button', class: 'pri' }, T('Send', 'Tuma'));
-        trow.appendChild(tInput); trow.appendChild(tMic); trow.appendChild(tGo); mainBox.appendChild(trow);
-        var goType = function () { var v = tInput.value.trim(); if (!v) return; chipPick = v; if (V.isListening()) V.cancel(); else { aborted = true; V.cancelSpeech(); close(typedResult(v)); } };
-        var toTyping = function () { if (typing) return; typing = true; if (V.isListening()) V.cancel(); st.textContent = T('Type your request', 'Andika ombi lako'); };
-        tInput.onfocus = toTyping; tInput.oninput = toTyping; tGo.onclick = goType; tInput.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goType(); } };
-        tMic.onclick = function () { tInput.value = ''; typing = false; if (!V.isListening()) runListen(false); };
+      var tInput = null;
+      if (o.assistant || muted) {
+        var trow = el('div', { class: 'nv-trow' }); tInput = el('input', { type: 'text', 'aria-label': T('Type your request', 'Andika ombi lako'), placeholder: o.assistant ? T('Type here, e.g. open wallet', 'Andika hapa, mfano fungua wallet') : T('Type your answer', 'Andika jibu lako'), enterkeyhint: 'send', autocomplete: 'off' });
+        var tGo = el('button', { type: 'button', class: 'pri' }, T('Send', 'Tuma'));
+        trow.appendChild(tInput); trow.appendChild(tGo); mainBox.appendChild(trow);
+        var goType = function () { var v = tInput.value.trim(); if (v) pick(v); };
+        tInput.onfocus = tInput.oninput = function () { if (!muted) mute(); };   // choosing to type mutes the microphone
+        tGo.onclick = goType; tInput.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goType(); } };
       }
       var message = el('div', { class: 'nv-msg', role: 'alert' }); mainBox.appendChild(message);
       var setBox = el('div', { class: 'nv-set', hidden: 'hidden' }); sh.appendChild(setBox);
       var row = el('div', { class: 'nv-row' });
-      var bCancel = el('button', { class: 'nv-btn', type: 'button' }, T('Cancel', 'Ghairi')), bRepeat = el('button', { class: 'nv-btn', type: 'button', hidden: 'hidden' }, T('Try again', 'Jaribu tena')), bFinish = el('button', { class: 'nv-btn pri', type: 'button' }, T('Done', 'Maliza'));
-      row.appendChild(bCancel); row.appendChild(bRepeat); row.appendChild(bFinish); sh.appendChild(row); ov.appendChild(sh); doc.body.appendChild(ov);
+      var bCancel = el('button', { class: 'nv-btn', type: 'button' }, T('Cancel', 'Ghairi')), bFinish = el('button', { class: 'nv-btn pri', type: 'button' }, T('Done', 'Maliza'));
+      row.appendChild(bCancel); row.appendChild(bFinish); sh.appendChild(row); ov.appendChild(sh); doc.body.appendChild(ov);
 
       function typedResult(t) { return { ok: true, reason: 'typed', transcript: t, partial: false, message: null, error: null, segments: [{ text: t }], uncertain: [], lang: V.resolveLang() }; }
 
@@ -210,11 +215,26 @@
       }
       function now() { return Date.now(); }
       raf = root.requestAnimationFrame(paint);
-      // never sit on "Getting ready…" forever: after 4 s say what is probably wrong
-      slowT = root.setTimeout(function () { if (V.state() === 'requesting' && !message.textContent) message.textContent = T('Waiting for the microphone. If nothing happens, allow microphone access for this app in your phone settings.', 'Inasubiri kipaza sauti. Kama hakuna kinachotokea, ruhusu kipaza sauti kwa programu hii kwenye mipangilio ya simu.'); }, 4000);
+      function setStatus(state, label) { st.setAttribute('data-s', state); sh.setAttribute('data-s', state); st.textContent = label; }
+      function paintMic() {
+        micBtn.innerHTML = muted ? MIC_OFF : MIC_ON;
+        var l = muted ? T('Microphone muted. Tap to unmute and speak.', 'Kipaza sauti kimezimwa. Bonyeza kukiwasha uongee.') : T('Microphone on. Tap to mute.', 'Kipaza sauti kimewashwa. Bonyeza kukizima.');
+        micBtn.setAttribute('aria-label', l); micBtn.setAttribute('title', l); micBtn.setAttribute('aria-pressed', String(!muted));
+        if (muted) sh.setAttribute('data-muted', ''); else sh.removeAttribute('data-muted');
+      }
+      function mute() {
+        muted = true; listenGen++; root.clearTimeout(slowT); V.cancelSpeech(); if (V.isListening()) V.cancel();
+        paintMic(); setStatus('idle', T('Microphone muted', 'Kipaza sauti kimezimwa'));
+      }
+      function unmute() {
+        muted = false; message.textContent = ''; if (tInput) { tInput.blur(); tInput.value = ''; } paintMic();
+        setStatus('requesting', STATE_LABEL('requesting')); runListen(false);
+      }
+      micBtn.onclick = function () { if (muted) unmute(); else mute(); };
+      function pick(v) { aborted = true; listenGen++; if (V.isListening()) V.cancel(); V.cancelSpeech(); close(typedResult(v)); }
 
       var offs = [];
-      offs.push(V.on('state', function (e) { st.setAttribute('data-s', e.state); sh.setAttribute('data-s', e.state); st.textContent = STATE_LABEL(e.state); if (e.state !== 'requesting' && !/Restored|Maneno yako ya awali/.test(message.textContent)) message.textContent = ''; if (e.state === 'listening') { announce(T('Listening. Speak now.', 'Inasikiliza. Ongea sasa.')); } }));
+      offs.push(V.on('state', function (e) { if (muted) return; st.setAttribute('data-s', e.state); sh.setAttribute('data-s', e.state); st.textContent = STATE_LABEL(e.state); if (e.state !== 'requesting' && !/Restored|Maneno yako ya awali/.test(message.textContent)) message.textContent = ''; if (e.state === 'listening') { announce(T('Listening. Speak now.', 'Inasikiliza. Ongea sasa.')); } }));
       offs.push(V.on('text', function (e) {
         lastActivity = now(); txt.textContent = '';
         e.segments.forEach(function (sg, i) { var s = el('span', sg.uncertain ? { class: 'nv-u', title: T('Unclear', 'Haijaeleweka') } : {}, (i ? ' ' : '') + sg.text); txt.appendChild(s); });
@@ -227,15 +247,18 @@
         if (closed) return; closed = true; root.clearTimeout(slowT); root.cancelAnimationFrame(raf); offs.forEach(function (f) { f(); }); doc.removeEventListener('keydown', key, true); ov.remove(); sheetOpen = false;
         if (prev && prev.focus) try { prev.focus(); } catch (_) {} resolve(result);
       }
+      var lastFail = null;
       function focusables() { return Array.prototype.slice.call(sh.querySelectorAll('button,select,input,textarea')).filter(function (x) { return !x.disabled && !x.hidden && !x.closest('[hidden]'); }); }
-      function key(e) { if (e.key === 'Escape') { e.preventDefault(); V.cancel(); } else if (e.key === 'Tab') { var f = focusables(), i = f.indexOf(doc.activeElement); e.preventDefault(); if (f.length) f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); bCancel.onclick(); } else if (e.key === 'Tab') { var f = focusables(), i = f.indexOf(doc.activeElement); e.preventDefault(); if (f.length) f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
       doc.addEventListener('keydown', key, true);
-      bFinish.onclick = function () { V.finish('manual'); }; bRepeat.onclick = function () { V.repeatLast().then(function (ok) { if (!ok) announce(T('Nothing to repeat.', 'Hakuna cha kurudia.')); }); };
-      bFinish.focus();
+      bFinish.onclick = function () { V.finish('manual'); };
+      (muted ? micBtn : bFinish).focus();
 
       var aborted = false;
-      function abortBeforeStart() { aborted = true; V.cancelSpeech(); close({ ok: false, cancelled: true, reason: 'cancelled', transcript: '', segments: [], uncertain: [] }); }
-      bCancel.onclick = function () { if (V.isListening()) V.cancel(); else abortBeforeStart(); };
+      bCancel.onclick = function () {
+        aborted = true; listenGen++; if (V.isListening()) V.cancel(); V.cancelSpeech(); V.clearRecovery();
+        close(Object.assign({ transcript: '', segments: [], uncertain: [] }, lastFail || {}, { ok: false, cancelled: true, reason: 'cancelled' }));
+      };
       // The prompt is spoken BEFORE the microphone opens, so the phone never transcribes its own voice. It must never make the person wait: the
       // assistant panel speaks nothing first (the prompt is on screen), and any other spoken prompt is cut after 2.5 s so the microphone opens.
       var pre = (o.silentPrompt || !(o.spokenPrompt || o.prompt)) ? Promise.resolve(false) : Promise.race([V.speak(o.spokenPrompt || o.prompt), new Promise(function (r) { root.setTimeout(function () { r(false); }, 2500); })]).then(function (x) { V.cancelSpeech(); return x; });
@@ -244,33 +267,28 @@
         var gen = ++listenGen, p0 = first ? pre : Promise.resolve(false);
         if (!first) V.cancelSpeech();
         p0.then(function () {
-          if (aborted) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
-          if (typing && first) return { ok: false, cancelled: true, transcript: '', segments: [], uncertain: [] };
+          if (aborted || gen !== listenGen) return null;   // muted, typed or closed before the microphone opened
+          slowT = root.setTimeout(function () { if (V.state() === 'requesting' && !message.textContent) message.textContent = T('Waiting for the microphone. If nothing happens, allow microphone access for this app in your phone settings.', 'Inasubiri kipaza sauti. Kama hakuna kinachotokea, ruhusu kipaza sauti kwa programu hii kwenye mipangilio ya simu.'); }, 4000);
           return V.start({ mode: mode, lang: o.lang, pauseMs: o.pauseMs, autoFinish: o.autoFinish });
         }).then(function (r) {
-          if (gen !== listenGen) return;
-          if (aborted) return;
-          if (typing && r.cancelled && !chipPick) { st.setAttribute('data-s', 'idle'); sh.setAttribute('data-s', 'idle'); st.textContent = T('Type your request', 'Andika ombi lako'); return; }
-        V.cancelSpeech();
-        if (chipPick) return close(typedResult(chipPick));   // the person tapped a suggestion instead of speaking
-        if (r.ok) return close(r);
-        if (r.cancelled) return close(r);
-        // failure: keep the sheet open so nothing is lost, explain, and offer retry or use of the partial text
-        closed = false; message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
-        st.setAttribute('data-s', 'error'); sh.setAttribute('data-s', 'error'); st.textContent = STATE_LABEL('error'); root.cancelAnimationFrame(raf); bRepeat.hidden = false; bRepeat.removeAttribute('hidden');
-        if ((mode === 'command' && !o.assistant) || r.error === 'offline' || r.error === 'offline-nopack' || r.error === 'network' || r.error === 'unsupported') {   // typed fallback: commands still work with no speech service / no internet
-          var tRow = el('div', { class: 'nv-row' }), tIn = el('input', { type: 'text', class: 'nv-typed', 'aria-label': T('Type your command', 'Andika amri yako'), placeholder: T('Or type your command, e.g. open wallet', 'Au andika amri, mfano fungua wallet'), style: 'flex:1;min-width:0;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--nv-line);background:var(--nv-surf);color:var(--nv-fg)' }), tGo = el('button', { class: 'nv-btn pri', type: 'button', style: 'flex:0 0 auto;min-width:72px' }, T('Go', 'Nenda'));
-          var goTyped = function () { var v = tIn.value.trim(); if (!v) return; closed = false; close(Object.assign({}, r, typedResult(v))); };
-          tGo.onclick = goTyped; tIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goTyped(); } };
-          tRow.appendChild(tIn); tRow.appendChild(tGo); mainBox.appendChild(tRow);
-        }
-        bFinish.textContent = r.transcript ? T('Use what I heard', 'Tumia nilichosikia') : T('Close', 'Funga'); bRepeat.textContent = T('Try again', 'Jaribu tena');
-        bFinish.onclick = function () { closed = false; close(r.transcript ? Object.assign({}, r, { ok: true, reason: 'partial-accepted', partial: true }) : r); };
-        bCancel.onclick = function () { V.clearRecovery(); close(Object.assign({}, r, { cancelled: true })); };
-        bRepeat.onclick = function () { V.clearRecovery(); closed = true; root.clearTimeout(slowT); ov.remove(); sheetOpen = false; doc.removeEventListener('keydown', key, true); offs.forEach(function (f) { f(); }); capture(Object.assign({}, o, { offerRecovery: false })).then(function (x) { resolve(r.transcript && x && x.ok ? Object.assign({}, x, { transcript: (r.transcript + ' ' + x.transcript).trim() }) : x); }); };
-      });
+          if (!r || gen !== listenGen || aborted) return;
+          root.clearTimeout(slowT); V.cancelSpeech();
+          if (r.ok || r.cancelled) return close(r);
+          // failure: go back to muted, explain, and keep the words heard in the type box so nothing is lost
+          lastFail = r; muted = true; paintMic(); setStatus('error', STATE_LABEL('error'));
+          message.textContent = r.message || T('No speech was heard.', 'Hakuna sauti iliyosikika.'); announce(message.textContent); V.speak(message.textContent);
+          if (!tInput) {
+            var tRow = el('div', { class: 'nv-trow' }); tInput = el('input', { type: 'text', 'aria-label': T('Type your request', 'Andika ombi lako') });
+            var go = el('button', { type: 'button', class: 'pri' }, T('Send', 'Tuma'));
+            go.onclick = function () { var v = tInput.value.trim(); if (v) pick(v); };
+            tInput.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); go.onclick(); } };
+            tRow.appendChild(tInput); tRow.appendChild(go); mainBox.appendChild(tRow);
+          }
+          if (r.transcript) tInput.value = r.transcript;
+        });
       }
-      runListen(true);
+      if (muted) { paintMic(); setStatus('idle', T('Microphone muted', 'Kipaza sauti kimezimwa')); }
+      else { paintMic(); runListen(true); }
     });
   }
 
@@ -353,16 +371,8 @@
 
   /* ───────── global entry point: one mic for the whole app ───────── */
   var fab = null;
-  // After the first spoken command works, offer Hands-Free ONCE so the user never has to tap the mic again (it shows its own consent dialog).
-  function offerHandsFree() {
-    try {
-      var HF = root.NecpraHandsFree; if (!HF || HF.isOn() || V.getSettings().handsFree) return;
-      if (root.localStorage.getItem('necpra_hf_offered')) return; root.localStorage.setItem('necpra_hf_offered', '1');
-      setTimeout(function () { HF.enable(); }, 1200);
-    } catch (_) {}
-  }
   function openGlobal() {
-    return capture({ mode: 'command', autoFinish: true, assistant: true, silentPrompt: true, title: T('NECPRA Assistant', 'Msaidizi wa NECPRA'), prompt: T('Hi! Speak now, or type below. How can I help?', 'Habari! Ongea sasa, au andika hapa chini. Nikusaidie vipi?') })
+    return capture({ mode: 'command', autoFinish: true, assistant: true, silentPrompt: true, title: T('NECPRA Assistant', 'Msaidizi wa NECPRA'), prompt: T('Type below, or tap the microphone to speak.', 'Andika hapa chini, au bonyeza kipaza sauti uongee.') })
       .then(function (r) {
         if (!r.ok || !r.transcript) return r;
         V.audit('voice.transcript', { module: 'global', outcome: 'captured', lang: r.lang, durationMs: r.durationMs, chars: r.transcript.length });
@@ -372,10 +382,11 @@
         // FIX (NO SIGN OF LIFE): a screen that never answers a forwarded command is waited for a long time (it may be asking the person a
         // question). If nothing is being said or heard and there is still no result after 6s, show that the command was received.
         var slowT = setTimeout(function () { try { if (!V.isListening() && !V.isSpeaking()) announce(T('Still working on it…', 'Bado nafanya kazi…')); } catch (_) {} }, 6000);
+        typedRun = r.reason === 'typed';
         return V.dispatch(r).then(function (d0) {
           if (d0.handled || root.__modulesWarmed === true || root.__modulesWarmed === undefined && !root.__modulesWarmupStarted) return d0;
           return waitWarm().then(function () { return V.dispatch(Object.assign({}, r, { __understood: false })); });
-        }).then(function (d) { clearTimeout(slowT); return d; }, function (e) { clearTimeout(slowT); throw e; }).then(function (d) {
+        }).then(function (d) { clearTimeout(slowT); typedRun = false; return d; }, function (e) { clearTimeout(slowT); typedRun = false; throw e; }).then(function (d) {
           if (!d.handled) {
             var hs = contextHints(), heard = String(r.transcript || '').slice(0, 80);
             var m = T('I heard “' + heard + '”, but I can’t do that yet. Try: ' + hs.join(', ') + '.', 'Nimesikia “' + heard + '”, lakini siwezi kufanya hilo bado. Jaribu: ' + hs.join(', ') + '.');
@@ -388,13 +399,12 @@
               return V.dispatch(Object.assign({}, r, { transcript: fixed, alternatives: [] })).then(function (d2) { if (!d2.handled) announce(T('I still cannot do that.', 'Bado siwezi kufanya hilo.')); return Object.assign({}, r, { transcript: fixed, handled: d2.handled }); });
             });
           }
-          offerHandsFree();
           return Object.assign({}, r, { handled: d.handled });
         });
       });
   }
   function mountFab(o) {
-    o = o || {}; if (fab) return fab; fab = el('button', { class: 'nv-fab', type: 'button', style: (o.side === 'left' ? 'right:auto;left:16px;' : '') + (o.bottom ? 'bottom:' + o.bottom + ';' : ''), 'aria-label': T('NECPRA assistant. Tap to speak or type.', 'Msaidizi wa NECPRA. Bonyeza kuongea au kuandika.'), title: T('Ask NECPRA', 'Uliza NECPRA') });
+    o = o || {}; if (fab) return fab; fab = el('button', { class: 'nv-fab', type: 'button', style: (o.side === 'left' ? 'right:auto;left:16px;' : '') + (o.bottom ? 'bottom:' + o.bottom + ';' : ''), 'aria-label': T('NECPRA assistant. Tap to type or speak.', 'Msaidizi wa NECPRA. Bonyeza kuongea au kuandika.'), title: T('Ask NECPRA', 'Uliza NECPRA') });
     fab.appendChild(avatarSvg());
     fab.onclick = function () { openGlobal(); }; doc.body.appendChild(fab);
     // Keyboard / switch-access activation: Alt+V. (TalkBack and Voice Access can also tap the labelled button by name.)

@@ -163,7 +163,7 @@
     const handleFile = async (event) => {
       const file = event.target.files?.[0];
       event.target.value = '';
-      if (!file || !state.groupId) return;
+      if (!file || !(state.groupId || window.__GROUP_CHAT_ID)) return;
       const authToken = resolveUploadToken();
       if (!authToken) return alert('Not signed in — please reload and try again.');
       const busy = $('groupUploadBusy');
