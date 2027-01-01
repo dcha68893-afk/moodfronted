@@ -357,6 +357,7 @@ function viewWallet(){
   var sel=chosenChama(list);
   var shown=tiles.filter(function(t){return !(play&&t[4]==='loans')});
   var picker=none?noneCard:'<div class="card" style="margin-top:0"><label for="chamaPick" style="margin-top:0">Chama</label><select class="input" id="chamaPick">'+(sel?'':'<option value="">Choose a chama\u2026</option>')+list.map(function(c){return '<option value="'+esc(c.id)+'"'+(sel&&String(sel.id)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>'}).join('')+'</select></div>';
+  picker+='<div style="margin:0 0 12px"><button class="secondary" type="button" data-act="joinCode" style="width:100%">Join a chama with a code</button></div>';
   return picker+'<div class="hub">'+shown.map(function(t){return hubTile(t[0],t[1],t[2],t[3],none?'data-act="goto:circles"':sel?'data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(sel.id)+'" data-cm-open-tab="'+t[4]+'"':'data-act="pickChama" data-id="'+t[4]+'"')}).join('')+'</div>'+offers()}
 var PICK='necpra.money.chama';
 function chosenChama(list){if(list.length===1)return list[0];var v='';try{v=sessionStorage.getItem(PICK)||''}catch(_){}
@@ -484,10 +485,11 @@ function openPanel(){$('panel').classList.add('open');document.body.style.overfl
 function closePanel(){$('panel').classList.remove('open');document.body.style.overflow=S.page?'hidden':'';P.id=null;P.d=null;P.view='main';P.sub='overview';load()}
 function circleDetail(id){P.id=id;P.d=null;P.view='main';P.sub='overview';openPanel();
   $('pTitle').textContent='Chama';$('pGear').style.display='none';$('pFoot').innerHTML='';
-  $('pBody').innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';refreshPanel()}
+  $('pBody').innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  var saved=wRead('circle.'+id);if(saved&&saved.circle){P.d=saved;try{drawPanel()}catch(_){}}refreshPanel()}
 async function refreshPanel(silent){var id=P.id;if(!id)return;
-  try{var d=await api('/money/circles/'+encodeURIComponent(id));if(P.id!==id)return;P.d=d;drawPanel()}
-  catch(e){if(silent||P.id!==id)return;$('pBody').innerHTML='<div class="empty"><i class="fas fa-triangle-exclamation"></i>'+esc(e.message)+'</div>';$('pFoot').innerHTML='<button class="secondary" data-act="closePanel" type="button">Close</button>'}}
+  try{var d=await api('/money/circles/'+encodeURIComponent(id));if(P.id!==id)return;P.d=d;wSave('circle.'+id,d);drawPanel()}
+  catch(e){if(silent||P.d||P.id!==id)return;$('pBody').innerHTML='<div class="empty"><i class="fas fa-triangle-exclamation"></i>'+esc(e.message)+'</div>';$('pFoot').innerHTML='<button class="secondary" data-act="closePanel" type="button">Close</button>'}}
 function drawPanel(){var d=P.d;if(!d)return;
   $('pTitle').textContent=d.circle.name;
   $('pGear').style.display=d.isOwner?'flex':'none';
@@ -575,8 +577,26 @@ function drawMain(d){
   var tabs=[['overview','Overview'],['rotation','Rotation'],['members','Members'],['history','History']];
   var subt='<div class="subt">'+tabs.map(function(x){return '<button data-act="sub:'+x[0]+'" class="'+(P.sub===x[0]?'on':'')+'" type="button">'+x[1]+'</button>'}).join('')+'</div>';
   var body=P.sub==='rotation'?subRotation(d):(P.sub==='members'?subMembers(d):(P.sub==='history'?subHistory(d):subOverview(d)));
-  $('pBody').innerHTML=hero+recvLine(d)+hubGrid(d)+chatActions(d)+subt+body;
+  $('pBody').innerHTML=hero+joinBox(d)+recvLine(d)+hubGrid(d)+chatActions(d)+subt+body;
   $('pFoot').innerHTML='<button class="secondary" data-act="closePanel" type="button">Close</button><button class="primary" data-act="contribute" data-id="'+esc(c.id)+'" type="button">'+(fixed?'Contribute '+money(fixed):'Contribute')+'</button>'}
+/* ---------- join a chama with the code its owner shares ---------- */
+function joinBox(d){if(!d.isOwner)return '';
+  var rq=(d.circle.settings&&d.circle.settings.joinRequests)||[];
+  return '<div class="card"><button class="secondary" type="button" data-act="shareCode" style="width:100%">Share join code</button>'
+   +rq.map(function(r){return '<div class="row"><div class="mid"><div class="row-title">'+esc(r.name)+'</div><div class="row-sub">Wants to join</div></div><button class="primary small" type="button" data-act="joinYes" data-id="'+esc(r.userId)+'">Accept</button> <button class="danger small" type="button" data-act="joinNo" data-id="'+esc(r.userId)+'">Decline</button></div>'}).join('')+'</div>'}
+function shareCode(){var c=P.d&&P.d.circle;if(!c)return;
+  var text='Join my chama "'+c.name+'" on Necpra. Open Money, tap "Join a chama with a code" and paste: '+c.id;
+  if(navigator.share){navigator.share({text:text}).catch(function(){});return}
+  modal('Join code','<div class="notice">Send this to the person you want to invite. You approve each request.</div><textarea class="input" rows="4" readonly>'+esc(text)+'</textarea>')}
+function joinForm(){modal('Join a chama','<div class="notice">Ask the chama owner for the join code. They must accept you before you can see the chama.</div><label for="joinInput">Join code</label><input class="input" id="joinInput" autocomplete="off" placeholder="Paste the code or the whole message"><button class="primary" type="button" data-act="joinSend" style="width:100%">Send request</button>')}
+async function joinSend(btn){var m=($('joinInput').value||'').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  if(!m){toast('That is not a full join code',true);return}
+  btn.disabled=true;
+  try{var r=await api('/money/circles/'+m[0]+'/join-request',{method:'POST',body:'{}'});closeModal();toast('Request sent to the owner of '+r.name)}
+  catch(e){btn.disabled=false;toast(e.message,true)}}
+async function joinDecide(btn,approve){btn.disabled=true;
+  try{await api('/money/circles/'+encodeURIComponent(P.id)+'/join-requests/'+encodeURIComponent(btn.getAttribute('data-id')),{method:'POST',body:JSON.stringify({approve:approve})});toast(approve?'Member added':'Request declined');refreshPanel(true)}
+  catch(e){btn.disabled=false;toast(e.message,true)}}
 /* ---------- chama <-> group module ---------- */
 function openGroupChat(compose){var g=P.d&&P.d.groupChatId;
   if(!g){toast('This chama is not linked to a group chat yet',true);return}
@@ -688,7 +708,7 @@ document.addEventListener('click',function(e){
   if(a==='buyOffer'){window.__dsvcOpenSku=id;openPage('airtime');return}
   if(a==='receipt')showReceipt(id);else if(a==='newGoal')newGoal();else if(a==='goalDep')goalMove(id,'deposit');else if(a==='goalWd')goalMove(id,'withdraw');else if(a==='goalClose')goalClose(id);else if(a==='plRemind')plRemind(id);else if(a==='retryWallet'){loadWallet(true)}else if(a==='retryGoals'){loadGoals()}
   else if(a==='newCircle')newCircle();else if(a==='newRequest')newRequest();else if(a==='close')closeModal();
-  else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){if(t.closest('#modal')){S.chamaId=t.getAttribute('data-circle-id');try{sessionStorage.setItem(PICK,S.chamaId)}catch(_){}closeModal();render()}return}else if(a==='pickChama')pickChama(id);else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
+  else if(a==='retry')load(true);else if(a==='contribute')contribute(id);else if(a==='circle')circleDetail(id);else if(a==='manageChama'){if(t.closest('#modal')){S.chamaId=t.getAttribute('data-circle-id');try{sessionStorage.setItem(PICK,S.chamaId)}catch(_){}closeModal();render()}return}else if(a==='pickChama')pickChama(id);else if(a==='joinCode')joinForm();else if(a==='joinSend')joinSend(t);else if(a==='shareCode')shareCode();else if(a==='joinYes'||a==='joinNo')joinDecide(t,a==='joinYes');else if(a==='closePanel')closePanel();else if(a==='panelMain'){P.view='main';drawPanel()}
   else if(a==='payReq')payReq(id);else if(a==='cancelReq')cancelReq(id);
   else if(a==='groupMsg')openGroupChat(true);else if(a==='groupView')openGroupChat(false);else if(a==='linkGroup')linkGroup();else if(a==='syncGroup')syncGroup();else if(a==='setOrder')setOrder();else if(a==='recPayout')recPayout();else if(a==='panelSettings'){P.view='settings';drawPanel()}
   else if(a&&a.indexOf('sub:')===0){P.sub=a.slice(4);drawPanel();$('pBody').scrollTop=0}

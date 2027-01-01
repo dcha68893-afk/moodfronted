@@ -1,7 +1,7 @@
 (function () {
 'use strict';
   // Money-style tiles for the DUKA tools: [icon, colour, subtitle].
-  var TILES = { mine: ['bag-shopping', '#c2410c', 'What you bought'], dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Cash & debts'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'], join: ['right-to-bracket', '#0369a1', 'Shops to buy from'], orders: ['bag-shopping', '#c2410c', 'Pochi & discounts'] };
+  var TILES = { mine: ['bag-shopping', '#c2410c', 'What you bought'], dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Money in and out'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'], join: ['right-to-bracket', '#0369a1', 'Shops to buy from'], orders: ['bag-shopping', '#c2410c', 'Pochi & discounts'] };
   function tileHtml(id, label) {
     var x = TILES[id] || ['circle', '#475569', ''];
     return '<i class="fas fa-' + x[0] + ' tile-ic" style="background:' + x[1] + '" aria-hidden="true"></i><b>' + label + '</b><small>' + x[2] + '</small>';
@@ -110,6 +110,21 @@ async function loadTab() {
     S.sales = sd.sales; S.salesSummary = sd.summary;
   }
 }
+/* Layout placeholders: labels and buttons are there from the first frame, only the figures fill in. */
+function phStats(labels) { return '<div class="grid">' + labels.map(function (l) { return '<div class="card stat"><small>' + l + '</small><b>—</b></div>'; }).join('') + '</div>'; }
+function phBtn(act, icon, label, extra) { return '<div class="actions" style="margin:0 0 12px"><button class="btn" data-act="' + act + '" type="button"' + (extra || '') + '><i class="fas fa-' + icon + '"></i> ' + label + '</button></div>'; }
+var PH_ROWS = '<div class="card"><b class="dk-skel">&nbsp;</b></div><div class="card" style="margin-top:8px"><b class="dk-skel">&nbsp;</b></div>';
+/* Show the saved copy of a screen at once, then refresh from the server. */
+async function showTab() {
+  var tab = S.tab;
+  render();
+  CACHE_ONLY = true;
+  try { await loadTab(); } catch (_) {} finally { CACHE_ONLY = false; }
+  if (S.fd && S.fd.exp && S.fd.exp.offlineEmpty) S.fd.exp = null;
+  if (S.tab !== tab) return;
+  render();
+  refresh(true);
+}
 async function refresh(keepFocus) {
   try { S.err = ''; await loadTab(); } catch (e) { S.err = e.message; }
   S.loading = false; render(keepFocus);
@@ -136,7 +151,7 @@ function waitForToken(ms) {
 /* Always-visible shell: the title, tabs and stat cards are on screen from the first frame, with or without saved data;
    only the numbers fill in afterwards. */
 function viewShell() {
-  var tabs = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Money'], ['settings', 'My shop']];
+  var tabs = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Cash & debts'], ['settings', 'My shop']];
   var bar = function (n) { var h = ''; for (var i = 0; i < n; i++) h += '<div class="card stat"><small>&nbsp;</small><b class="dk-skel">&nbsp;</b></div>'; return h; };
   return '<div class="hero"><h1>NECPRA DUKA SMART</h1><p>Your shop. Your stock. Your money. Your assistant.</p></div>' +
     '<div class="tabs" style="pointer-events:none">' + tabs.map(function (t) { return '<button class="tab" type="button" tabindex="-1">' + tileHtml(t[0], t[1]) + '</button>'; }).join('') + '</div>' +
@@ -208,7 +223,7 @@ function shopForm(s) {
 function shopPayload() {
   return { name: val('fName'), businessType: val('fType') || null, phone: val('fPhone') || null, location: val('fLoc') || null, kraPin: val('fKra') || null, receiptFooter: val('fFoot') || null };
 }
-var DUKA_TOOLS = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Money'], ['settings', 'My shop']];
+var DUKA_TOOLS = [['dash', 'Dashboard'], ['pos', 'Sell'], ['sales', 'Sales'], ['products', 'Products'], ['group', 'Buy together'], ['waste', 'Waste'], ['money', 'Cash & debts'], ['settings', 'My shop']];
 // Home is like the Money screen: choose your duka, then tap an icon to open its details on their own screen.
 function header() {
   var tools = DUKA_TOOLS.concat(S.isAdmin ? [['admin', 'Admin']] : []);
@@ -230,7 +245,7 @@ function header() {
       }).join('') + '</div>';
 }
 function viewDash() {
-  var d = S.dash; if (!d) return '<div class="spin">Loading…</div>';
+  var d = S.dash; if (!d) return phStats(["Today's sales", 'Est. profit today', 'Customer debts', 'Cash received today']) + phBtn('tab', 'cash-register', 'New sale', ' data-tab="pos"') + phStats(['Products', 'Stock value (cost)', 'Stock value (selling)', 'Needs restock']);
   var st = d.stock, ts = d.todaySales, cd = d.customerDebts;
   var money = '<div class="grid"><div class="card stat"><small>Today\'s sales</small><b>' + KSH(ts.total) + '</b><div class="s">' + ts.count + ' sale' + (ts.count === 1 ? '' : 's') + '</div></div>' +
     '<div class="card stat"><small>' + (d.netProfit != null ? 'Net profit today' : 'Est. profit today') + '</small><b>' + KSH(d.netProfit != null ? d.netProfit : d.estimatedProfit) + '</b><div class="s">' + (d.netProfit != null ? 'Gross ' + KSH(d.estimatedProfit) + ' − expenses ' + KSH(d.totalExpenses) + (d.stockLossesToday ? ' − spoiled stock ' + KSH(d.stockLossesToday) : '') : 'Before expenses') + '</div></div>' +
@@ -266,7 +281,7 @@ function render(keepFocus) {
   var app = $('app'), fid = keepFocus && document.activeElement && document.activeElement.id, pos = fid && $(fid) && $(fid).selectionStart;
   if (S.loading) return;
   var html;
-  if (S.err && !S.shops.length) html = '<div class="hero"><h1>NECPRA DUKA SMART</h1></div><div class="note err">' + esc(S.err) + '</div><div class="actions"><button class="btn" data-act="retry" type="button">Try again</button></div>';
+  if (S.err && !S.shops.length) html = viewShell() + '<div class="note err">' + esc(S.err) + '</div><div class="actions"><button class="btn" data-act="retry" type="button">Try again</button></div>';
   else if (!S.shops.length) html = viewOnboarding();
   else html = header() + syncBar() + (S.err ? '<div class="note err">' + esc(S.err) + ' <a href="#" data-act="retry">Retry</a></div>' : '') + (S.tab === 'home' ? '' : S.tab === 'products' ? viewProducts() : S.tab === 'money' ? viewMoney() : S.tab === 'settings' ? viewSettings() : S.tab === 'pos' ? viewPos() : S.tab === 'sales' ? viewSales() : S.tab === 'group' ? viewGroup() : S.tab === 'waste' ? viewWaste() : S.tab === 'admin' ? viewAdmin() : viewDash());
   app.innerHTML = html;
@@ -750,7 +765,7 @@ function updateCheckout() {
 async function openCheckout() {
   var c = calc(); if (!S.cart.length) return; if (c.bad) return toast(c.bad, true);
   S.coId = S.coId || uuid();
-  openModal('Checkout', '<div class="spin">Loading…</div>');
+  openModal('Checkout', '<div class="tot big" style="border:0;margin:0"><span>Total to pay</span><span>' + KC(c.total) + '</span></div>' + PH_ROWS);
   try { S.customers = (await api('GET', '/shops/' + S.shopId + '/customers?limit=500')).customers; } catch (e) { S.customers = []; }
   obPending().filter(function (o) { return o.shopId === S.shopId && o.type === 'customer.create'; }).forEach(function (o) {
     if (!S.customers.some(function (x) { return x.id === o.body.id; })) S.customers.push({ id: o.body.id, name: o.body.name + ' (not synced yet)', outstandingBalance: 0 });
@@ -945,7 +960,7 @@ function viewMoney() {
 function typed(id, label, extra) { return '<label>' + label + '</label><input id="' + id + '" ' + (extra || '') + '>'; }
 /* Expenses */
 function viewExpenses() {
-  var d = S.fd.exp; if (!d) return '<div class="spin">Loading…</div>';
+  var d = S.fd.exp; if (!d) return phStats(['Expenses (30 days)']) + phBtn('addExpense', 'plus', 'Add expense') + PH_ROWS;
   var cats = d.byCategory.map(function (c) { return '<span class="badge">' + esc(c.category) + ' ' + KSH(c.total) + '</span>'; }).join(' ');
   return '<div class="grid"><div class="card stat"><small>Expenses (30 days)</small><b>' + KSH(d.total) + '</b><div class="s">Reduce your profit</div></div></div>' +
     '<div class="actions" style="margin:0 0 12px"><button class="btn" data-act="addExpense" type="button"><i class="fas fa-plus"></i> Add expense</button></div>' + (d.offlineEmpty ? '<div class="note">Your saved expenses are not on this phone yet. You can still add new ones — they are sent when you are back online.</div>' : '') +
@@ -985,7 +1000,7 @@ async function doVoid(btn, id) {
 }
 /* Debts: customers who owe you + suppliers you owe */
 function viewDebts() {
-  var d = S.fd.debts; if (!d) return '<div class="spin">Loading…</div>';
+  var d = S.fd.debts; if (!d) return phStats(['Customers owe you', 'You owe suppliers']) + '<h3>Customer credit</h3>' + PH_ROWS + '<h3>Suppliers you owe</h3>' + PH_ROWS;
   var c = d.customersOweYou, s = d.youOweSuppliers;
   return '<div class="grid"><div class="card stat ' + (c.total > 0 ? 'warn' : '') + '"><small>Customers owe you</small><b>' + KSH(c.total) + '</b></div><div class="card stat ' + (s.total > 0 ? 'warn' : '') + '"><small>You owe suppliers</small><b>' + KSH(s.total) + '</b></div></div>' +
     exBar('debts') + '<h3>Customer credit</h3>' + (c.customers.length ? c.customers.map(function (x) {
@@ -1020,7 +1035,7 @@ async function doCollect(btn) {
 }
 /* Suppliers */
 function viewSuppliers() {
-  var d = S.fd.sup; if (!d) return '<div class="spin">Loading…</div>';
+  var d = S.fd.sup; if (!d) return phStats(['You owe suppliers']) + phBtn('addSupplier', 'plus', 'Add supplier') + PH_ROWS;
   return '<div class="grid"><div class="card stat ' + (d.totalOwed > 0 ? 'warn' : '') + '"><small>You owe suppliers</small><b>' + KSH(d.totalOwed) + '</b></div></div>' +
     '<div class="actions" style="margin:0 0 12px"><button class="btn" data-act="addSupplier" type="button"><i class="fas fa-plus"></i> Add supplier</button></div>' +
     (d.suppliers.length || obPending().some(function (o) { return o.type === 'supplier.create' && o.shopId === S.shopId; }) ? obPending().filter(function (o) { return o.type === 'supplier.create' && o.shopId === S.shopId && !d.suppliers.some(function (x) { return x.id === o.body.id; }); }).map(function (o) {
@@ -1062,7 +1077,7 @@ async function supEntry(btn, kind) {
 function periodLabel(p, b) { return p === 'monthly' ? b.slice(0, 7) : p === 'weekly' ? 'Week of ' + b.slice(5) : b.slice(5); }
 function viewReports() {
   var d = S.fd.rep; var seg = '<div class="tabs">' + [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(function (x) { return '<button class="tab' + (S.rp === x[0] ? ' on' : '') + '" data-act="rp" data-p="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div>';
-  if (!d) return seg + '<div class="spin">Loading…</div>';
+  if (!d) return seg + phStats(['Sales', 'Net profit', 'Expenses', 'Cash received']) + PH_ROWS;
   var t = d.totals, ps = d.position;
   function st(l, v, s, c) { return '<div class="card stat ' + (c || '') + '"><small>' + l + '</small><b>' + KSH(v) + '</b>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
   var rows = d.rows.slice().reverse().filter(function (r) { return r.salesCount || r.expenses || r.totalCashReceived || r.supplierPayments; }).map(function (r) {
@@ -1691,7 +1706,7 @@ var gbBad = function (e) { toast(e.message || 'Something went wrong', true); };
 function gbHours(h) { return new Date(Date.now() + Number(h) * 3600000).toISOString(); }
 function gbStatusLabel(s) { return { open: T('Open', 'Wazi'), locked: T('Awaiting payment', 'Inasubiri malipo'), confirmed: T('Confirmed', 'Imethibitishwa'), delivered: T('Delivered', 'Imewasili'), completed: T('Completed', 'Imekamilika'), cancelled: T('Cancelled', 'Imeghairiwa'), disputed: T('Disputed', 'Ina mgogoro') }[s] || s; }
 function viewGroup() {
-  var g = S.gb; if (!g) return S.loading ? '<div class="note">' + T('Loading…', 'Inapakia…') + '</div>' : '<h3>' + T('Buy stock together', 'Nunua bidhaa pamoja') + '</h3><div class="note">' + T('Group buying needs internet for live supplier quotes. You can still save a draft order below.', 'Ununuzi wa pamoja unahitaji mtandao. Unaweza kuhifadhi rasimu.') + '</div><div class="actions"><button class="btn" data-act="gbNew" type="button"><i class="fas fa-users"></i> ' + T('Start a group order', 'Anzisha oda ya pamoja') + '</button></div>' + gbDraftsView();
+  var g = S.gb; if (!g) return S.loading ? '<h3>' + T('Buy stock together', 'Nunua bidhaa pamoja') + '</h3>' + phStats([T('Open group orders', 'Oda za pamoja zilizo wazi'), T('Awaiting my payment', 'Zinasubiri malipo yangu')]) + PH_ROWS : '<h3>' + T('Buy stock together', 'Nunua bidhaa pamoja') + '</h3><div class="note">' + T('Group buying needs internet for live supplier quotes. You can still save a draft order below.', 'Ununuzi wa pamoja unahitaji mtandao. Unaweza kuhifadhi rasimu.') + '</div><div class="actions"><button class="btn" data-act="gbNew" type="button"><i class="fas fa-users"></i> ' + T('Start a group order', 'Anzisha oda ya pamoja') + '</button></div>' + gbDraftsView();
   var d = g.dash, m = d.mine;
   var cards = '<div class="two"><div class="card"><div class="s">' + T('Open group orders', 'Oda za pamoja zilizo wazi') + '</div><b>' + d.marketplace.openOrders + '</b></div>' +
     '<div class="card"><div class="s">' + T('Awaiting my payment', 'Zinasubiri malipo yangu') + '</div><b>' + m.awaitingPayment + '</b></div></div>' +
@@ -2071,9 +2086,12 @@ function gbModal() {
 var CH = { circleId: null, role: null, fundId: null };
 function chStatus(s) { return { requested: T('Waiting for votes', 'Inasubiri kura'), approved: T('Approved', 'Imeidhinishwa'), rejected: T('Rejected', 'Imekataliwa'), settled: T('Payout recorded', 'Malipo yamerekodiwa'), cancelled: T('Cancelled', 'Imeghairiwa') }[s] || s; }
 async function chList() {
-  openModal(T('My Chamas', 'Chama zangu'), '<div class="spin">Loading…</div>');
+  openModal(T('My Chamas', 'Chama zangu'), PH_ROWS);
+  var saved = cacheGet('/group-buy/chama/circles');
+  if (saved && (saved.data.circles || []).length) { S.chCircles = saved.data.circles; $('mBody').innerHTML = saved.data.circles.map(function (c) { return '<div class="item" data-act="gbChamaOpen" data-id="' + esc(c.id) + '"><div class="grow"><div class="t">' + esc(c.name) + '</div></div></div>'; }).join(''); }
   try {
     var r = await api('GET', '/group-buy/chama/circles', null, GB_NOCACHE), cs = r.circles || [];
+    cacheSet('/group-buy/chama/circles', r);
     $('mBody').innerHTML = cs.length ? cs.map(function (c) {
       return '<div class="item" data-act="gbChamaOpen" data-id="' + esc(c.id) + '"><div class="grow"><div class="t">' + esc(c.name) + '</div><div class="s">' + c.members + ' ' + T('members', 'wanachama') + ' · ' + (c.role === 'owner' ? T('you are the owner', 'wewe ni mmiliki') : T('member', 'mwanachama')) + '</div></div></div>';
     }).join('') + '<div class="actions"><button class="btn" data-act="closeModal" type="button">' + T('Close', 'Funga') + '</button></div>'
@@ -2082,7 +2100,7 @@ async function chList() {
   } catch (e) { closeModal(); gbBad(e); }
 }
 async function chOpen(circleId) {
-  openModal(T('Chama', 'Chama'), '<div class="spin">Loading…</div>');
+  openModal(T('Chama', 'Chama'), '<h3>' + T('Orders shared with this Chama', 'Oda zilizoshirikiwa na Chama hii') + '</h3>' + PH_ROWS);
   try {
     var res = await Promise.all([api('GET', '/group-buy/chama/circles/' + circleId + '/orders', null, GB_NOCACHE), api('GET', '/group-buy/chama/circles/' + circleId + '/funding', null, GB_NOCACHE)]);
     var c = (S.chCircles || []).filter(function (x) { return x.id === circleId; })[0] || { name: 'Chama', role: 'member' };
@@ -2182,7 +2200,7 @@ function fnProgress(pg) {
     (pg.nextInstalment ? '<div class="s">' + T('Next: ', 'Inayofuata: ') + KSH(pg.nextInstalment.amountLeft) + ' ' + T('by ', 'kufikia ') + esc(pg.nextInstalment.dueDate) + '</div>' : '');
 }
 async function fnOpen() {
-  openModal(T('Device financing', 'Mkopo wa kifaa'), '<div class="spin">Loading…</div>');
+  openModal(T('Device financing', 'Mkopo wa kifaa'), PH_ROWS);
   try {
     var r = await api('GET', '/shops/' + S.shopId + '/financing', null, GB_NOCACHE), rem = [];
     try { rem = (await api('GET', '/shops/' + S.shopId + '/financing/reminders', null, GB_NOCACHE)).reminders || []; } catch (_) {}
@@ -2211,7 +2229,7 @@ async function fnApplyForm() {
   } catch (e) { gbBad(e); }
 }
 async function fnPlan(planId) {
-  openModal(T('Device plan', 'Mpango wa kifaa'), '<div class="spin">Loading…</div>');
+  openModal(T('Device plan', 'Mpango wa kifaa'), PH_ROWS);
   try {
     var d = await api('GET', '/shops/' + S.shopId + '/financing/' + planId + '/statement', null, GB_NOCACHE), p = d.plan, stkOn = false; FN.planId = planId;
     try { stkOn = (await api('GET', '/shops/' + S.shopId + '/financing/pay-stk/enabled', null, GB_NOCACHE)).enabled === true; } catch (_) {}
@@ -2248,7 +2266,7 @@ async function fnPoll(planId, attempt, n) {
 }
 /* Instalment reminders: push is on by default, SMS only after the trader agrees (it costs NECPRA per message). Reminders never affect the scale or selling. */
 async function fnRemForm() {
-  openModal(T('Instalment reminders', 'Vikumbusho vya malipo'), '<div class="spin">Loading…</div>');
+  openModal(T('Instalment reminders', 'Vikumbusho vya malipo'), PH_ROWS);
   try {
     var d = await api('GET', '/shops/' + S.shopId + '/financing/reminder-settings', null, GB_NOCACHE), c = d.settings, log = [];
     try { log = (await api('GET', '/shops/' + S.shopId + '/financing/reminder-log', null, GB_NOCACHE)).reminders || []; } catch (_) {}
@@ -2426,7 +2444,7 @@ function gbAct(a, t, id) {
 
 var FRESH = { fresh: ['Fresh', 'Safi'], monitor: ['Monitor', 'Angalia'], sell_soon: ['Sell soon', 'Uza haraka'], at_risk: ['At risk', 'Hatarini'], unknown: ['No shelf life set', 'Haijawekwa'] };
 function viewWaste() {
-  var w = S.waste; if (!w) return '<div class="note">' + T('Loading…', 'Inapakia…') + '</div>';
+  var w = S.waste; if (!w) return phStats([T('Stock at risk (estimate)', 'Stoku hatarini (makadirio)'), T('Spoilage losses, 30 days', 'Hasara ya kuharibika, siku 30')]) + PH_ROWS;
   var sm = w.summary;
   var head = '<div class="two"><div class="card"><div class="s">' + T('Stock at risk (estimate)', 'Stoku hatarini (makadirio)') + '</div><b>' + KSH(sm.stockAtRiskValue) + '</b></div>' +
     '<div class="card"><div class="s">' + T('Spoilage losses, 30 days', 'Hasara ya kuharibika, siku 30') + '</div><b>' + KSH(sm.lossesLast30Days) + '</b><div class="s">' + T('before: ', 'kabla: ') + KSH(sm.lossesPrevious30Days) + '</div></div></div>';
@@ -2554,7 +2572,7 @@ document.addEventListener('click', function (ev) {
   else if (a === 'exRun') exRun(t, t.dataset.k, t.dataset.f);
   else if (/^(gb|ws|fn|adm)[A-Z]/.test(a)) extraAct(a, t, id);
   else if (a === 'retry') { S.loading = true; boot(); }
-  else if (a === 'tab') { if (t.dataset.tab !== 'home' && S.shops.length > 1 && !S.picked) { toast('Choose a duka first', true); return; } if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
+  else if (a === 'tab') { if (t.dataset.tab !== 'home' && S.shops.length > 1 && !S.picked) { toast('Choose a duka first', true); return; } if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} showTab(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
   else if (a === 'openDeni') { if (!S.shopId || (S.shops.length > 1 && !S.picked)) toast('Choose a duka first', true); else window.DukaDeni.open({ shopId: S.shopId, shopName: shop() ? shop().name : '', api: api }); }
   else if (a === 'toggleLow') { S.low = !S.low; refresh(); }
   else if (a === 'addProduct') openAddProduct();

@@ -2253,15 +2253,22 @@
             if (o.parentNode) o.parentNode.removeChild(o);
         }
 
+        // No saved screen yet: use the module's own HTML, so its real tabs, tiles and icons are on screen at once.
+        function pageLayout(m, f) {
+            var url = f.getAttribute('src') || f.getAttribute('data-src');
+            if (!url || m === 'games') return null;
+            return fetch(url).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; });
+        }
+
         function show(m) {
             try {
                 if (!m || !MODS[m] || overlays[m]) return;
                 var f = document.getElementById(MODS[m][0]), box = document.getElementById(MODS[m][1]);
                 if (!f || !box || ready(f)) return;
-                var k = key(m); if (!k) { overlays[m] = true; skeleton(m, box, f); return; }
+                var k = key(m); if (!k) { skeleton(m, box, f); return; }
                 overlays[m] = true;   // reserve so repeated calls don't stack
                 open().then(function (c) { return c.match(k); })
-                    .then(function (r) { return r ? r.text() : null; })
+                    .then(function (r) { return r ? r.text() : pageLayout(m, f); })
                     .then(function (html) {
                         if (overlays[m] !== true || ready(f)) { if (overlays[m] === true) delete overlays[m]; return; }
                         if (!html) { skeleton(m, box, f); return; }
@@ -2269,7 +2276,7 @@
                         /* Cached snapshots are untrusted presentation HTML. Strip executable/resource-bearing nodes again before assigning srcdoc so old cache entries cannot trigger sandbox script warnings or run stale module code. */
                         try {
                             var snapDoc = new DOMParser().parseFromString(html, 'text/html');
-                            snapDoc.querySelectorAll('script,noscript,iframe,object,embed,video,audio,canvas,form,input,button,meta[http-equiv],link[rel~="modulepreload"],link[rel~="preload"],link[rel~="prefetch"],base').forEach(function (n) { n.remove(); });
+                            snapDoc.querySelectorAll('script,noscript,iframe,object,embed,video,audio,canvas,meta[http-equiv],link[rel~="modulepreload"],link[rel~="preload"],link[rel~="prefetch"],base').forEach(function (n) { n.remove(); });
                             /* Root cause of "Blocked script execution in 'about:srcdoc' ... 'allow-scripts' permission is not set":
                                removing <script> was not enough - inline event-handler attributes (onclick=, onload=, onerror=...) and
                                javascript: URLs are also script, and the sandboxed (script-less) frame reports each one as blocked. */
@@ -2281,6 +2288,7 @@
                                         /^\s*(javascript|vbscript):/i.test(a.value)) n.removeAttribute(a.name);
                                 });
                             });
+                            snapDoc.querySelectorAll('input[type=password]').forEach(function (n) { n.removeAttribute('value'); });
                             html = '<!DOCTYPE html>' + snapDoc.documentElement.outerHTML;
                         } catch (_) {}
                         o.className = 'kyn-snap';

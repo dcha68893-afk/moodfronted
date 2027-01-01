@@ -151,7 +151,7 @@ html,body{background:var(--kyn-bg-root);color:var(--kyn-text-primary)}
 <link rel="stylesheet" href="/css/necpra-polish.css">
 <style>.tv-pick{display:grid;gap:10px}.tv-pick button{display:grid;grid-template-columns:52px 1fr;column-gap:12px;text-align:left;align-items:center;padding:12px;border-radius:18px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:inherit}
 .tv-pick i{grid-row:span 2;width:52px;height:52px;border-radius:16px;background:var(--c);display:grid;place-items:center;font-size:26px;font-style:normal;color:#fff}
-body:has(#home.active) :is(#v4Challenge,#v4DifficultyButton,#necpraLevelDone,#triviaSubjects){display:none!important}</style></head><body><div id="app"><section id="home" class="screen active"><div class="top"><span class="icon spacer" aria-hidden="true"></span><div class="title">NECPRA ARCADE</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()"><span id="sndBtn" role="button" aria-label="Sound and vibration" onclick="event.stopPropagation();toggleSound()" style="cursor:pointer;margin-right:10px;font-size:16px">🔊</span>🪙 <span id="coins">1,200</span></div></div><div class="home"><div class="hero"><div class="eyebrow">PREMIUM GAME ROOM</div><h1>Play. Flow. Win.</h1><p>Touch-first games with fluid animation, sound and satisfying feedback.</p></div><div style="display:grid;gap:8px;margin:0 0 14px"><b>Play Together</b><button type="button" class="subject-choice" onclick="window.__triviaForRoom=false;window.__openGameRoom&&window.__openGameRoom()">🔑 Join a room with a code</button></div><div class="grid" id="arcadeGames"></div><div class="stats"><div class="stat"><b id="games">0</b><span>Games</span></div><div class="stat"><b id="best">0</b><span>Best Score</span></div><div class="stat"><b id="streak">0</b><span>Streak</span></div></div></div></section>
+body:has(#home.active) :is(#v4Challenge,#v4DifficultyButton,#necpraLevelDone,#triviaSubjects){display:none!important}</style></head><body><div id="app"><section id="home" class="screen active"><div class="top"><span class="icon spacer" aria-hidden="true"></span><div class="title">NECPRA ARCADE</div><div class="coins" role="button" aria-label="Buy coins" style="cursor:pointer" onclick="window.__buyGameCoins&&window.__buyGameCoins()"><span id="sndBtn" role="button" aria-label="Sound and vibration" onclick="event.stopPropagation();toggleSound()" style="cursor:pointer;margin-right:10px;font-size:16px">🔊</span>🪙 <span id="coins">1,200</span></div></div><div class="home"><div class="hero"><div class="eyebrow">PREMIUM GAME ROOM</div><h1>Play. Flow. Win.</h1><p>Touch-first games with fluid animation, sound and satisfying feedback.</p></div><div class="grid" id="arcadeGames"></div><div class="stats"><div class="stat"><b id="games">0</b><span>Games</span></div><div class="stat"><b id="best">0</b><span>Best Score</span></div><div class="stat"><b id="streak">0</b><span>Streak</span></div></div></div></section>
 
 <section id="water" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Water Sort</div><div class="coins">LEVEL <span id="wl">1</span></div></div><div class="ws-body"><div class="ws-info">Moves <b id="wsMoves">0</b></div><div id="wsBoard" class="ws-board"></div><div class="ws-tools"><button type="button" id="wsUndo">Undo</button><button type="button" id="wsRestart">Restart</button><button type="button" id="wsTube">+ Tube (10 coins)</button></div></div></section>
 <section id="block" class="screen"><div class="top"><button class="icon" onclick="home()" aria-label="Cancel" title="Cancel">✕</button><div class="title">Block Puzzle</div><div class="coins">LEVEL <span id="bl">1</span></div></div><div class="blockbody"><div><div class="score" id="bs">0</div><div class="target">LEVEL GOAL <b id="blockTarget">500</b> POINTS</div><div id="blockOpponent" class="block-opponent" hidden></div></div><div class="block-mode" id="blockMode"><button type="button" data-m="levels">Levels</button><button type="button" data-m="classic">Classic</button><button type="button" data-m="daily">Daily</button></div><div id="board" class="board"></div><div id="tray" class="tray"></div><div class="block-dock" id="blockControls"><button id="blockHold" class="block-hold" type="button" title="Hold" aria-label="Hold one piece">HOLD</button><button class="block-tool" type="button" onclick="rotateBlockPower()" title="Rotate" aria-label="Rotate"><b>↻</b></button><button class="block-tool" type="button" onclick="shuffleBlockPower()" title="Shuffle" aria-label="Shuffle"><b>⇄</b></button><button class="block-tool" type="button" onclick="blastBlockPower()" title="Blast" aria-label="Blast"><b>●</b></button></div></div><div id="bo" class="overlay"><div class="modal"><div class="big">🏆</div><h2>NO MOVES</h2><p id="bot">Score: 0</p><p>Reopen space for <b>10 coins</b> or restart the level.</p><div class="row"><button class="primary" onclick="continueBlockWithCoins()">🪙 10 COINS</button><button onclick="restartBlock()">Restart</button></div><button class="action" onclick="home()">Exit</button></div></div></section>
@@ -870,4 +870,24 @@ window.__necpraGamesBackup={pull,push,mine};
 })();
 </script>
 <style>#home .top{background:#26143f!important}#home .top .title{color:#fff!important;-webkit-text-fill-color:#fff}</style>
+<style id="necpra-game-layout">
+[data-arcade-challenge]{display:none!important}
+.screen .title,.screen .ch-top b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+body:has(#v4DifficultyButton) .screen.active:not(#home) :is(.top,.wc-top,.ch-top){margin-bottom:40px}
+.screen [aria-label=Cancel]{touch-action:manipulation;min-width:44px;min-height:44px}
+.screen [aria-label=Cancel]:active{transform:scale(.9);background:rgba(127,127,127,.35)}
+body.closing .screen.active:not(#home){visibility:hidden}
+body.closing #home{display:flex!important;visibility:visible!important;opacity:1!important}
+</style>
+<script id="necpra-instant-close">
+/* Show the arcade home on the very next frame, then do the saving and clean-up. */
+document.addEventListener('click',function(e){
+  var x=e.target.closest&&e.target.closest('.screen.active [aria-label=Cancel]');
+  if(!x||document.getElementById('home').contains(x))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  document.body.classList.add('closing');
+  requestAnimationFrame(function(){setTimeout(function(){try{window.home()}finally{document.body.classList.remove('closing')}},0)});
+},true);
+</script>
+<script src="/js/feature-guide.js" defer></script>
 </body></html>
