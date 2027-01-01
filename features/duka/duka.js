@@ -224,7 +224,7 @@ function header() {
       return '<button class="tab" data-act="tab" data-tab="' + t[0] + '" type="button">' + tileHtml(t[0], t[1] + (t[0] === 'pos' && S.cart.length ? ' (' + S.cart.length + ')' : '')) + '</button>';
     }).join('') + [['orders', 'Customer orders']].map(function (t) {
       return '<a class="tab" style="text-decoration:none" href="/features/duka/shop.html#' + t[0] + '">' + tileHtml(t[0], t[1]) + '</a>';
-    }).join('') + '</div>' +
+    }).join('') + '<button class="tab" data-act="openDeni" type="button"><i class="fas fa-book tile-ic" style="background:#be123c" aria-hidden="true"></i><b>Deni book</b><small>Who owes you</small></button></div>' +
       '<h3>Buying from other shops</h3><div class="tabs">' + [['join', 'Join a duka'], ['mine', 'My orders']].map(function (t) {
         return '<a class="tab" style="text-decoration:none" href="/features/duka/shop.html#' + t[0] + '">' + tileHtml(t[0], t[1]) + '</a>';
       }).join('') + '</div>';
@@ -2555,6 +2555,7 @@ document.addEventListener('click', function (ev) {
   else if (/^(gb|ws|fn|adm)[A-Z]/.test(a)) extraAct(a, t, id);
   else if (a === 'retry') { S.loading = true; boot(); }
   else if (a === 'tab') { if (t.dataset.tab !== 'home' && S.shops.length > 1 && !S.picked) { toast('Choose a duka first', true); return; } if (t.dataset.tab !== S.tab) { S.tabStack = S.tabStack || []; S.tabStack.push(S.tab); if (S.tabStack.length > 20) S.tabStack.shift(); } S.tab = t.dataset.tab; try { pset('necpra_duka_tab', S.tab); } catch (_) {} render(); refresh(); try { window.__reportBackState && window.__reportBackState(); } catch (_) {} }
+  else if (a === 'openDeni') { if (!S.shopId || (S.shops.length > 1 && !S.picked)) toast('Choose a duka first', true); else window.DukaDeni.open({ shopId: S.shopId, shopName: shop() ? shop().name : '', api: api }); }
   else if (a === 'toggleLow') { S.low = !S.low; refresh(); }
   else if (a === 'addProduct') openAddProduct();
   else if (a === 'saveNewProduct') saveNewProduct(t);

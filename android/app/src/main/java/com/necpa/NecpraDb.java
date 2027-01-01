@@ -201,7 +201,8 @@ public abstract class NecpraDb extends RoomDatabase {
             if (inst == null) {
                 inst = Room.databaseBuilder(c.getApplicationContext(), NecpraDb.class, FILE)
                         .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                        .fallbackToDestructiveMigration()
+                        // Never erase chats on an app update: a schema change must ship with a Migration.
+                        .fallbackToDestructiveMigrationOnDowngrade()
                         .build();
             }
             return inst;

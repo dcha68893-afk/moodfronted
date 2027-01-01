@@ -171,7 +171,7 @@
         return native.authUnlock({title:title || 'Unlock Necpra', subtitle:subtitle || 'Verify your identity'});
       },
       authRefresh: function () { return native.authRefresh(); },
-      authClearSession: function () { return native.authClearSession(); },
+      authClearSession: function (opts) { return native.authClearSession(opts || {}); },
       backgroundSyncNow: function () { return native.backgroundSyncNow(); },
       getBackgroundSnapshot: function () { return native.getBackgroundSnapshot(); },
       downloadFile: function (url, fileName) { return native.downloadFile({url:url, fileName:fileName || 'download'}); },
@@ -1161,7 +1161,7 @@
   function installNativeAuthLaunch() {
     if (!window.NecpraNative || !window.NecpraNative.authGetSession) { if (document.getElementById('landingScreen')) clearTokensOnLogout(); return; }
     if (!document.getElementById('landingScreen')) return;
-    if (/[?&](reason|logout|force)=/.test(window.location.search)) { necpraForgetRoute(); clearTokensOnLogout(); return; }   // explicit logout / expired session: show login
+    if (/[?&](reason|logout|force)=/.test(window.location.search)) { necpraForgetRoute(); clearTokensOnLogout(); showWebLandingAgain(); return; }   // explicit logout / expired session: show login
     if (window.__necpraNativeResumeChecked) return;
     window.__necpraNativeResumeChecked = true;
     try { document.documentElement.classList.add('necpra-native-auth-pending'); } catch (_) {}   // no flash of the landing page while we ask

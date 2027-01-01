@@ -473,4 +473,20 @@ public final class NativeBackgroundSync {
         NecpraE2EStore.clearAll(context);               // native identity key + ratchet sessions go with the session
         NecpraMessageRepository.reset(context);         // native chat database + send queue go with the session
     }
+    /**
+     * The session ended without the user choosing to log out (expired token, Keystore read error).
+     * Drops the sign-in but KEEPS the chat database and E2E keys, so history is still there after signing in again.
+     * A different account signing in wipes them (authSetSession).
+     */
+    static void clearSessionKeepChats(Context context) {
+        synchronized (SNAPSHOT_LOCK) {
+            snapshotFile(context).delete();
+            new File(context.getFilesDir(), SNAPSHOT_FILE + ".tmp").delete();
+        }
+        context.getSharedPreferences(BACKGROUND_PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+        context.getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+        NecpraFriendsActivity.wipeAvatarCache(context);
+        NecpraStatusActivity.wipeCaches(context);
+    }
+
 }

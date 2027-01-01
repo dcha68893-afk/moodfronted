@@ -1571,6 +1571,7 @@
     </style>
 <link rel="stylesheet" href="/css/necpra-polish.css">
 <style>#friendsHeaderNav{display:none!important}</style>
+<style>/* Phones: keep the screen title readable beside the header icons. */@media(max-width:480px){#globalHeader #headerActions{gap:3px!important}#globalHeader #headerActions .header-action-btn{width:35px!important;min-width:35px!important;padding:0!important}}@media(max-width:340px){#globalHeader #headerActions{gap:1px!important}#globalHeader #headerActions .header-action-btn{width:30px!important;min-width:30px!important}}</style>
 </head>
 <body>
 
@@ -3371,12 +3372,14 @@
             if (document.body.classList.contains('chat-panel-active')) {
                 notifyMessagesBackToList();
                 document.body.classList.remove('chat-panel-active');
+                if (typeof hideChatHeader === 'function') hideChatHeader();
                 logProcessStatus('back-navigation', true, 'returned-chat-list');
                 return true;
             }
 
             if (document.body.classList.contains('group-panel-active')) {
                 document.body.classList.remove('group-panel-active');
+                if (typeof hideGroupHeader === 'function') hideGroupHeader();
                 // Notify group iframe to go back to list
                 const groupIframe = document.getElementById('groupIframe');
                 if (groupIframe && groupIframe.contentWindow) {
@@ -4030,7 +4033,7 @@
             try {
                 var _n = window.NecpraNative;
                 if (_n && typeof _n.authClearSession === 'function') {
-                    Promise.race([Promise.resolve(_n.authClearSession()).catch(function () {}), new Promise(function (r) { setTimeout(r, 1500); })]).then(_go, _go);
+                    Promise.race([Promise.resolve(_n.authClearSession({ wipeChats: /delet|user_logout|^logout$/i.test(String(reason || '')) })).catch(function () {}), new Promise(function (r) { setTimeout(r, 1500); })]).then(_go, _go);
                     return;
                 }
             } catch (_) {}

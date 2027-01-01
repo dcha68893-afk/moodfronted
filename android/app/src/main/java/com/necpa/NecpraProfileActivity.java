@@ -554,7 +554,7 @@ public class NecpraProfileActivity extends AppCompatActivity {
 
     private void sessionExpired() {
         if (finishing) return;
-        NativeBackgroundSync.clearAll(this);
+        NativeBackgroundSync.clearSessionKeepChats(this);
         setResult(RESULT_OK, new Intent().putExtra(RES_SESSION_EXPIRED, true));
         finishing = true;
         finish();

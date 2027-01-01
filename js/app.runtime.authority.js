@@ -271,7 +271,7 @@
         // Installed Android app: also drop the native Keystore copy so it is not re-published on the next start.
         try {
             const _nat = window.NecpraNative || (window.top && window.top.NecpraNative);
-            if (_nat && typeof _nat.authClearSession === 'function') Promise.resolve(_nat.authClearSession()).catch(function () {});
+            if (_nat && typeof _nat.authClearSession === 'function') Promise.resolve(_nat.authClearSession({ wipeChats: /delet|user_logout|^logout$/i.test(String((arguments[0] && arguments[0].reason) || '')) })).catch(function () {});
         } catch (_error) {}
 
         if (window.KynectaStore) {

@@ -153,6 +153,12 @@ public class NecpraNativePlugin extends Plugin {
             return;
         }
         try {
+            // Chats are kept after a session expires, so wipe them if a DIFFERENT account now signs in.
+            String previous = NecpraE2EStore.provisionedUser(getContext());
+            if (previous != null && userJson != null && !userJson.isEmpty()) {
+                String next = new org.json.JSONObject(userJson).optString("id", "");
+                if (!next.isEmpty() && !next.equals(previous)) NativeBackgroundSync.clearAll(getContext());
+            }
             SharedPreferences p = authPrefs();
             NativeBackgroundSync.putEncrypted(p, "accessToken", accessToken);
             // An empty string means "web did not have one": keep the existing
@@ -209,7 +215,7 @@ public class NecpraNativePlugin extends Plugin {
             // The Keystore key is gone/invalidated (restore, OEM bug, lock-screen
             // reset). The stored ciphertext can never be read again, so treat it
             // as "signed out" rather than failing forever.
-            NativeBackgroundSync.clearAll(getContext());
+            NativeBackgroundSync.clearSessionKeepChats(getContext());
             JSObject out = new JSObject();
             out.put("hasSession", false);
             out.put("locked", false);
@@ -324,7 +330,8 @@ public class NecpraNativePlugin extends Plugin {
         // FIX: unlink this phone's FCM token from the account being signed out (access token is captured BEFORE the wipe),
         // otherwise the server keeps pushing the previous user's messages to this device after logout.
         NecpraPushRegistrar.unlink(getContext());
-        NativeBackgroundSync.clearAll(getContext());
+        if (Boolean.TRUE.equals(call.getBoolean("wipeChats", false))) NativeBackgroundSync.clearAll(getContext());
+        else NativeBackgroundSync.clearSessionKeepChats(getContext());
         call.resolve();
     }
 

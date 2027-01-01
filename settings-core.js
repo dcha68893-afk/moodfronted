@@ -6479,7 +6479,7 @@ async function handleLogout() {
         try {
             var _nat = (window.top && window.top.NecpraNative) || window.NecpraNative;
             if (_nat && typeof _nat.authClearSession === 'function') {
-                await Promise.race([Promise.resolve(_nat.authClearSession()).catch(function () {}), new Promise(function (r) { setTimeout(r, 1500); })]);
+                await Promise.race([Promise.resolve(_nat.authClearSession({ wipeChats: true })).catch(function () {}), new Promise(function (r) { setTimeout(r, 1500); })]);
             }
         } catch (_) {}
         wipeEverySessionTraceOnThisDevice();

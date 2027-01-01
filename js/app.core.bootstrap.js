@@ -285,6 +285,8 @@
   }
   
   function handleInvalidSession() {
+    // Offline, a failed token refresh says nothing about the session: stay signed in.
+    if (navigator.onLine === false) return;
     try {
       console.log('[Bootstrap] 🔄 Handling invalid session...');
       

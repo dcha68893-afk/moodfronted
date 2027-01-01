@@ -1,5 +1,6 @@
 package com.necpa;
 
+import ke.co.necpra.R;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -423,7 +424,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
 
     private void sessionExpired() {
         if (finishing) return;
-        NativeBackgroundSync.clearAll(this); // also wipes the friends cache + avatars (see clearAll)
+        NativeBackgroundSync.clearSessionKeepChats(this); // also wipes the friends cache + avatars (see clearAll)
         setResult(RESULT_OK, new Intent().putExtra(RES_SESSION_EXPIRED, true));
         finishing = true;
         finish();
@@ -1303,7 +1304,36 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         }
         if (inPreview && !"blocked".equals(rel)) row.addView(smallBtn("Block", false, v -> doBlock(u), C_DANGER));
         if (inPreview) row.addView(smallBtn("Report", false, v -> doReport(u), C_DANGER));   // Google Play UGC policy: in-app report
+        styleActions(row, inPreview);
         return row;
+    }
+
+    /** Equal-size buttons with an icon: side by side on a card, stacked in the profile preview. */
+    private void styleActions(LinearLayout row, boolean stacked) {
+        if (stacked) row.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < row.getChildCount(); i++) {
+            TextView b = (TextView) row.getChildAt(i);
+            String label = b.getText().toString().replace("+ ", "");
+            int icon = label.startsWith("Accept") ? R.drawable.ic_fr_accept
+                    : label.startsWith("Message") ? R.drawable.ic_fr_chat
+                    : label.startsWith("Add") ? R.drawable.ic_fr_add
+                    : label.startsWith("Report") ? R.drawable.ic_fr_report
+                    : label.startsWith("Block") || label.startsWith("Unblock") ? R.drawable.ic_fr_block
+                    : R.drawable.ic_fr_close;
+            android.graphics.drawable.Drawable d = getDrawable(icon).mutate();
+            d.setTint(b.getCurrentTextColor());
+            d.setBounds(0, 0, dp(18), dp(18));
+            android.text.SpannableString text = new android.text.SpannableString("   " + label);
+            text.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setText(text);
+            b.setMinHeight(dp(44));
+            b.setPadding(dp(8), dp(8), dp(8), dp(8));
+            LinearLayout.LayoutParams lp = stacked
+                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(!stacked && i > 0 ? dp(8) : 0, stacked && i > 0 ? dp(8) : 0, 0, 0);
+            b.setLayoutParams(lp);
+        }
     }
 
     // ---- profile preview ----

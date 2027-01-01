@@ -350,14 +350,14 @@ async function loadGoals(){
 /* Records only: there is no wallet here any more. The home screen shows the Chama features with the same icon tiles. */
 function viewWallet(){
   var list=S.circles||[];
-  if(!list.length)return '<div class="card" style="margin-top:0"><div class="empty"><i class="fas fa-users"></i>'+(S.loading?'Loading your groups\u2026':'Create or join a Chama to keep your group records.')+'<div style="margin-top:12px"><button class="primary" data-act="goto:circles" type="button">My Chamas</button></div></div></div>'+offers();
-  var tiles=[['chart-pie','#087f5b','Overview','Your position','overview'],['check-to-slot','#2563eb','Approvals','Proposals','governance'],['hand-holding-dollar','#b45309','Loans','Loan records','loans'],['bullseye','#7c3aed','Funds & goals','Progress','funds'],['calendar-days','#0e7490','Meetings','Minutes','meetings'],['layer-group','#475569','More tools','Receipts, fines','operations'],['chart-line','#be185d','Insights','Estimates','insights'],['chart-column','#15803d','Reports','Statements','reports']];
+  var none=!list.length, noneCard=none?'<div class="card" style="margin-top:0"><div class="empty"><i class="fas fa-users"></i>'+(S.loading?'Loading your groups\u2026':'Create or join a Chama to keep your group records.')+'<div style="margin-top:12px"><button class="primary" data-act="goto:circles" type="button">My Chamas</button></div></div></div>':'';
+  var tiles=[['chart-pie','#087f5b','Overview','Your position','overview'],['check-to-slot','#2563eb','Approvals','Proposals','governance'],['hand-holding-dollar','#b45309','Loans','Loan records','loans'],['bullseye','#7c3aed','Funds & goals','Progress','funds'],['calendar-days','#0e7490','Meetings','Minutes','meetings'],['layer-group','#475569','More tools','Fines, elections','operations'],['chart-line','#be185d','Insights','Estimates','insights'],['chart-column','#15803d','Reports','Statements','reports']];
   var play=/NecpraPlay/.test(navigator.userAgent);
   /* One set of tools for the chama chosen above, not a full set per chama. */
   var sel=chosenChama(list);
   var shown=tiles.filter(function(t){return !(play&&t[4]==='loans')});
-  var picker='<div class="card" style="margin-top:0"><label for="chamaPick" style="margin-top:0">Chama</label><select class="input" id="chamaPick">'+(sel?'':'<option value="">Choose a chama\u2026</option>')+list.map(function(c){return '<option value="'+esc(c.id)+'"'+(sel&&String(sel.id)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>'}).join('')+'</select></div>';
-  return picker+'<div class="hub">'+shown.map(function(t){return hubTile(t[0],t[1],t[2],t[3],sel?'data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(sel.id)+'" data-cm-open-tab="'+t[4]+'"':'data-act="pickChama" data-id="'+t[4]+'"')}).join('')+'</div>'+offers()}
+  var picker=none?noneCard:'<div class="card" style="margin-top:0"><label for="chamaPick" style="margin-top:0">Chama</label><select class="input" id="chamaPick">'+(sel?'':'<option value="">Choose a chama\u2026</option>')+list.map(function(c){return '<option value="'+esc(c.id)+'"'+(sel&&String(sel.id)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>'}).join('')+'</select></div>';
+  return picker+'<div class="hub">'+shown.map(function(t){return hubTile(t[0],t[1],t[2],t[3],none?'data-act="goto:circles"':sel?'data-act="manageChama" data-cm="open-circle" data-circle-id="'+esc(sel.id)+'" data-cm-open-tab="'+t[4]+'"':'data-act="pickChama" data-id="'+t[4]+'"')}).join('')+'</div>'+offers()}
 var PICK='necpra.money.chama';
 function chosenChama(list){if(list.length===1)return list[0];var v='';try{v=sessionStorage.getItem(PICK)||''}catch(_){}
   return list.find(function(c){return String(c.id)===String(S.chamaId||v)})||null}

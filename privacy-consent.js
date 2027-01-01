@@ -33,7 +33,7 @@
     try { if (window.AuthStorage && window.AuthStorage.clearAuth) window.AuthStorage.clearAuth(); } catch (_) {}
     keys.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
     try { sessionStorage.clear(); } catch (_) {}
-    try { var n = window.NecpraNative || (window.top && window.top.NecpraNative); if (n && n.authClearSession) n.authClearSession(); } catch (_) {}
+    try { var n = window.NecpraNative || (window.top && window.top.NecpraNative); if (n && n.authClearSession) n.authClearSession({ wipeChats: true }); } catch (_) {}
     try { (window.top || window).location.replace('/index.html?logout=1'); } catch (_) { window.location.replace('/index.html?logout=1'); }
   }
 

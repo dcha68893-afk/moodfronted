@@ -1868,6 +1868,15 @@
          and pwa-mobile-install.js (both deleted). -->
     <script src="/pwa-manager.js"></script>
 <link rel="stylesheet" href="/css/necpra-polish.css">
+<style id="necpra-auth-layout">
+/* The floating airtime button must never cover the sign-in form. */
+body:has(#authPanel.show-auth) a[href="/guest-buy.html"]{display:none!important}
+/* A small pill on the landing page instead of a full-width bar over the text. */
+a[href="/guest-buy.html"][style*="fixed"]{left:auto!important;max-width:calc(100% - 28px);border-radius:999px!important;padding:10px 16px!important;font-size:14px!important}
+#authPanel .double-clock,#authPanel .password-warning{display:none!important}
+/* The signed-in app menu has no place on the sign-in screen. */
+body:has(#authPanel.show-auth) #bottomNavToggle{display:none!important}
+</style>
 </head>
 <body>
     <!-- ====================================================================== -->
