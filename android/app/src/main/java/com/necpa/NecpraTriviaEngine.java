@@ -60,9 +60,10 @@ public final class NecpraTriviaEngine {
     private static synchronized List<Raw> bank() {
         if (BANK == null) {
             List<Raw> b = new ArrayList<>();
-            String[] rows = NecpraGameData.TRIVIA;
-            for (int i = 0; i < rows.length; i++) {
-                String[] p = rows[i].split("\t");
+            List<String> rows = new ArrayList<>(java.util.Arrays.asList(NecpraGameData.TRIVIA));
+            rows.addAll(java.util.Arrays.asList(NecpraTriviaExtra.ROWS));
+            for (int i = 0; i < rows.size(); i++) {
+                String[] p = rows.get(i).split("\t");
                 if (p.length != 8) continue;
                 b.add(new Raw(i, p[0], Integer.parseInt(p[1]), p[3], new String[]{p[4], p[5], p[6], p[7]}, Integer.parseInt(p[2])));
             }

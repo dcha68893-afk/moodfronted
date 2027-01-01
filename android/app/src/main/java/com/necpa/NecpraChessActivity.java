@@ -837,6 +837,8 @@ public class NecpraChessActivity extends NecpraGameActivity {
             else if (iWon) coins = REWARD[idx];
             store.recordGame("chess", coins, 1);
             if (coins > 0) earn(coins, iWon == null ? "Draw" : "Victory");
+            int rating = NecpraPlayerHub.rateChess(this, level, iWon == null ? 0.5 : iWon ? 1 : 0);
+            resultText = text + " Your rating: " + rating + ".";
         } else if ("room".equals(mode)) {
             submitRoom(iWon == null ? 0 : (iWon ? 1 : 0));
             return; // the result card is shown once the server has ruled

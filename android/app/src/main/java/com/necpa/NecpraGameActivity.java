@@ -105,6 +105,7 @@ public abstract class NecpraGameActivity extends Activity {
         cDanger = Color.parseColor("#E34D67");
         cGold = Color.parseColor("#F4B740");
 
+        NecpraPlayerHub.applyTheme(this);
         store = new NecpraGameStore(this);
         Intent in = getIntent();
         if (in != null && in.hasExtra(EXTRA_COINS) && !store.dirty()) {
@@ -172,6 +173,13 @@ public abstract class NecpraGameActivity extends Activity {
         registerBack();
         onBuild(b);
         updateCoins(false);
+        if (getIntent() == null || !getIntent().hasExtra(EXTRA_ROOM)) {
+            root.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!dead()) NecpraPlayerHub.firstRunHelp(NecpraGameActivity.this);
+                }
+            }, 700);
+        }
     }
 
     /**
@@ -254,8 +262,15 @@ public abstract class NecpraGameActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        sfx.startMusic(this);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        sfx.stopMusic();
         try {
             onSaveGame();
         } catch (RuntimeException ignored) { }
@@ -482,6 +497,7 @@ public abstract class NecpraGameActivity extends Activity {
                 store.setSound(on);
                 store.setHaptics(on);
                 sfx.configure(on, on);
+                if (on) sfx.startMusic(NecpraGameActivity.this); else sfx.stopMusic();
                 soundView.setText(on ? "🔊" : "🔇");
                 if (on) sfx.play(NecpraSfx.TAP);
             }
@@ -747,6 +763,7 @@ public abstract class NecpraGameActivity extends Activity {
 
     protected Modal resultCard(String title, String subtitle, int stars, String[][] rows, String primary, final Runnable onPrimary,
                                String secondary, final Runnable onSecondary, String tertiary, final Runnable onTertiary) {
+        if (stars > 0) celebrate();
         LinearLayout c = column();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         if (stars >= 0) {
@@ -1066,5 +1083,27 @@ public abstract class NecpraGameActivity extends Activity {
         if (e instanceof NativeBackgroundSync.SessionExpiredException) return "Please sign in again";
         String m = e.getMessage();
         return m == null || m.isEmpty() ? "Something went wrong" : m;
+    }
+
+    /** A short burst of confetti over the screen. Skipped when the phone has animations turned off. */
+    private void celebrate() {
+        if (android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return;
+        final int[] colors = {cPrimary, cGood, cGold, cDanger};
+        final java.util.Random r = new java.util.Random();
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int height = getResources().getDisplayMetrics().heightPixels;
+        for (int i = 0; i < 40; i++) {
+            final View bit = new View(this);
+            bit.setBackgroundColor(colors[i % colors.length]);
+            bit.setElevation(dp(40));   // above the result card
+            root.addView(bit, new FrameLayout.LayoutParams(dp(7), dp(11)));
+            bit.setX(r.nextInt(width));
+            bit.setY(-dp(20) - r.nextInt(dp(120)));
+            bit.animate().translationY(height).rotation(r.nextInt(720)).setDuration(1100 + r.nextInt(900))
+                    .withEndAction(new Runnable() {
+                        @Override public void run() { root.removeView(bit); }
+                    }).start();
+        }
     }
 }

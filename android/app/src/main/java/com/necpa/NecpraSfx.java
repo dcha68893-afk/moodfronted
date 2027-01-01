@@ -52,7 +52,46 @@ public final class NecpraSfx {
         }
     }
 
+    private AudioTrack music;
+    private static long musicStoppedAt;   // our own track can still count as "active" just after a screen change
+
+    /** Soft looping background tune. Stays silent when sound is off or the player's own music is playing. */
+    public void startMusic(android.content.Context ctx) {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (!enabled || music != null || am == null 
+                    || (am.isMusicActive() && android.os.SystemClock.elapsedRealtime() - musicStoppedAt > 1500)) return;
+            double[] notes = {261.63, 329.63, 392.0, 329.63, 220.0, 261.63, 329.63, 261.63,
+                    174.61, 220.0, 261.63, 220.0, 196.0, 246.94, 293.66, 246.94};
+            int len = RATE / 2;
+            short[] pcm = new short[len * notes.length];
+            for (int i = 0; i < pcm.length; i++) {
+                double env = Math.sin(Math.PI * (i % len) / len);
+                pcm[i] = (short) (2200 * env * Math.sin(2 * Math.PI * notes[i / len] * (i % len) / RATE));
+            }
+            music = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+                    new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                    pcm.length * 2, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
+            music.write(pcm, 0, pcm.length);
+            music.setLoopPoints(0, pcm.length, -1);
+            music.play();
+        } catch (Throwable ignored) { }
+    }
+
+    public void stopMusic() {
+        try {
+            if (music != null) {
+                music.release();
+                musicStoppedAt = android.os.SystemClock.elapsedRealtime();
+            }
+        } catch (Throwable ignored) { }
+        music = null;
+    }
+
     public void release() {
+        stopMusic();
         synchronized (this) {
             for (int i = 0; i < COUNT; i++) {
                 if (tracks[i] != null) {

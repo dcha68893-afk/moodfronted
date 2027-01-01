@@ -15,7 +15,7 @@ import java.util.Set;
  * and the game is endless: after the last puzzle it laps back to the first with a higher level number.
  */
 public final class NecpraWordEngine {
-    public static final int LEVEL_COUNT = NecpraGameData.WORDS.length;
+    public static final int LEVEL_COUNT = NecpraGameData.WORDS.length + NecpraWordsExtra.ROWS.length;
     public static final int FREE_WORD_LIST_OPENS = 2;
     public static final int WORD_LIST_COST = 50;
     public static final int MAX_HINTS = 5;
@@ -62,10 +62,14 @@ public final class NecpraWordEngine {
     public static synchronized Level level(int idx) {
         if (LEVELS == null) {
             Level[] l = new Level[LEVEL_COUNT];
-            for (int i = 0; i < LEVEL_COUNT; i++) l[i] = parse(NecpraGameData.WORDS[i]);
-            LEVELS = l;
+                        LEVELS = l;
         }
-        return LEVELS[((idx % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT];
+        int i = ((idx % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
+        if (LEVELS[i] == null) {   // parsed on first use: there are a few thousand
+            int base = NecpraGameData.WORDS.length;
+            LEVELS[i] = parse(i < base ? NecpraGameData.WORDS[i] : NecpraWordsExtra.ROWS[i - base]);
+        }
+        return LEVELS[i];
     }
 
     private static Level parse(String row) {

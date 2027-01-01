@@ -67,6 +67,8 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
 
     @Override protected String gameId() { return "arcade"; }
 
+    private NecpraPlayerHub hub;
+
     @Override protected String gameTitle() { return "Arcade"; }
 
     /** The hub is the module home: no back arrow here (the phone back gesture leaves it). */
@@ -86,6 +88,8 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
         stage.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         buildDaily();
+        hub = new NecpraPlayerHub(this, store);
+        hub.addCard(list);
         list.addView(sectionTitle("Games"));
         LinearLayout row = null;
         for (int i = 0; i < games.length; i++) {
@@ -119,6 +123,7 @@ public class NecpraArcadeActivity extends NecpraGameActivity {
         if (list != null) {
             refreshStats();
             updateCoins(false);
+            if (hub != null) hub.refresh();
         }
     }
 
