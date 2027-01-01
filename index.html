@@ -1876,6 +1876,15 @@ a[href="/guest-buy.html"][style*="fixed"]{left:auto!important;max-width:calc(100
 #authPanel .double-clock,#authPanel .password-warning{display:none!important}
 /* The signed-in app menu has no place on the sign-in screen. */
 body:has(#authPanel.show-auth) #bottomNavToggle{display:none!important}
+/* Install / Android buttons sit in their own row instead of floating on top of "Welcome back". */
+#authPanel .auth-header .auth-install-actions .auth-install-btn{position:static!important;margin:0!important}
+/* One icon in a password box (the show/hide eye), not an eye plus a padlock. */
+#authPanel .password-toggle ~ .input-icon{display:none!important}
+#authPanel .password-toggle{right:10px!important}
+/* Keep sign-in to one job: the feature tour, FAQ and second footer stay off the form screen. */
+#authPanel .mobile-marketing-panel{display:none!important}
+/* The "Necpra" name in the landing top bar was pale grey on white. */
+#landingScreen .nl-brand,#landingScreen .nl-brand span{color:var(--nl-text)!important;-webkit-text-fill-color:var(--nl-text)}
 </style>
 </head>
 <body>

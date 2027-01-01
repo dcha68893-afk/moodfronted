@@ -3361,7 +3361,7 @@
         // to index.html, and the Android Keystore session survived. Tell the shell (it wipes everything and goes to the landing
         // page); fall back to a top-level redirect if there is no shell.
         setTimeout(async () => {
-          try { const n = (window.top && window.top.NecpraNative) || window.NecpraNative; if (n && n.authClearSession) await Promise.race([Promise.resolve(n.authClearSession()).catch(()=>{}), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
+          try { const n = (window.top && window.top.NecpraNative) || window.NecpraNative; if (n && n.forgetLocalHistory) await n.forgetLocalHistory().catch(()=>{}); if (n && n.authClearSession) await Promise.race([Promise.resolve(n.authClearSession()).catch(()=>{}), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
           try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
           try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'ACCOUNT_DELETED', source: 'settings' }, '*'); } catch (_) {}
           setTimeout(() => { try { (window.top || window).location.replace('/index.html?logout=1'); } catch (_) { window.location.href = '/index.html?logout=1'; } }, 800);

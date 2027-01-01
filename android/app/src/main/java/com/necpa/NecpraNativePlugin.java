@@ -153,7 +153,7 @@ public class NecpraNativePlugin extends Plugin {
             return;
         }
         try {
-            // Chats are kept after a session expires, so wipe them if a DIFFERENT account now signs in.
+            // A DIFFERENT account is signing in: drop the previous one's sign-in state (its chats stay in its own database file).
             String previous = NecpraE2EStore.provisionedUser(getContext());
             if (previous != null && userJson != null && !userJson.isEmpty()) {
                 String next = new org.json.JSONObject(userJson).optString("id", "");
@@ -850,6 +850,27 @@ public class NecpraNativePlugin extends Plugin {
         out.put("available", true);
         out.put("ready", NecpraE2EStore.provisionedUser(getContext()) != null);
         call.resolve(out);
+    }
+
+    /** Account deletion / clear local data: erase the saved native history. Call before authClearSession. */
+    @PluginMethod
+    public void forgetLocalHistory(PluginCall call) {
+        NecpraMessageRepository.forget(getContext());
+        call.resolve();
+    }
+
+    /** Web chat history ({rows:[{chatId,id,text}]}) handed to the native store before native takes over direct messages. */
+    @PluginMethod
+    public void importHistory(final PluginCall call) {
+        final JSArray rows = call.getArray("rows");
+        if (rows == null || NecpraE2EStore.provisionedUser(getContext()) == null) { call.reject("Not ready"); return; }
+        final NecpraMessageRepository repo = NecpraMessageRepository.get(getContext());
+        repo.async(() -> {
+            try {
+                JSObject out = new JSObject(); out.put("imported", repo.importHistory(rows));
+                call.resolve(out);
+            } catch (Exception e) { call.reject("Could not import history", e); }
+        });
     }
 
     /** The web layer decides whether native owns direct messages (flag on AND native identity usable). */

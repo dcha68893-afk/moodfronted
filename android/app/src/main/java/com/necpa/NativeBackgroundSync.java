@@ -475,8 +475,9 @@ public final class NativeBackgroundSync {
     }
     /**
      * The session ended without the user choosing to log out (expired token, Keystore read error).
-     * Drops the sign-in but KEEPS the chat database and E2E keys, so history is still there after signing in again.
-     * A different account signing in wipes them (authSetSession).
+     * Drops the sign-in but keeps the E2E identity and the DM owner flag. Chat history is kept by BOTH this and
+     * clearAll(); only NecpraMessageRepository.forget() (clear data / delete account) erases it. Each account has
+     * its own database file, so a different account never sees it.
      */
     static void clearSessionKeepChats(Context context) {
         synchronized (SNAPSHOT_LOCK) {

@@ -505,7 +505,7 @@ public class NecpraSettingsActivity extends AppCompatActivity {
 
     private void clearAll(){
         new AlertDialog.Builder(this).setTitle("Clear local data?").setMessage("This removes cached Necpra data from this device. Your server account remains.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{deleteDir(getCacheDir());deleteDir(getFilesDir());auth().edit().clear().apply();changed=true;toast("Local data cleared");finish();}catch(Throwable e){toast("Could not clear all local data");}});
+                .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{NecpraMessageRepository.forget(getApplicationContext());deleteDir(getCacheDir());deleteDir(getFilesDir());auth().edit().clear().apply();changed=true;toast("Local data cleared");finish();}catch(Throwable e){toast("Could not clear all local data");}});
     }
 
     private void deleteAccount(){
@@ -515,7 +515,7 @@ public class NecpraSettingsActivity extends AppCompatActivity {
         p.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         final LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(40,8,40,0);form.addView(e);form.addView(p);
         new AlertDialog.Builder(this).setTitle("Delete account permanently").setMessage("This cannot be undone.").setView(form)
-                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{if(!"delete my account".equalsIgnoreCase(e.getText().toString().trim())){toast("Confirmation did not match");return;}io.execute(()->{try{request("DELETE","/api/account",new JSONObject().put("confirmation","delete my account").put("password",p.getText().toString()));NativeBackgroundSync.clearAll(getApplicationContext());runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra(RES_ACCOUNT_DELETED,true).putExtra(RES_LOGGED_OUT,true));finish();});}catch(Throwable x){String m="Account deletion failed";try{String em=x.getMessage();int i=em==null?-1:em.indexOf('{');if(i>=0){String mm=new JSONObject(em.substring(i)).optString("message","");if(!mm.isEmpty())m=mm;}}catch(Throwable ignore){}final String fm=m;runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Account not deleted").setMessage(fm).setPositiveButton("OK",null).show());}});}).show();
+                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{if(!"delete my account".equalsIgnoreCase(e.getText().toString().trim())){toast("Confirmation did not match");return;}io.execute(()->{try{request("DELETE","/api/account",new JSONObject().put("confirmation","delete my account").put("password",p.getText().toString()));NecpraMessageRepository.forget(getApplicationContext());NativeBackgroundSync.clearAll(getApplicationContext());runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra(RES_ACCOUNT_DELETED,true).putExtra(RES_LOGGED_OUT,true));finish();});}catch(Throwable x){String m="Account deletion failed";try{String em=x.getMessage();int i=em==null?-1:em.indexOf('{');if(i>=0){String mm=new JSONObject(em.substring(i)).optString("message","");if(!mm.isEmpty())m=mm;}}catch(Throwable ignore){}final String fm=m;runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Account not deleted").setMessage(fm).setPositiveButton("OK",null).show());}});}).show();
     }
 
     private void toggle(String label,String key,boolean value,String section){

@@ -71,7 +71,7 @@ public final class NecpraMessageRepository {
 
     static final int PAGE = 40;
     static final int MAX_TEXT = 2500;      // keeps the encrypted envelope under the server's 5000 char limit
-    private static final String META_PREFS = "necpra_native_chat_meta";
+    static final String META_PREFS = "necpra_native_chat_meta";
     private static final String WORK_NAME = "necpra_send_queue";
 
     interface Listener {
@@ -104,15 +104,34 @@ public final class NecpraMessageRepository {
         return r;
     }
 
-    /** Logout: drop the database, the queue and the singleton. */
+    /**
+     * Logout or expired session: stop using this account's history but keep it on the phone, so signing back in shows the
+     * same messages without decrypting anything again.
+     */
     static void reset(Context c) {
         Context app = c.getApplicationContext();
         try { WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME); } catch (Throwable ignored) { }
         instance = null;
-        NecpraDb.wipe(app);
-        app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+        NecpraDb.closeOpen();
+        app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE).edit().remove("userId").commit();
+        app.deleteDatabase(NecpraDb.SIGNED_OUT_FILE);
+    }
+
+    /** Account deletion or "clear local data": erase the signed-in account's history. Call BEFORE the session is cleared. */
+    static void forget(Context c) {
+        Context app = c.getApplicationContext();
+        SharedPreferences p = app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE);
+        String uid = p.getString("userId", null);
+        if (uid != null) {
+            NecpraDb.wipe(app);
+            SharedPreferences.Editor e = p.edit();
+            for (String k : p.getAll().keySet()) if (k.startsWith("h:" + uid + ":")) e.remove(k);
+            e.commit();
+            NecpraE2EStore.forget(app, uid);
+        }
         deleteTree(new File(app.getFilesDir(), "outbox"));
         deleteTree(new File(app.getCacheDir(), "att"));
+        reset(app);
     }
 
     private static void deleteTree(File f) {
@@ -138,14 +157,11 @@ public final class NecpraMessageRepository {
 
     // ------------------------------------------------------------------ account / readiness
 
-    /** Wipes leftovers of another account the first time a different user is provisioned. */
+    /** Records which account is signed in; each account reads and writes only its own database. */
     private synchronized void ensureAccount() {
         String me = NecpraE2EStore.provisionedUser(app);
         SharedPreferences p = app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE);
         String stored = p.getString("userId", null);
-        if (me != null && stored != null && !stored.equals(me)) {
-            NecpraDb.wipe(app);
-        }
         if (me != null && !me.equals(stored)) p.edit().putString("userId", me).commit();
     }
 
@@ -527,6 +543,42 @@ public final class NecpraMessageRepository {
         topUpGroupKeys(chatId);
     }
 
+    private String historyKey(long chatId, long serverId) { return "h:" + me() + ":" + chatId + ":" + serverId; }
+
+    /**
+     * Text the web chat had already decrypted before native took over. A ratchet key works once, so this device can never
+     * decrypt those messages again: without this they show as locked. Kept sealed, and applied to rows now or when synced.
+     */
+    int importHistory(JSONArray rows) {
+        SharedPreferences.Editor keep = app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE).edit();
+        NecpraDb.ChatDao d = dao();
+        java.util.Set<Long> changed = new java.util.HashSet<>();
+        int n = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject o = rows.optJSONObject(i); if (o == null) continue;
+            long chatId = o.optLong("chatId"), sid = o.optLong("id");
+            String text = str(o, "text");
+            if (chatId <= 0 || sid <= 0 || text == null) continue;
+            keep.putString(historyKey(chatId, sid), seal(text));
+            n++;
+            NecpraDb.Msg m = d.byServer(chatId, sid);
+            if (m != null && useImported(m)) { d.updateMsg(m); changed.add(chatId); }
+        }
+        keep.commit();
+        for (long chatId : changed) { refreshPreview(chatId); fireMessages(chatId); }
+        if (!changed.isEmpty()) fireConversations();
+        return n;
+    }
+
+    /** Fills a row this device cannot decrypt from the imported web history. True when the row changed. */
+    private boolean useImported(NecpraDb.Msg m) {
+        if (m.cryptoState != CS_FAILED && m.cryptoState != CS_OWN_UNAVAILABLE) return false;
+        String sealed = app.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE).getString(historyKey(m.chatId, m.serverId), null);
+        if (sealed == null) return false;
+        m.body = sealed; m.cryptoState = CS_OK; m.lastError = null; m.envelope = null;
+        return true;
+    }
+
     /** Stores rows ascending by id; decrypts each NEW incoming row exactly once. Returns the highest id seen. */
     private long ingest(long chatId, JSONArray rows, boolean advanceCursor) throws Exception {
         NecpraDb.ChatDao d = dao();
@@ -582,6 +634,7 @@ public final class NecpraMessageRepository {
                 } else { m.body = seal(content); m.cryptoState = CS_PLAIN; }
             }
             if (m.serverId == 0) m.serverId = sid;
+            useImported(m);
             if (group && (m.senderName == null || m.senderName.isEmpty())) m.senderName = groupSenderName(row);
             long ts = parseIso(str(row, "createdAt")); if (ts == 0) ts = parseIso(str(row, "sentAt"));
             if (ts > 0) m.sortTs = ts; else if (m.sortTs == 0) m.sortTs = System.currentTimeMillis();

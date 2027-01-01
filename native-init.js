@@ -157,6 +157,8 @@
       },
       e2eStatus: function () { return native.e2eStatus(); },
       setDmOwner: function (enabled) { return native.setDmOwner({enabled: !!enabled}); },
+      forgetLocalHistory: function () { return native.forgetLocalHistory(); },
+      importHistory: function (rows) { return native.importHistory({rows: rows}); },
       dmOwner: function () { return native.dmOwner(); },
       setGroupOwner: function (enabled) { return native.setGroupOwner({enabled: !!enabled}); },
       groupOwner: function () { return native.groupOwner(); },
@@ -773,10 +775,48 @@
     try { return localStorage.getItem('necpra_native_group_owner') === '1'; } catch (_) { return false; }
   };
 
+  // Hands the text the web chat already decrypted to the native store, once per account. The native screen cannot decrypt
+  // those messages again, so without this the earlier history shows as locked after native takes over.
+  var historyHandover = null;
+  function handOverWebHistory() {
+    if (historyHandover) return historyHandover;
+    var uid = nativeUserIdHint();
+    if (!uid || !window.NecpraNative.importHistory || !window.indexedDB) return Promise.resolve();
+    var flag = 'necpra_history_handover_v1:' + uid;
+    try { if (localStorage.getItem(flag)) return Promise.resolve(); } catch (_) {}
+    historyHandover = new Promise(function (resolve, reject) {
+      var req = indexedDB.open('necpa_message_lifecycle_v1');
+      // Never create the database here: an empty one would lack the stores js/message-local-db.js expects.
+      req.onupgradeneeded = function () { req.transaction.abort(); };
+      req.onerror = function () { resolve([]); };
+      req.onsuccess = function () {
+        var db = req.result;
+        try {
+          var all = db.transaction('messages', 'readonly').objectStore('messages').getAll();
+          all.onsuccess = function () {
+            db.close();
+            resolve((all.result || []).filter(function (r) {
+              var m = r.message;
+              return String(r.accountId) === uid && m && !m.deleted && Number(m.id) > 0 && Number(r.chatId) > 0 &&
+                typeof m.displayContent === 'string' && !/^(\uD83D\uDD12|Decrypting)/.test(m.displayContent);
+            }).map(function (r) { return { chatId: Number(r.chatId), id: Number(r.message.id), text: r.message.displayContent }; }));
+          };
+          all.onerror = function () { db.close(); reject(all.error); };
+        } catch (e) { db.close(); reject(e); }
+      };
+    }).then(async function (rows) {
+      for (var i = 0; i < rows.length; i += 200) await window.NecpraNative.importHistory(rows.slice(i, i + 200));
+      if (rows.length) { try { localStorage.setItem(flag, '1'); } catch (_) {} }
+    }).catch(function (e) { console.warn('[native-messages] history handover failed:', e && e.message); })
+      .then(function () { historyHandover = null; });
+    return historyHandover;
+  }
+
   async function syncDmOwner() {
     if (!window.NecpraNative || !window.NecpraNative.setDmOwner) return false;
     var on = false;
     try { on = nativeMessagesFlag() && (await nativeMessagesUsable()); } catch (_) { on = false; }
+    if (on) await handOverWebHistory();
     try { localStorage.setItem('necpra_native_dm_owner', on ? '1' : '0'); } catch (_) {}
     try { await window.NecpraNative.setDmOwner(on); } catch (_) {}
     // older APK without setGroupOwner: leave the WebView in charge of groups

@@ -33,8 +33,21 @@
     try { if (window.AuthStorage && window.AuthStorage.clearAuth) window.AuthStorage.clearAuth(); } catch (_) {}
     keys.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
     try { sessionStorage.clear(); } catch (_) {}
-    try { var n = window.NecpraNative || (window.top && window.top.NecpraNative); if (n && n.authClearSession) n.authClearSession({ wipeChats: true }); } catch (_) {}
-    try { (window.top || window).location.replace('/index.html?logout=1'); } catch (_) { window.location.replace('/index.html?logout=1'); }
+    // The user asked to clear this device, so the saved chats go too (an ordinary logout keeps them).
+    var done = false;
+    function go() {
+      if (done) return; done = true;
+      try { (window.top || window).location.replace('/index.html?logout=1'); } catch (_) { window.location.replace('/index.html?logout=1'); }
+    }
+    try {
+      var n = window.NecpraNative || (window.top && window.top.NecpraNative);
+      if (n) {
+        Promise.resolve(n.forgetLocalHistory ? n.forgetLocalHistory() : null).catch(function () {})
+          .then(function () { return n.authClearSession ? n.authClearSession({ wipeChats: true }) : null; }).catch(function () {}).then(go);
+      }
+    } catch (_) {}
+    try { indexedDB.deleteDatabase('necpa_message_lifecycle_v1'); } catch (_) {}
+    setTimeout(go, window.NecpraNative ? 1500 : 100);
   }
 
   var CSS = '#__nc_wrap{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0}' +
@@ -78,7 +91,7 @@
     if (detailed) {
       add('Save my choice', '__nc_pri', function () { save(card.querySelector('#__nc_pref').checked); close(); });
       add('Sign out and clear this device', '__nc_dng', function () {
-        if (window.confirm('This signs you out and removes your login, remembered screen and unlock data from this device. Your account and messages stay safe on the server. Continue?')) clearThisDevice();
+        if (window.confirm('This signs you out and removes your login, remembered screen, unlock data and saved chats from this device. Older encrypted messages may not be readable again afterwards. Continue?')) clearThisDevice();
       });
       add('Cancel', '__nc_sec', close);
     } else {

@@ -500,6 +500,9 @@
             transition: all 0.2s;
             font-size: 20px;
             position: relative;
+            border: 0;              /* these are <button>s: without this, tablets show grey system boxes */
+            background: transparent;
+            padding: 0;
         }
 
         .nav-icon:hover {
@@ -1571,7 +1574,7 @@
     </style>
 <link rel="stylesheet" href="/css/necpra-polish.css">
 <style>#friendsHeaderNav{display:none!important}</style>
-<style>/* Phones: keep the screen title readable beside the header icons. */@media(max-width:480px){#globalHeader #headerActions{gap:3px!important}#globalHeader #headerActions .header-action-btn{width:35px!important;min-width:35px!important;padding:0!important}}@media(max-width:340px){#globalHeader #headerActions{gap:1px!important}#globalHeader #headerActions .header-action-btn{width:30px!important;min-width:30px!important}}</style>
+<style>/* Phones: keep the screen title readable beside the header icons. */@media(max-width:480px){#globalHeader #headerActions{gap:3px!important}#globalHeader #headerActions .header-action-btn{width:35px!important;min-width:35px!important;padding:0!important}}@media(max-width:340px){#globalHeader #headerActions{gap:1px!important}#globalHeader #headerActions .header-action-btn{width:30px!important;min-width:30px!important}#globalHeader .header-module-title{font-size:14px!important}}/* Tablets and wider: icon above its full name, so labels are never cut to "Gro..." */@media(min-width:481px){#globalHeader #headerActions .header-action-btn{flex-direction:column!important;width:auto!important;min-width:64px!important;max-width:none!important;height:46px!important}#globalHeader #headerActions .header-action-label{display:block!important;white-space:nowrap!important;overflow:visible!important;max-width:none!important}}</style>
 </head>
 <body>
 
@@ -1874,7 +1877,7 @@
         //    TIME, each freeing the slot on load (4s cap) so a slow module cannot stall the rest;
         //  - tapping a tab loads that module IMMEDIATELY and pauses the queue until it has
         //    loaded (6s cap), so the module the user is waiting for gets the full bandwidth.
-        var QUEUE = ['toolsIframe','moneyIframe','gamesIframe','statusIframe','groupIframe','friendsIframe','settingsIframe'];   // DUKA, Wallet and Games first: they are the screens people open straight away
+        var QUEUE = ['groupIframe','friendsIframe','toolsIframe','moneyIframe','statusIframe','settingsIframe','gamesIframe'];   // Groups and Friends boot with the first batch so their icons are ready on the first tap; the large arcade goes last
         var SLOTS = 4, running = 0, queueOn = false, urgent = 0;   // 4 modules boot together so every screen is ready (and answers voice commands) within seconds of opening
 
         function pump() {
@@ -3372,14 +3375,15 @@
             if (document.body.classList.contains('chat-panel-active')) {
                 notifyMessagesBackToList();
                 document.body.classList.remove('chat-panel-active');
-                if (typeof hideChatHeader === 'function') hideChatHeader();
+                // The header is a separate bar in this page: restore it here, not only when the module answers.
+                if (window.__chatHdrHide) window.__chatHdrHide();
                 logProcessStatus('back-navigation', true, 'returned-chat-list');
                 return true;
             }
 
             if (document.body.classList.contains('group-panel-active')) {
                 document.body.classList.remove('group-panel-active');
-                if (typeof hideGroupHeader === 'function') hideGroupHeader();
+                if (window.__groupHdrHide) window.__groupHdrHide();
                 // Notify group iframe to go back to list
                 const groupIframe = document.getElementById('groupIframe');
                 if (groupIframe && groupIframe.contentWindow) {
@@ -4247,7 +4251,8 @@
                     }
                     window.__lastOpenChatUserId = null;
                     window.__lastOpenChatName = null;
-                    if (typeof hideChatHeader === 'function') hideChatHeader();
+                    // hideChatHeader lives in another script's closure, so reach it through window.
+                    if (window.__chatHdrHide) window.__chatHdrHide();
                 }
 
                 // ── GROUP PANEL: hide nav when group chat/detail opens; show when back ──

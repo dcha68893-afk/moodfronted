@@ -4556,6 +4556,7 @@ export function loadDangerSection(container) {
                                     await Promise.all(cacheNames.map((name) => caches.delete(name)));
                                 }
                             } catch (_) {}
+                            try { const n = (window.top && window.top.NecpraNative) || window.NecpraNative; if (n && n.forgetLocalHistory) await n.forgetLocalHistory(); } catch (_) {}
                             try {
                                 localStorage.clear();
                             } catch (_) {}
@@ -4631,6 +4632,7 @@ export function loadDangerSection(container) {
                     });
                     if (response && response.success !== false && response.status !== 'error') {
                         showNotification('Account deleted. Signing you out…', 'success');
+                        try { const n = (window.top && window.top.NecpraNative) || window.NecpraNative; if (n && n.forgetLocalHistory) await n.forgetLocalHistory(); } catch (_) {}
                         try {
                             localStorage.clear();
                             sessionStorage.clear();

@@ -14,7 +14,8 @@ import java.net.URL;
  * public-key directory over the existing /api/encryption routes, and the one-time identity hand-over.
  *
  * Everything is encrypted at rest with the SAME Keystore key as the rest of the native session
- * (NativeBackgroundSync.encrypt/decrypt) and wiped by NativeBackgroundSync.clearAll() on logout.
+ * (NativeBackgroundSync.encrypt/decrypt). Logout removes the identity
+ * key; each account's session state is kept so it can keep reading after signing back in.
  *
  * Identity: the web client keeps a password-wrapped copy of the identity private key on the server
  * (GET /api/encryption/identity-backup). Native does NOT create its own identity (that would orphan every
@@ -45,8 +46,19 @@ final class NecpraE2EStore {
 
     static synchronized void clearAll(Context c) {
         cached = null; cachedFor = null; cachedGroup = null; cachedGroupFor = null;
-        prefs(c).edit().clear().commit();
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (!(k.startsWith("s_") || k.startsWith("gsk_") || k.startsWith("idpub_"))) e.remove(k);
+        e.commit();
         c.getApplicationContext().getSharedPreferences(DIAG_PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+    }
+
+    /** Account deletion: remove the session state kept for this user. */
+    static synchronized void forget(Context c, String userId) {
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (k.startsWith("s_" + userId + "_") || k.startsWith("gsk_" + userId + "_")) e.remove(k);
+        e.remove("idpub_" + userId).commit();
     }
 
     // ------------------------------------------------------------------ diagnostics (user-safe text only, never key material)
@@ -99,7 +111,10 @@ final class NecpraE2EStore {
 
         JSONObject id = new JSONObject().put("userId", userId).put("priv", pkcs8).put("pub", pub).put("keyId", data.optString("keyId", ""));
         SharedPreferences p = prefs(c);
-        p.edit().clear().commit();                      // never mix sessions of a previous identity
+        // Sessions are stored per user. Drop this user's only if the identity key has changed since they were made.
+        String oldPub = p.getString("idpub_" + userId, null);
+        if (oldPub != null && !oldPub.equals(pub)) forget(c, userId);
+        p.edit().putString("idpub_" + userId, pub).commit();
         NativeBackgroundSync.putEncrypted(p, K_IDENTITY, id.toString());
         cached = null; cachedFor = null; cachedGroup = null; cachedGroupFor = null;
     }

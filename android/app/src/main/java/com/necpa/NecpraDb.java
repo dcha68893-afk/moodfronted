@@ -23,7 +23,8 @@ import java.util.List;
  *
  * Message text is NOT stored in the clear: {@link Msg#body} and {@link Msg#envelope} hold
  * Keystore-sealed strings (the repository seals/opens them), the same protection the native
- * session and ratchet state already get. The whole file is deleted on logout / account switch.
+ * session and ratchet state already get. Each account has its own file, which survives logout and updates; it is
+ * deleted only when the person deletes the account or clears local data.
  */
 @Database(
         entities = {
@@ -193,26 +194,47 @@ public abstract class NecpraDb extends RoomDatabase {
     };
 
     private static volatile NecpraDb inst;
+    private static volatile String instFile;
 
-    static NecpraDb get(Context c) {
-        NecpraDb d = inst;
-        if (d != null) return d;
-        synchronized (NecpraDb.class) {
-            if (inst == null) {
-                inst = Room.databaseBuilder(c.getApplicationContext(), NecpraDb.class, FILE)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                        // Never erase chats on an app update: a schema change must ship with a Migration.
-                        .fallbackToDestructiveMigrationOnDowngrade()
-                        .build();
-            }
-            return inst;
-        }
+    static final String SIGNED_OUT_FILE = "necpra_chat_signed_out.db";
+
+    /**
+     * The signed-in account's own database. The first account seen keeps the original file name, so history stored by an
+     * earlier version of the app carries over.
+     */
+    private static String fileFor(Context c) {
+        android.content.SharedPreferences p = c.getApplicationContext()
+                .getSharedPreferences(NecpraMessageRepository.META_PREFS, Context.MODE_PRIVATE);
+        String uid = p.getString("userId", null);
+        if (uid == null) return SIGNED_OUT_FILE;
+        String legacy = p.getString("legacyOwner", null);
+        if (legacy == null) { p.edit().putString("legacyOwner", uid).commit(); legacy = uid; }
+        return uid.equals(legacy) ? FILE : "necpra_chat_" + uid + ".db";
     }
 
-    /** Closes and deletes the chat database (logout / account switch). */
-    static synchronized void wipe(Context c) {
+    static synchronized NecpraDb get(Context c) {
+        String file = fileFor(c);
+        if (inst != null && file.equals(instFile)) return inst;
+        closeOpen();
+        inst = Room.databaseBuilder(c.getApplicationContext(), NecpraDb.class, file)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .fallbackToDestructiveMigrationOnDowngrade()   // an app update must never empty the history
+                .build();
+        instFile = file;
+        return inst;
+    }
+
+    /** Closes the open database and keeps the file (logout / account switch). */
+    static synchronized void closeOpen() {
         try { if (inst != null) inst.close(); } catch (Exception ignored) { }
         inst = null;
-        try { c.getApplicationContext().deleteDatabase(FILE); } catch (Exception ignored) { }
+        instFile = null;
+    }
+
+    /** Deletes the signed-in account's database (account deletion / clear local data). */
+    static synchronized void wipe(Context c) {
+        String file = fileFor(c);
+        closeOpen();
+        try { c.getApplicationContext().deleteDatabase(file); } catch (Exception ignored) { }
     }
 }
