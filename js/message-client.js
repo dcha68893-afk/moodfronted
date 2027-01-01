@@ -309,6 +309,12 @@
         const k = _rwStorageKey(); if (!k) return null;
         try { const v = (JSON.parse(localStorage.getItem(k) || '{}') || {})[String(chatId)]; return typeof v === 'number' ? v : null; } catch (_) { return null; }
     }
+    function _savedUnread(conv) {
+        if (navigator.onLine !== false) return 0; // the server's list fills in the real number
+        const wm = _getReadWm(conv.chatId), lm = conv.lastMessage;
+        return wm !== null && lm && typeof lm.id === 'number' && lm.id <= wm ? 0 : (conv.unreadCount || 0);
+    }
+
     function _bumpReadWm(chatId, id) {
         if (typeof id !== 'number' || !isFinite(id) || chatId == null || /^pending:/.test(String(chatId))) return;
         const k = _rwStorageKey(); if (!k) return;
@@ -1722,7 +1728,7 @@
                     if (state.conversations.size === 0 && window.KynectaMessageCache) {
                         Promise.resolve(window.KynectaMessageCache.getConversations()).then((cached) => {
                             let added = 0;
-                            (cached || []).forEach((conv) => { if (conv && conv.chatId != null && !state.conversations.has(conv.chatId) && !_isDeleted(conv.chatId, conv.lastMessage && conv.lastMessage.createdAt)) { state.conversations.set(conv.chatId, Object.assign({ unreadCount: 0 }, conv)); added++; } });
+                            (cached || []).forEach((conv) => { if (conv && conv.chatId != null && !state.conversations.has(conv.chatId) && !_isDeleted(conv.chatId, conv.lastMessage && conv.lastMessage.createdAt)) { state.conversations.set(conv.chatId, Object.assign({ unreadCount: 0 }, conv, { unreadCount: _savedUnread(conv) })); added++; } });
                             if (added > 0) { window.__kynConvListSettled = true; notify('conversations:hydrated', { count: added }); }
                         }).catch(() => {});
                     }
@@ -2579,7 +2585,7 @@
                 if (!conv || conv.chatId == null || state.conversations.has(conv.chatId)) return;
                 // A chat the person deleted must not come back from the saved list (the saved row can outlive the delete).
                 if (_isDeleted(conv.chatId, conv.lastMessage && conv.lastMessage.createdAt)) { try { window.KynectaMessageCache.deleteConversation(conv.chatId); } catch (_) {} return; }
-                state.conversations.set(conv.chatId, Object.assign({ unreadCount: 0 }, conv));
+                state.conversations.set(conv.chatId, Object.assign({ unreadCount: 0 }, conv, { unreadCount: _savedUnread(conv) }));
                 added++;
             });
             if (added > 0) {

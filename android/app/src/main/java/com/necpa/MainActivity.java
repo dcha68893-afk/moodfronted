@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(NecpraNativePlugin.class);
         registerPlugin(BingwaWorkerPlugin.class);
         registerPlugin(NecpraNotifyPlugin.class);
+        registerPlugin(NecpraReceiptPlugin.class);
         registerPlugin(NecpraNavigationGuard.class);   // own-site links stay inside the app (no Custom Tab)
         androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
@@ -72,6 +73,8 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         } catch (Exception ignored) {}
         try {
             getBridge().getWebView().getSettings().setTextZoom(100);
+            android.webkit.WebSettings vs = getBridge().getWebView().getSettings();
+            vs.setUserAgentString(vs.getUserAgentString() + " NecpraVC/" + BuildConfig.VERSION_CODE);
             if (!BuildConfig.DIRECT_BUILD) {
                 // Tells the web pages this is the Play build (game-v3.html hides M-Pesa coin sales).
                 android.webkit.WebSettings ws = getBridge().getWebView().getSettings();

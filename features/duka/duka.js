@@ -1,7 +1,7 @@
 (function () {
 'use strict';
   // Money-style tiles for the DUKA tools: [icon, colour, subtitle].
-  var TILES = { mine: ['bag-shopping', '#c2410c', 'What you bought'], dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Money in and out'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'], join: ['right-to-bracket', '#0369a1', 'Shops to buy from'], orders: ['bag-shopping', '#c2410c', 'Pochi & discounts'] };
+  var TILES = { mine: ['bag-shopping', '#c2410c', 'What you bought'], dash: ['chart-pie', '#047857', 'Your position'], pos: ['cash-register', '#1d4ed8', 'New sale'], sales: ['receipt', '#b45309', 'History'], products: ['box-open', '#7c3aed', 'Stock'], group: ['users', '#0e7490', 'Group orders'], waste: ['trash-can', '#be123c', 'Spoilage'], money: ['wallet', '#15803d', 'Cash and credit'], settings: ['store', '#475569', 'Settings'], admin: ['user-shield', '#475569', 'Manage'], join: ['right-to-bracket', '#0369a1', 'Shops to buy from'], orders: ['bag-shopping', '#c2410c', 'Pochi & discounts'] };
   function tileHtml(id, label) {
     var x = TILES[id] || ['circle', '#475569', ''];
     return '<i class="fas fa-' + x[0] + ' tile-ic" style="background:' + x[1] + '" aria-hidden="true"></i><b>' + label + '</b><small>' + x[2] + '</small>';
@@ -263,7 +263,7 @@ function viewDash() {
     return '<div class="mv"><span>' + esc(m.productName) + ' <span class="s">· ' + esc(m.type) + '</span></span><span class="' + (m.qtyChange >= 0 ? 'pos' : 'neg') + '">' + (m.qtyChange >= 0 ? '+' : '') + QTY(m.qtyChange) + '</span></div>';
   }).join('') + '</div>' : '';
   var empty = !st.productCount ? '<div class="empty"><i class="fas fa-boxes-stacked"></i>No products yet.<br>Add your first product to start tracking stock.<div class="actions" style="justify-content:center"><button class="btn" data-act="addProduct" type="button" style="flex:0 0 auto">Add product</button></div></div>' : '';
-  return cards + empty + recentSales + low + mv + '<div class="note">Detailed expenses, supplier balances and profit breakdowns are available under Money → Reports. Nothing on this screen is sample data.</div>';
+  return cards + empty + recentSales + low + mv + '<div class="note">Detailed expenses, supplier balances and profit breakdowns are available under Cash & debts → Reports. Nothing on this screen is sample data.</div>';
 }
 function viewProducts() {
   var cats = '<option value="">All categories</option>' + S.categories.map(function (c) { return '<option' + (c === S.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
@@ -297,6 +297,7 @@ function productForm(p) {
     '<div><label>Unit</label><select id="pUnit">' + opt(UNITS, p.unit || 'piece') + '</select></div></div>' +
     '<div class="two"><div><label>Buying price (KSh) *</label><input id="pBuy" inputmode="decimal" value="' + (p.buyingPrice != null ? p.buyingPrice : '') + '"></div>' +
     '<div><label>Selling price (KSh) *</label><input id="pSell" inputmode="decimal" value="' + (p.sellingPrice != null ? p.sellingPrice : '') + '"></div></div>' +
+    '<label>Discount % (customers see it; 0 = none)</label><input id="pDisc" inputmode="decimal" value="' + (p.discountPercent || 0) + '">' +
     '<div class="two">' + (isNew ? '<div><label>Available stock</label><input id="pStock" inputmode="decimal" value="0"></div>' : '<div><label>Current stock</label><input value="' + QTY(p.stockQty) + '" disabled></div>') +
     '<div><label>Minimum stock (alert level)</label><input id="pMin" inputmode="decimal" value="' + (p.minStock != null ? p.minStock : 0) + '"></div></div>' +
     '<label>Description (optional)</label><textarea id="pDesc" maxlength="500" rows="2" placeholder="e.g. 2kg packet, brand, size">' + esc(p.description) + '</textarea>' +
@@ -310,7 +311,12 @@ function productPayload(isNew) {
   if (isNew) o.stockQty = numOrNull('pStock') || 0;
   return o;
 }
+function discValue() { return Number(val('pDisc') || 0); }
+function saveDiscount(pid, pct, name) {
+  return write({ type: 'product.discount', id: uuid(), method: 'PUT', path: '/shops/' + S.shopId + '/products/' + pid + '/discount', body: { discountPercent: pct }, label: 'Discount: ' + name, offlineOk: true });
+}
 function clientCheck(o) {
+  if (!(discValue() >= 0 && discValue() <= 90)) return 'Discount must be between 0 and 90%';
   if (!o.name) return 'Enter the product name';
   if (o.buyingPrice == null || isNaN(o.buyingPrice)) return 'Enter the buying price';
   if (o.sellingPrice == null || isNaN(o.sellingPrice)) return 'Enter the selling price';
@@ -323,9 +329,11 @@ function openAddProduct() { S.draftId = uuid(); confirmedLoss = false; openModal
 async function saveNewProduct(btn) {
   var o = productPayload(true), m = clientCheck(o); if (m) return toast(m, true);
   o.id = S.draftId; o.clientOpId = uuid();
+  var pct = discValue();
   busy(btn, true, 'Saving…');
   try {
     var w = await write({ type: 'product.create', id: o.id, path: '/shops/' + S.shopId + '/products', body: o, label: 'Add product: ' + o.name, offlineOk: true });
+    if (pct > 0) await saveDiscount(o.id, pct, o.name);
     closeModal(); toast(w.queued ? 'Saved ✓ It will be sent automatically' : 'Product added'); S.draftId = null; await refresh();
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
@@ -350,9 +358,11 @@ async function loadMovements(id) {
 }
 async function saveProduct(btn, id) {
   var o = productPayload(false), m = clientCheck(o); if (m) return toast(m, true);
+  var pct = discValue();
   busy(btn, true, 'Saving…');
   try {
     var w = await write({ type: 'product.update', id: uuid(), method: 'PATCH', path: '/shops/' + S.shopId + '/products/' + id, body: o, label: 'Edit product: ' + (o.name || ''), meta: { productId: id }, offlineOk: true });
+    await saveDiscount(id, pct, o.name);
     closeModal(); toast(w.queued ? 'Saved ✓ It will be sent automatically' : 'Product updated'); await refresh();
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
@@ -453,6 +463,7 @@ function cartHtml() {
 }
 function viewPos() {
   return '<div class="bar"><input id="posQ" class="grow" type="search" placeholder="Search product or scan barcode" value="' + esc(S.posQ) + '" autocomplete="off"><button class="btn2" data-act="openScan" type="button" aria-label="Scan barcode" style="flex:0 0 auto"><i class="fas fa-barcode"></i> Scan</button><button class="btn2" data-act="openCam" type="button" aria-label="Camera sell" style="flex:0 0 auto"><i class="fas fa-camera"></i> Camera</button></div>' + parkedHtml() +
+    '<details class="card"><summary><b>Type what you sold</b> (not in the list)</summary><label>Item</label><input id="qName" maxlength="160"><div class="two"><div><label>Price (KSh)</label><input id="qPrice" inputmode="decimal"></div><div><label>Quantity</label><input id="qQty" inputmode="decimal" value="1"></div></div><div class="actions"><button class="btn" type="button" onclick="sellTyped(this)">Add to sale</button></div></details>' +
     '<div id="posResults">' + posResults() + '</div><h3>Current sale</h3><div id="posCart">' + cartHtml() + '</div>';
 }
 // Typing in qty/price/discount must not rebuild the DOM (focus would be lost) — patch the numbers in place.
@@ -469,6 +480,19 @@ function addToCart(id) {
   else { if (p.stockQty <= 0) return toast(p.name + ' is out of stock', true); S.cart.push({ productId: p.id, name: p.name, unit: p.unit, price: p.sellingPrice, qty: Math.min(1, p.stockQty), stock: p.stockQty }); }
   if (!S.saleId) S.saleId = uuid();
   S.posQ = ''; saveCart(); render(); var q = $('posQ'); if (q) q.focus();
+}
+async function sellTyped(btn) {
+  var name = val('qName'), price = numOrNull('qPrice'), qty = Number(val('qQty'));
+  if (!name || !(price > 0) || !(qty > 0)) return toast('Enter the item, price and quantity', true);
+  var id = uuid();
+  var o = { id: id, clientOpId: uuid(), name: name, category: 'Typed sale', unit: 'piece', buyingPrice: price, sellingPrice: price, minStock: 0, stockQty: qty };
+  busy(btn, true, 'Adding…');
+  try {
+    await write({ type: 'product.create', id: id, path: '/shops/' + S.shopId + '/products', body: o, label: 'Typed item: ' + name, offlineOk: true });
+    if (!S.saleId) S.saleId = uuid();
+    S.cart.push({ productId: id, name: name, unit: 'piece', price: price, qty: qty, stock: qty });
+    saveCart(); await refresh(); render();
+  } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }
 function clearCart() { S.cart = []; S.saleId = null; S.coId = null; S.disc = { type: 'amount', value: '' }; saveCart(); render(); }
 

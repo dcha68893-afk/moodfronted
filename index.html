@@ -5807,5 +5807,21 @@ console.log('[RuntimeStab] ✅ All runtime fixes active. Run __MCStabDiag() for 
     <a href="/guest-buy.html" style="position:fixed;z-index:9999;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;background:#ffd60a;color:#111827;text-decoration:none;padding:17px;border-radius:16px;font:900 19px system-ui;box-shadow:0 6px 24px #0006">📶 Buy Airtime &amp; Data</a>
 <script src="/native-init.js"></script>
 <script src="/legacy-navigation-cleanup.js" defer></script><style>html.np-installed #landingInstallBtn,html.np-installed #landingAndroidDownloadBtn,html.np-installed #authInstallBtn{display:none!important}</style>
+<script>
+(function(){
+  var form=document.getElementById('login-form');if(!form)return;
+  var box=document.getElementById('login-container'),tabs=document.getElementById('authTabs'),btn=document.createElement('button'),manual=false;
+  var parts=Array.prototype.filter.call(form.querySelectorAll('.form-group'),function(g){return g.querySelector('input:not([type=checkbox])')});
+  var submit=document.getElementById('login-button');
+  btn.type='button';btn.textContent='Log in with email, mobile or username';
+  btn.style.cssText='width:100%;padding:14px;margin:6px 0 14px;border-radius:12px;border:1.5px solid #6366f1;background:transparent;color:#6366f1;font:600 15px system-ui,sans-serif;cursor:pointer';
+  form.insertBefore(btn,form.firstChild);
+  var extra=Array.prototype.filter.call(form.querySelectorAll('input[type=checkbox]'),Boolean).map(function(c){return c.closest('label')||c.parentElement});
+  function paint(){var hide=!manual;parts.concat(extra,[submit]).forEach(function(e){if(e)e.style.display=hide?'none':''});
+    if(tabs)tabs.style.display=hide&&box.classList.contains('active')?'none':'';btn.style.display=hide?'':'none'}
+  btn.onclick=function(){manual=true;paint();var i=form.querySelector('input:not([type=checkbox]):not([type=hidden])');if(i)i.focus()};
+  new MutationObserver(paint).observe(box,{attributes:true,attributeFilter:['class']});paint();
+})();
+</script>
 </body>
 </html>

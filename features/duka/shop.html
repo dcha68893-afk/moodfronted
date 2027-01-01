@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shops &amp; orders | Necpra Duka</title>
-<script src="/js/runtime-config.js"></script><script src="/js/config.js"></script>
+<script src="/js/runtime-config.js"></script><script src="/js/config.js"></script><script src="/js/necpra-receipt.js"></script>
 <style>
 :root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14211c;--soft:#5d6b65;--line:#dde5e1;--a:#1d4ed8}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1714;--card:#18231f;--ink:#e8f0ec;--soft:#9db0a7;--line:#2b3a34}}
@@ -42,7 +42,7 @@ const ksh=n=>'KSh '+Number(n).toLocaleString();
 const I={buy:'<path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/>',own:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6H3zM10 20v-5h4v5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',tag:'<path d="M3 12V4h8l10 10-8 8zM7.5 8h.01"/>',pay:'<path d="M3 6h18v12H3zM3 10h18"/>'};
 let owned=[],role='buy',page='shops',shopSel='';
 function tab(box,icon,text,on,fn){const b=el('button',null,box);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+I[icon]+'</svg>';el('span',text,b);b.setAttribute('aria-pressed',on);b.onclick=fn}
-const PAGES={buy:[['shops','buy','Shops',()=>find()],['mine','list','My orders',()=>mine()]],own:[['orders','list','Customer orders',()=>owner()],['prices','tag','Discounts',()=>owner()],['payment','pay','Payment number',()=>owner()]]};
+const PAGES={buy:[['shops','buy','Shops',()=>find()],['mine','list','My orders',()=>mine()],['deni','pay','My deni',()=>deni()]],own:[['orders','list','Customer orders',()=>owner()],['prices','tag','Prices & discounts',()=>owner()],['payment','pay','Payment number',()=>owner()]]};
 function show(r,p){role=r;page=p||PAGES[r][0][0];document.body.className=r==='own'?'own':'';
   roles.textContent='';tab(roles,'buy','I am buying',r==='buy',()=>show('buy'));tab(roles,'own','My shop (owner)',r==='own',()=>show('own'));
   menu.textContent='';PAGES[r].forEach(x=>tab(menu,x[1],x[2],x[0]===page,()=>show(r,x[0])));
@@ -63,7 +63,7 @@ async function shop(id,preview){
   const {shop:s,products}=await api('/market/shops/'+id);v.textContent='';const own=preview||s.mine||owned.some(o=>o.id===s.id);
   el('h2',s.name);if(own)el('p','Preview: this is what customers see. You cannot order from your own shop.');
   const picks=[];if(!products.length)el('p','No products in this shop yet.');
-  products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',ksh(p.price)+' per '+p.unit+(p.discountPercent?', '+p.discountPercent+'% off':'')+(p.available>0?'':', out of stock'),c);
+  products.forEach(p=>{const c=el('div',null,v,'c');el('b',p.name,c);el('div',(p.discountPercent?'Was '+ksh(p.price)+', now '+ksh(Math.round(p.price*(100-p.discountPercent))/100)+' ('+p.discountPercent+'% off)':ksh(p.price))+' per '+p.unit+(p.available>0?'':', out of stock'),c);
     if(p.available>0&&!own){const i=field('Quantity',c);i.type='number';i.min=0;i.oninput=sum;picks.push({p,i})}});
   if(own)return;
   if(!s.payTo){el('p','This shop has not added its Pochi number yet, so you cannot order.');return}
@@ -88,8 +88,15 @@ async function mine(){
       el('p','Pay '+ksh(o.total)+' on M-PESA: Pochi la Biashara → number '+o.payTo.replace('+254','0')+'. Check the name, then enter the code from your SMS.',c);
       const i=field('M-PESA code',c,o.mpesaReceipt);
       btn('I have paid',async()=>{await api('/market/orders/'+o.id+'/paid','POST',{mpesaReceipt:i.value});await mine()},c)}
+    if(o.status!=='cancelled')btn('Download receipt',()=>downloadReceipt(o),c);
     if(o.status==='awaiting_payment')btn('Cancel order',async()=>{await api('/market/orders/'+o.id+'/cancel','POST',{});await mine()},c);
   });
+}
+async function deni(){
+  const d=await api('/market/my-deni');v.textContent='';
+  if(!d.shops.length){el('p','No deni to show. A shop owner links your account from their Deni book.');return}
+  d.shops.forEach(s=>{const c=el('div',null,v,'c');el('b',s.shopName+': you owe '+ksh(s.balance),c);
+    s.entries.forEach(e=>el('div',new Date(e.createdAt).toLocaleDateString('en-KE')+', '+(e.note||(e.kind==='debt'?'Goods taken':'Payment'))+': '+(e.kind==='debt'?'+':'-')+ksh(e.amount),c))});
 }
 async function owner(){
   v.textContent='';if(!owned.length){el('p','You do not own a shop yet. Create one in My Duka.');return}
@@ -99,9 +106,9 @@ async function owner(){
     const d=at==='orders'?await api('/shops/'+id+'/orders'):await api('/shops/'+id+'/market-settings');box.textContent='';
     if(at==='payment'){const c=el('div',null,box,'c mine');const ph=field('Your Pochi la Biashara number',c,d.pochiPhone);
       btn('Save number',async()=>{await api('/shops/'+id+'/market-settings','PUT',{pochiPhone:ph.value});alert('Saved')},c)}
-    if(at==='prices')d.products.forEach(p=>{const c=el('div',null,box,'c');el('b',p.name,c);el('div',ksh(p.price)+'. Discount % (0 = none)',c);const i=field('Discount %',c,String(p.discountPercent));i.type='number';
-      btn('Save discount',async()=>{await api('/shops/'+id+'/products/'+p.id+'/discount','PUT',{discountPercent:Number(i.value)||0});alert('Saved')},c)});
-    if(at==='orders'){el('p','Confirm only after you see the same code and amount in your own M-PESA message.',box);if(!d.orders.length)el('p','No customer orders yet.',box);
+    if(at==='prices')d.products.forEach(p=>{const c=el('div',null,box,'c');el('b',p.name,c);const pr=field('Selling price (KSh)',c,String(p.price));pr.type='number';el('div','Discount % (0 = none)',c);const i=field('Discount %',c,String(p.discountPercent));i.type='number';
+      btn('Save',async()=>{if(!(Number(pr.value)>0))throw new Error('Enter a price');await api('/shops/'+id+'/products/'+p.id,'PATCH',{sellingPrice:Number(pr.value)});await api('/shops/'+id+'/products/'+p.id+'/discount','PUT',{discountPercent:Number(i.value)||0});alert('Saved')},c)});
+    if(at==='orders'){const m=await api('/shops/'+id+'/market-settings');if(!m.pochiPhone)el('p','Customers cannot order yet. Add your number under Payment number.',box);el('p','Confirm only after you see the same code and amount in your own M-PESA message.',box);if(!d.orders.length)el('p','No customer orders yet.',box);
       d.orders.forEach(o=>{const c=card(o);box.appendChild(c);
         const act=(label,a)=>btn(label,async()=>{await api('/shops/'+id+'/orders/'+o.id+'/'+a,'POST',{});await load()},c);
         if(o.status==='payment_sent'){act('Money received','confirm');act('Not received','reject')}

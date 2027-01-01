@@ -92,7 +92,7 @@
     whoInput.addEventListener('input', function () {
       var q = whoInput.value.trim().replace(/^@/, '');
       clearTimeout(searchTimer);
-      if (q.length < 2) { sug.style.display = 'none'; return; }
+      if (!q.length) { sug.style.display = 'none'; return; }
       searchTimer = setTimeout(function () {
         var seq = ++searchSeq;
         fetch(base() + '/api/users/search?limit=6&q=' + encodeURIComponent(q), { credentials: 'include', headers: { Authorization: 'Bearer ' + token() } })

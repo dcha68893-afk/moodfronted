@@ -48,6 +48,23 @@
 </style>
 <link rel="stylesheet" href="/css/necpra-polish.css">
 <style>.ns-upload .nx-ic{display:block;width:56px!important;height:56px!important;box-sizing:border-box!important;margin:0 auto 10px;padding:13px;border-radius:18px;color:#2563eb;background:rgba(37,99,235,.12)}</style>
+<style>
+/* Viewer: use the whole screen; the extra actions open from the three dots. */
+#necpa-status-root .ns-viewer-stage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important}
+#necpa-status-root .ns-viewer-media{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
+#necpa-status-root .ns-viewer-more:not(.open){display:none!important}
+#necpa-status-root .ns-viewer-more.open{display:flex!important;flex-direction:column;position:absolute;inset:auto 0 0 0!important;width:auto!important;transform:none!important;z-index:20;background:#fff;border-radius:20px 20px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+#necpa-status-root .ns-viewer-more.open button{color:#111827!important;background:none!important;border:0;text-align:left;font-size:16px;padding:14px 8px;width:100%}
+/* Composer: writing area first, everything else one tap away. */
+.ns-compose-box{width:100%!important;max-width:640px;height:100%;max-height:100%!important;border-radius:0!important;padding:14px!important}
+.ns-compose-box [data-pane=text] [data-content]{min-height:90px}
+.ns-compose-box .ns-editor{min-height:38vh}
+.ns-compose-box .ns-bg-grid,.ns-compose-box [data-pane=text] .ns-editor-tools{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px}
+.ns-compose-box .ns-bg{flex:0 0 40px;width:40px;height:40px;border-radius:50%}
+.ns-compose-box [data-pane=text] .ns-tool{flex:0 0 auto}
+.ns-settings{margin:14px 0;border:1px solid #e2e8f0;border-radius:16px;padding:0 12px}
+.ns-settings summary{padding:14px 2px;font-weight:700;cursor:pointer}
+</style>
 </head>
 <body>
   <script src="/js/core/status/ProfessionalStatus.js"></script>

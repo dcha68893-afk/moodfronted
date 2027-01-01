@@ -680,3 +680,19 @@ window.necpraName = function (u) {
     loadOnce('/js/avatar-fix.js?v=20260924-1', 'avatar_fix');
     console.log('[Config] Necpra runtime configuration loaded. Backend:', configuredOrigin || '(missing)');
 })();
+// Update banner: shows only when the server reports a newer Android version than the installed one.
+(function () {
+  var m = /NecpraVC\/(\d+)/.exec(navigator.userAgent);
+  if (!m || window.top !== window.self) return;
+  window.addEventListener('load', function () {
+    var base = String((window.__getApiOrigin && window.__getApiOrigin()) || '').replace(/\/+$/, '');
+    fetch(base + '/api/app-version', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!(d.versionCode > Number(m[1]))) return;
+      var a = document.createElement('a');
+      a.href = 'https://play.google.com/store/apps/details?id=ke.co.necpra';
+      a.textContent = 'A new version of Necpra is ready. Tap to update.';
+      a.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:14px;border-radius:10px;background:#4f46e5;color:#fff;text-align:center';
+      document.body.appendChild(a);
+    }).catch(function () {});
+  });
+})();

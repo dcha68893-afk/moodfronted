@@ -91,9 +91,9 @@
     var history = waiting.concat(entries);
     body.innerHTML = '<div class="dn-hero"><span>Owes</span><b>' + ksh(balanceOf(c)) + '</b><button type="button" data-do="edit" data-id="' + esc(c.id) + '">✎ Edit amount</button></div>' +
       '<div class="dn-two"><button type="button" class="plus" data-do="debt" data-id="' + esc(c.id) + '">+ Add deni</button><button type="button" class="minus" data-do="paid" data-id="' + esc(c.id) + '">− Reduce (paid)</button></div>' +
-      '<h3>History</h3>' + (history.length ? '<ul class="dn-list">' + history.map(function (e) {
+      '<button type="button" class="dn-link" data-link="' + esc(c.id) + '">Show this deni in their Necpra account</button><h3>History</h3>' + (history.length ? '<ul class="dn-list">' + history.map(function (e) {
         var debt = e.kind === 'debt';
-        return '<li class="dn-entry"><span>' + esc(e.note || (debt ? 'Took goods' : 'Paid')) + '<small>' + (e.createdAt ? esc(new Date(e.createdAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })) : '') + '</small></span><b class="' + (debt ? 'owes' : 'paid') + '">' + (debt ? '+ ' : '− ') + ksh(e.amount) + '</b></li>';
+        return '<li class="dn-entry"><span>' + esc(e.note || (debt ? 'Took goods' : 'Paid')) + '<small>' + (e.createdAt ? esc(new Date(e.createdAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })) : '') + '</small></span><b class="' + (debt ? 'owes' : 'paid') + '">' + (debt ? '+ ' : '− ') + (e.id ? '<button type="button" data-eedit="' + esc(e.id) + '">✎</button> <button type="button" data-edel="' + esc(e.id) + '">🗑</button> ' : '') + ksh(e.amount) + '</b></li>';
       }).join('') + '</ul>' : '<p class="dn-empty">No entries yet.</p>');
   }
 
@@ -105,7 +105,7 @@
     var fields = kind === 'new'
       ? '<label>Name<input name="name" maxlength="120" required></label><label>Phone (optional)<input name="phone" inputmode="tel" maxlength="20"></label>'
       : '<label>' + (kind === 'edit' ? 'Correct amount owed (KSh)' : 'Amount (KSh)') + '<input name="amount" type="number" min="' + (kind === 'edit' ? '0' : '0.01') + '" step="0.01" inputmode="decimal" required' + (kind === 'edit' ? ' value="' + Math.max(0, balanceOf(c)) + '"' : '') + '></label>' +
-        (kind === 'edit' ? '' : '<label>Note (optional)<input name="note" maxlength="240"></label>');
+        (kind === 'edit' ? '' : '<label>What did they take? (optional)<input name="note" maxlength="240" placeholder="e.g. 2kg sugar, 1 bread"></label>');
     var m = root.querySelector('[data-modal]');
     m.innerHTML = '<form><h3>' + title + '</h3>' + (c ? '<p>' + esc(c.name) + ' · owes ' + ksh(balanceOf(c)) + '</p>' : '') + fields +
       '<p data-err role="alert"></p><div class="dn-two"><button type="button" data-cancel>Cancel</button><button class="' + (kind === 'paid' ? 'minus' : kind === 'debt' ? 'plus' : 'main') + '">Save</button></div></form>';
@@ -145,7 +145,28 @@
     refresh();
   }
 
+  async function manage(ev) {
+    var t = ev.target.closest('[data-link],[data-eedit],[data-edel]'); if (!t) return;
+    ev.stopPropagation();
+    var base = '/shops/' + ctx.shopId + '/deni';
+    try {
+      if (t.dataset.link) {
+        var u = prompt('Their Necpra username (they must first join your duka)'); if (!u) return;
+        await ctx.api('POST', base + '/' + t.dataset.link + '/link', { username: u });
+        return say('Linked. They can now see this deni under Shops and orders, My deni.');
+      }
+      var id = t.dataset.eedit || t.dataset.edel, e = entries.filter(function (x) { return x.id === id; })[0]; if (!e) return;
+      if (t.dataset.edel) { if (!confirm('Remove this entry?')) return; await ctx.api('DELETE', base + '/entries/' + id); }
+      else {
+        var note = prompt('Product taken', e.note || ''); if (note === null) return;
+        var amt = prompt('Amount (KSh)', e.amount); if (amt === null) return;
+        await ctx.api('PATCH', base + '/entries/' + id, { note: note, amount: Number(amt) });
+      }
+      await refresh();
+    } catch (x) { say(x.message || 'Connect to the internet and try again'); }
+  }
   function click(ev) {
+    if (ev.target.closest('[data-link],[data-eedit],[data-edel]')) return manage(ev);
     var t = ev.target.closest('button');
     if (ev.target.matches('[data-modal]') || (t && t.hasAttribute('data-cancel'))) return closeSheet();
     if (!t) return;
