@@ -1373,9 +1373,7 @@
         #gcRecordCancel { background: rgba(255,255,255,.1); color: var(--text-secondary); }
         #gcRecordSend   { background: #0084ff; color: #fff; }
     </style>
-    <link rel="preload" href="/fonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/fa-regular-400.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/css/vendor/font-awesome.min.css">
+            <link rel="stylesheet" href="/css/vendor/font-awesome.min.css">
     <!-- ✅ GLOBAL DARK THEME SYSTEM -->
     <link rel="stylesheet" href="theme.colors.css">
     <style>
@@ -1728,7 +1726,7 @@
         <button class="nav-icon" data-page="group" title="Groups" aria-label="Groups" data-label="Groups"><i class="fas fa-users"></i></button>
         <button class="nav-icon" data-page="friends" title="Friends" aria-label="Friends" data-label="Friends"><i class="fas fa-user-friends"></i></button>
         <button class="nav-icon" data-page="games" title="Games" aria-label="Games" data-label="Games"><i class="fas fa-gamepad"></i></button>
-        <button class="nav-icon" data-page="money" title="Money" aria-label="Money" data-label="Money"><i class="fas fa-wallet"></i></button>
+        <button class="nav-icon" data-page="money" title="Chama" aria-label="Chama" data-label="Chama"><i class="fas fa-wallet"></i></button>
         <button class="nav-icon" data-page="settings" title="Settings" aria-label="Settings" data-label="Settings"><i class="fas fa-cog"></i></button>
         <button class="nav-icon" data-page="tools" title="Tools" aria-label="Tools" data-label="Tools"><i class="fas fa-tools"></i></button>
         <div class="mt-auto mb-4 relative">
@@ -1760,9 +1758,9 @@
              Status now lives inside the "+" popup menu instead, and Group has moved out
              of that popup into this bottom-bar slot — see the matching swap below in
              #centerActionMenu. -->
-        <button class="mobile-nav-icon" data-page="money" aria-label="Money">
+        <button class="mobile-nav-icon" data-page="money" aria-label="Chama">
             <i class="fas fa-wallet"></i>
-            <span class="nav-label">Money</span>
+            <span class="nav-label">Chama</span>
         </button>
 
         <!-- 5. NECPRA DUKA SMART (replaced the Marketplace shopping screen; page key stays "tools" so all existing navigation/warm-load code keeps working) -->
@@ -1772,7 +1770,7 @@
         </button>
     </div>
     
-    <div id="moneyTicker" role="status" aria-live="polite" title="Open Money"><span class="mt-track" id="moneyTickerText"></span></div>
+    <div id="moneyTicker" role="status" aria-live="polite" title="Open Chama"><span class="mt-track" id="moneyTickerText"></span></div>
     <!-- Center Action Popup Menu -->
     <div id="centerMenuOverlay" onclick="closeCenterMenu()"></div>
     <div id="centerActionMenu">
@@ -3029,7 +3027,7 @@
             friends:  { icon: 'fa-user-friends', title: 'Friends', subtitle: 'Contacts, requests, and discovery live in one place.' },
             settings: { icon: 'fa-cog', title: 'Settings', subtitle: 'Profile, privacy, and preferences for the whole app.' },
             tools:    { icon: 'fa-store', title: 'Duka Smart', subtitle: 'Your shop. Your stock. Your money. Your assistant.' },
-            money:    { icon: 'fa-wallet', title: 'Money', subtitle: 'Circles, payment requests and purchase plans.' },
+            money:    { icon: 'fa-wallet', title: 'Chama', subtitle: 'Your groups, contributions and records.' },
             games:    { icon: 'fa-gamepad', title: 'Games', subtitle: 'Play pool and more — unlimited stages, real physics.' },
             admin:    { icon: 'fa-shield-alt', title: 'Admin', subtitle: 'Moderation and platform controls.' }
         };
@@ -4579,7 +4577,7 @@
     <script src="js/app.core.store.js"></script>
     <!-- Socket.IO client — must load BEFORE app.realtime.socket.js so window.io is available -->
     <script src="js/phase15.delivery.patch.js"></script>
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+    <script src="/js/vendor/socket.io.min.js" crossorigin="anonymous"></script>
     <script src="js/app.realtime.socket.js"></script>
     <!-- FIX (E2E-AT-LOGIN / item #1): js/e2e-encryption.js used to only ever
          load inside message.html/group.html — the two chat/group MODULE

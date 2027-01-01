@@ -140,7 +140,7 @@ const SW_VERSION = '19.110.0';
 // v166: voice sale offers to add a missing product (opens Add product, then continues the sale).
 // v167: Friends voice: many more wordings, Friends screen gets its own words first, "don't accept" never accepts, Discover Groups loads again.
 // v178: logout wipes every trace of the session (settings-core.js, auth.account.limit.js, native-init.js, index.html head), new privacy-consent.js (first-open privacy/cookie choice), report-problem.js keeps reports when the server fails.
-const CACHE_NAME = 'necpra-static-v209';
+const CACHE_NAME = 'necpra-static-v212';
 // v154: Money and DUKA (page + everything they load) open from the saved copy at once and refresh behind; icons/fonts older than 7 days no longer wait on the network. Sales questions by voice are answered, not read as a new sale.
 // v153: voice routing found by running a question battery through the real shell: "show my friend requests" opened the Wallet, "accept friend request from X" was answered as a count instead of reaching Friends, "tell me about groups" was read as a message to a contact called "me". necpra-voice-shell.js + necpra-voice-intents.js changed.
 // v152: fixes from a live console log: native-init.js regex typo (ReferenceError 'i is not defined' on every browser/PWA load), chat.html '_chatLog is not defined' on launch (restore-last-module), voice speech-output hang watchdog + 'still working' sign of life. native-init.js, chat.html, js/voice/necpra-voice-engine.js, js/voice/necpra-voice-ui.js changed.
@@ -493,7 +493,7 @@ async function networkFirst(request,event){
   catch(_){const alt=await cache.match(request,{ignoreSearch:true});if(alt)return alt;return new Response('Resource unavailable offline',{status:503});}
 }
 // Money and DUKA open from the saved copy immediately (offline or weak signal) and refresh in the background for the next open.
-const INSTANT_PAGES=/^\/(money|duka)\.html$/i;
+const INSTANT_PAGES=/^\/(chat|message|friend|group|status|settings|game|Tools|money|duka)\.html$/i;
 function isInstantPage(url){try{return INSTANT_PAGES.test(new URL(url,self.location.origin).pathname);}catch(_){return false;}}
 async function savedFirst(request,event){
   const cache=await caches.open(CACHE_NAME);
@@ -520,7 +520,7 @@ self.addEventListener('install',event=>{
   })());
 });
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n!==CACHE_NAME&&n.indexOf('necpra-ui-snapshots')!==0).map(n=>caches.delete(n)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:'window',includeUncontrolled:true})).then(cs=>cs.forEach(c=>c.postMessage({type:'SW_UPDATED',version:SW_VERSION}))));
+  event.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n!==CACHE_NAME&&n.indexOf('necpra-ui-snapshots')!==0).map(n=>caches.delete(n)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:'window',includeUncontrolled:true})).then(cs=>cs.forEach(c=>c.postMessage({type:'SW_UPDATED',version:SW_VERSION+'+'+CACHE_NAME}))));
 });
 self.addEventListener('fetch',event=>{
   const r=event.request,url=r.url;if(r.method!=='GET')return;
@@ -544,7 +544,7 @@ self.addEventListener('message',event=>{
   // controlling it. This lets the UI recover an update notification even when
   // activation happened before the page's normal load handler was attached.
   if(d.type==='GET_SW_VERSION'&&event.ports&&event.ports[0]){
-    event.ports[0].postMessage({type:'SW_VERSION',version:SW_VERSION});
+    event.ports[0].postMessage({type:'SW_VERSION',version:SW_VERSION+'+'+CACHE_NAME});
   }
   // index.html asks for this (MessageChannel) to render the "Offline ready / vX" status line; it was never answered.
   if(d.type==='GET_CACHE_INFO'&&event.ports&&event.ports[0]){const port=event.ports[0];event.waitUntil(caches.open(CACHE_NAME).then(c=>c.keys()).then(k=>port.postMessage({version:SW_VERSION,cache:CACHE_NAME,count:k.length})).catch(()=>port.postMessage({version:SW_VERSION,cache:CACHE_NAME,count:0})));}

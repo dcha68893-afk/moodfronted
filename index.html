@@ -173,8 +173,8 @@
     <title>Necpra - Messaging, Duka Smart &amp; Wallet | Official Android App</title>
 
     <!-- SEO: description + canonical -->
-    <meta name="description" content="Necpra brings private messaging, friends, groups, Status, games, Duka Smart shop management and the Necpra Money wallet together. Use it on Android or in your browser.">
-    <meta name="keywords" content="Necpra, messaging app, group chat, friends, Duka Smart, shop management, POS, wallet Kenya, Necpra Money, M-PESA payments, Android app">
+    <meta name="description" content="Necpra brings private messaging, friends, groups, Status, games, Duka Smart shop management and Chama together. Use it on Android or in your browser.">
+    <meta name="keywords" content="Necpra, messaging app, group chat, friends, Duka Smart, shop management, POS, wallet Kenya, Necpra Chama, M-PESA payments, Android app">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <link rel="canonical" href="https://necpra.co.ke/">
     <meta name="robots" content="index, follow">
@@ -183,7 +183,7 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Necpra">
     <meta property="og:title" content="Necpra - Messaging, Duka Smart &amp; Wallet">
-    <meta property="og:description" content="Private messaging, Duka Smart shop management and the Necpra Money wallet in one app.">
+    <meta property="og:description" content="Private messaging, Duka Smart shop management and Chama in one app.">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Necpra: messaging, Duka Smart and money in one app">
@@ -193,7 +193,7 @@
     <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Necpra - Messaging, Duka Smart &amp; Money">
-    <meta name="twitter:description" content="Private messaging, Duka Smart for your shop and Necpra Money in one fast app.">
+    <meta name="twitter:description" content="Private messaging, Duka Smart for your shop and Necpra Chama in one fast app.">
     <meta name="twitter:image" content="https://necpra.co.ke/icons/necpra-og.png">
 
     <!-- Search identity: keep Necpra as one consistent, machine-readable brand. -->
@@ -214,7 +214,7 @@
       "url": "https://necpra.co.ke/",
       "logo": "https://necpra.co.ke/icons/necpra-512.png",
       "email": "dcha68893@gmail.com",
-      "description": "Necpra brings private chats, groups, friends, Status, games, Duka Smart shop management and the Necpra Money wallet together."
+      "description": "Necpra brings private chats, groups, friends, Status, games, Duka Smart shop management and Chama together."
     },
     {
       "@type": "WebSite",
@@ -235,7 +235,7 @@
       "name": "Necpra",
       "url": "https://necpra.co.ke/",
       "downloadUrl": "https://necpra.co.ke/download/",
-      "description": "Necpra is a private messaging and social app with friends, groups, Status, games, Duka Smart shop management and the Necpra Money wallet. Available on Android and the web.",
+      "description": "Necpra is a private messaging and social app with friends, groups, Status, games, Duka Smart shop management and Chama. Available on Android and the web.",
       "applicationCategory": "SocialNetworkingApplication",
       "operatingSystem": [
         "Web",
@@ -268,7 +268,7 @@
           "name": "Where can I use Necpra?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "On Android through the official app, and on any phone or computer in your browser. You can also install the web app from the Necpra home page."
+            "text": "On Android through the official app, and on any phone or computer in your browser. "
           }
         },
         {
@@ -292,7 +292,7 @@
           "name": "How do I pay or top up?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Use Necpra Money. You can top up with M-PESA, buy airtime and data, and send or request payments. A payment is only marked as paid once it is confirmed."
+            "text": "Chama keeps your group’s contribution records. You can buy airtime and data with M-PESA."
           }
         },
         {
@@ -1870,9 +1870,9 @@
 <link rel="stylesheet" href="/css/necpra-polish.css">
 <style id="necpra-auth-layout">
 /* The floating airtime button must never cover the sign-in form. */
-body:has(#authPanel.show-auth) a[href="/guest-buy.html"]{display:none!important}
+body:has(#authPanel.show-auth) a[href="/guest-buy.html"][style*="fixed"]{display:none!important}
 /* A small pill on the landing page instead of a full-width bar over the text. */
-a[href="/guest-buy.html"][style*="fixed"]{left:auto!important;max-width:calc(100% - 28px);border-radius:999px!important;padding:10px 16px!important;font-size:14px!important}
+
 #authPanel .double-clock,#authPanel .password-warning{display:none!important}
 /* The signed-in app menu has no place on the sign-in screen. */
 body:has(#authPanel.show-auth) #bottomNavToggle{display:none!important}
@@ -1886,6 +1886,8 @@ body:has(#authPanel.show-auth) #bottomNavToggle{display:none!important}
 /* The "Necpra" name in the landing top bar was pale grey on white. */
 #landingScreen .nl-brand,#landingScreen .nl-brand span{color:var(--nl-text)!important;-webkit-text-fill-color:var(--nl-text)}
 </style>
+<style>.auth-data-btn{display:block;box-sizing:border-box;width:100%;margin:10px 0 14px;padding:15px;border-radius:14px;background:#ffd60a;color:#111827!important;text-align:center;text-decoration:none;font:800 18px system-ui}.play-badge{display:inline-flex;align-items:center;gap:10px;background:#000;color:#fff!important;border:1px solid #5f6368;border-radius:10px;padding:8px 16px;text-decoration:none;font-weight:600;font-size:1rem;line-height:1.15;text-align:left}.play-badge i{font-size:1.4rem}.play-badge small{display:block;font-size:.6rem;letter-spacing:.06em;font-weight:500}html.np-installed .play-badge,html.np-installed .download-section{display:none!important}</style>
+<script>if(/NecpraApp\//.test(navigator.userAgent))document.documentElement.classList.add("np-installed")</script>
 </head>
 <body>
     <!-- ====================================================================== -->
@@ -2663,15 +2665,14 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                         <div>
                             <span class="nl-eyebrow"><i class="fas fa-lock"></i> Private by design</span>
                             <h1>Chat, connect, manage your shop and money &mdash; in one app.</h1>
-                            <p class="nl-lead">Necpra gives you private messaging, friends and groups, Duka Smart for your business and Necpra Money. Fast on any phone, and it keeps working when the network drops.</p>
+                            <p class="nl-lead">Necpra gives you private messaging, friends and groups, Duka Smart for your business and Necpra Chama. Fast on any phone, and it keeps working when the network drops.</p>
                             <div class="nl-cta">
                                 <button type="button" class="nl-btn nl-btn-primary" id="landingRegisterBtn">Create free account</button>
                                 <button type="button" class="nl-btn nl-btn-ghost" id="landingLoginBtn">Login</button>
                             </div>
                             <div class="nl-cta-2">
                                 <button type="button" class="nl-btn nl-btn-ghost" id="landingGoogleBtn"><i class="fab fa-google"></i> Continue with Google</button>
-                                <a class="nl-btn nl-btn-ghost" id="landingAndroidDownloadBtn" href="/download/" aria-label="Download the official Necpra Android app"><i class="fab fa-android"></i> Download Android app</a>
-                                <button type="button" class="nl-btn nl-btn-ghost" id="landingInstallBtn"><i class="fas fa-arrow-down"></i> Install web app</button>
+                                <a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
                             </div>
                             <div class="pwa-status" id="landingPwaStatus" hidden>
                                 <span class="pwa-status-badge"><i class="fas fa-check-circle"></i> Installed</span>
@@ -2681,7 +2682,6 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                 <span class="pwa-status-meta" id="landingPwaOffline"></span>
                             </div>
                             <p class="pwa-install-hint" id="landingPwaHint" hidden></p>
-                            <p class="nl-note">Android users: <a href="/download/">download the official Necpra APK</a>.</p>
                             <div class="nl-trust" aria-label="Why people trust Necpra">
                                 <span><i class="fas fa-lock"></i>End-to-end encrypted chats</span>
                                 <span><i class="fas fa-bolt"></i>Real-time</span>
@@ -2717,7 +2717,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                             <figure><img src="/assets/landing/groups.jpg" alt="Necpra Groups" width="480" height="923" loading="lazy" decoding="async"><figcaption>Groups</figcaption></figure>
                             <figure><img src="/assets/landing/games.jpg" alt="Necpra Arcade games" width="480" height="923" loading="lazy" decoding="async"><figcaption>Games</figcaption></figure>
                             <figure><img src="/assets/landing/status.jpg" alt="Necpra Status and Vibes" width="480" height="923" loading="lazy" decoding="async"><figcaption>Status &amp; Vibes</figcaption></figure>
-                            <figure><img src="/assets/landing/money.jpg" alt="Necpra Money wallet" width="480" height="923" loading="lazy" decoding="async"><figcaption>Money</figcaption></figure>
+                            <figure><img src="/assets/landing/money.jpg" alt="Necpra Chama" width="480" height="923" loading="lazy" decoding="async"><figcaption>Money</figcaption></figure>
                             <figure><img src="/assets/landing/duka.jpg" alt="Necpra Duka Smart" width="480" height="923" loading="lazy" decoding="async"><figcaption>Duka Smart</figcaption></figure>
                         </div>
                     </div>
@@ -2744,7 +2744,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                 <section id="nl-money" class="nl-band">
                     <div class="nl-wrap nl-split">
                         <div>
-                            <span class="nl-tag">Necpra Money</span>
+                            <span class="nl-tag">Necpra Chama</span>
                             <h2 class="nl-h2">Your wallet, savings and group money</h2>
                             <p class="nl-sub">Top up with M-PESA, buy airtime and data, ask someone to pay you and run money circles for your chama or family.</p>
                             <ul class="nl-list">
@@ -2753,9 +2753,9 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                                 <li><i class="fas fa-check-circle"></i><span>Savings goals and money circles</span></li>
                                 <li><i class="fas fa-check-circle"></i><span>Payment requests with a clear record of activity</span></li>
                             </ul>
-                            <a class="nl-btn nl-btn-ghost" href="/features/money/">Learn about Necpra Money</a>
+                            <a class="nl-btn nl-btn-ghost" href="/features/money/">Learn about Necpra Chama</a>
                         </div>
-                        <div class="nl-phone-wrap"><div class="nl-phone nl-phone-shot"><img src="/assets/landing/money.jpg" alt="Necpra Money wallet screen" width="480" height="923" decoding="async"></div></div>
+                        <div class="nl-phone-wrap"><div class="nl-phone nl-phone-shot"><img src="/assets/landing/money.jpg" alt="Necpra Chama screen" width="480" height="923" decoding="async"></div></div>
                     </div>
                 </section>
 
@@ -2777,10 +2777,10 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                         <p class="nl-sub">Short answers to what people ask us most.</p>
                         <div class="nl-faq">
                             <details><summary>Is Necpra free to use?</summary><p>Yes. Messaging, friends and groups are free. Some services, such as payments, may have their own fees, which are shown before you confirm.</p></details>
-                            <details><summary>Where can I use Necpra?</summary><p>On Android through the official app, and on any phone or computer in your browser. You can also install the web app from this page.</p></details>
+                            <details><summary>Where can I use Necpra?</summary><p>On Android through the official app, and on any phone or computer in your browser.</p></details>
                             <details><summary>Are my chats private?</summary><p>One-to-one chats are end-to-end encrypted, so only you and the other person can read them.</p></details>
                             <details><summary>Do I need a separate account for Duka Smart?</summary><p>No. Log in to Necpra, open Duka Smart and manage your shop with the same account.</p></details>
-                            <details><summary>How do I pay or top up?</summary><p>Use Necpra Money. You can top up with M-PESA, buy airtime and data, and send or request payments. A payment is only marked as paid once it is confirmed.</p></details>
+                            <details><summary>How do I pay or top up?</summary><p>Chama keeps your group’s contribution records. You can buy airtime and data with M-PESA.</p></details>
                             <details><summary>Can I use it with a weak connection?</summary><p>Yes. Necpra is built to keep working on slow or unstable networks and syncs when you are back online.</p></details>
                         </div>
                     </div>
@@ -2793,7 +2793,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                             <p>Create your free account in a minute, or download the Android app.</p>
                             <div class="nl-row-btns">
                                 <button type="button" class="nl-btn" data-nl-go="register">Create free account</button>
-                                <a class="nl-btn nl-btn-outline" href="/download/"><i class="fab fa-android"></i> Get the Android app</a>
+                                <a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
                             </div>
                         </div>
                     </div>
@@ -2902,8 +2902,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             <div class="download-section">
                 <h2>📱 Get The App</h2>
                 <div class="badge-grid">
-                    <a href="#" class="download-badge"><i class="fab fa-google-play badge-icon"></i><div class="badge-text"><span>GET IT ON</span><span>Google Play</span></div></a>
-                    <a href="#" class="download-badge"><i class="fab fa-apple badge-icon"></i><div class="badge-text"><span>Download on</span><span>App Store</span></div><div class="coming-soon">Soon</div></a>
+                    <a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
                 </div>
                 <button class="theme-toggle-btn" id="mobileThemeToggle"><i class="fas fa-moon"></i> Dark Mode</button>
             </div>
@@ -2940,13 +2939,8 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             
             <div class="download-section">
                 <h2>📱 Get The App</h2>
-                <a href="/download/?utm_source=necpra&utm_medium=website&utm_campaign=android_install" class="download-badge android-download-btn" style="width:100%;justify-content:center;margin-bottom:10px;">
-                    <i class="fab fa-android badge-icon"></i>
-                    <div class="badge-text"><span>DOWNLOAD FOR</span><span>Android</span></div>
-                </a>
                 <div class="badge-grid">
-                    <a href="#" class="download-badge"><i class="fab fa-google-play badge-icon"></i><div class="badge-text"><span>GET IT ON</span><span>Google Play</span></div><div class="coming-soon">Preparing</div></a>
-                    <a href="#" class="download-badge"><i class="fab fa-apple badge-icon"></i><div class="badge-text"><span>Download on the</span><span>App Store</span></div><div class="coming-soon">Soon</div></a>
+                    <a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
                 </div>
                 <button class="theme-toggle-btn" id="desktopThemeToggle"><i class="fas fa-moon"></i> Dark Mode</button>
             </div>
@@ -3002,10 +2996,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
             
             <div class="auth-container" id="auth-container">
                 <div class="auth-header">
-                    <div class="auth-install-actions">
-                        <button type="button" class="auth-install-btn" id="authInstallBtn" title="Install Necpra as a PWA"><i class="fas fa-download"></i> Install Web App</button>
-                        <a class="auth-install-btn android-download-btn" href="/download/?utm_source=necpra&utm_medium=website&utm_campaign=android_install" title="Download Necpra for Android"><i class="fab fa-android"></i> Android App</a>
-                    </div>
+                    <div class="auth-install-actions"><a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a></div>
                     <div class="pwa-status" id="authPwaStatus" hidden>
                         <span class="pwa-status-badge"><i class="fas fa-check-circle"></i> Installed</span>
                         <button type="button" class="pwa-status-btn" id="authOpenAppBtn"><i class="fas fa-external-link-alt"></i> Open</button>
@@ -3014,6 +3005,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                     </div>
                     <p class="pwa-install-hint" id="authPwaHint" hidden></p>
                     <div class="double-clock"><i class="fas fa-clock"></i></div>
+                    <a class="auth-data-btn" href="/guest-buy.html">📶 Buy Airtime &amp; Data</a>
                     <h2 id="panelTitle">Welcome back</h2>
                     <p id="panelSubtitle">Securely continue your conversations</p>
                 </div>
@@ -3362,8 +3354,7 @@ html[data-theme="dark"] #landingScreen .nl-shots img{border-color:#2b3558}
                 <div class="download-section">
                     <h2>📱 Get The App</h2>
                     <div class="badge-grid">
-                        <a href="#" class="download-badge"><i class="fab fa-google-play badge-icon"></i><div class="badge-text"><span>GET IT ON</span><span>Google Play</span></div></a>
-                        <a href="#" class="download-badge"><i class="fab fa-apple badge-icon"></i><div class="badge-text"><span>Download on the</span><span>App Store</span></div><div class="coming-soon">Soon</div></a>
+                        <a class="play-badge" href="https://play.google.com/store/apps/details?id=ke.co.necpra" target="_blank" rel="noopener" aria-label="Get Necpra on Google Play"><i class="fab fa-google-play" aria-hidden="true"></i><span><small>GET IT ON</small>Google Play</span></a>
                     </div>
                 </div>
 

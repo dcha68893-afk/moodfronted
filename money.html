@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Money | Necpra</title><script src="/js/theme.engine.js"></script><script src="/js/runtime-config.js"></script><script src="/js/config.js"></script><script src="/js/offline-gate.js"></script>
-<link rel="preload" href="/fonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/fa-regular-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/css/vendor/font-awesome.min.css"><link rel="stylesheet" href="/theme.colors.css"><script src="/js/settings-broadcast-listener.js" defer></script>
+<title>Chama | Necpra</title><script src="/js/theme.engine.js"></script><script src="/js/runtime-config.js"></script><script src="/js/config.js"></script><script src="/js/offline-gate.js"></script>
+<link rel="stylesheet" href="/css/vendor/font-awesome.min.css"><link rel="stylesheet" href="/theme.colors.css"><script src="/js/settings-broadcast-listener.js" defer></script>
 <style>
 :root{--bg:var(--kyn-bg-root,#fff);--card:var(--kyn-bg-card,#fff);--surface:var(--kyn-bg-input,#f0f2f5);--text:var(--kyn-text-primary,#111b21);--muted:var(--kyn-text-secondary,#667781);--line:var(--kyn-border,#e9edef);--accent:#16a34a;--blue:#2563eb;--danger:#ef4444;--warn:#f59e0b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -141,7 +141,7 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
 <body>
 <main class="money">
 <section class="hero">
-  <div class="top"><div style="min-width:0"><h1><i class="fas fa-wallet"></i>&nbsp; Money &amp; Chama</h1><div class="caption" id="wUser" style="margin-top:3px;font-weight:700"></div></div><div style="display:flex;gap:8px;z-index:1"><button class="refresh" id="eyeBtn" data-hl-done="1" type="button" aria-label="Show or hide balance"><i class="fas fa-eye-slash"></i></button><button class="refresh" id="refreshBtn" data-hl-done="1" type="button" aria-label="Refresh"><i class="fas fa-rotate"></i></button></div></div>
+  <div class="top"><div style="min-width:0"><h1><i class="fas fa-wallet"></i>&nbsp; Chama</h1><div class="caption" id="wUser" style="margin-top:3px;font-weight:700"></div></div><div style="display:flex;gap:8px;z-index:1"><button class="refresh" id="eyeBtn" data-hl-done="1" type="button" aria-label="Show or hide balance"><i class="fas fa-eye-slash"></i></button><button class="refresh" id="refreshBtn" data-hl-done="1" type="button" aria-label="Refresh"><i class="fas fa-rotate"></i></button></div></div>
   <div class="caption" style="margin-top:12px">Available balance</div>
   <div class="balance" id="balance" style="margin-top:2px">KSh 0</div>
   <div class="caption" id="balCaption">Your personal spendable NECPRA wallet balance</div>
@@ -162,11 +162,11 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
   <button class="qsb" data-act="receive" type="button" aria-label="Receive money"><i class="fas fa-qrcode" style="background:#0f766e"></i><span>Receive</span></button>
 </nav>
 <div class="notice warn safety" id="safety" role="note"><span><b>Safety first:</b> A money request is not proof that someone is owed money. NECPRA will never ask for your M-Pesa PIN, password or one-time code.</span><button type="button" id="safetyX" aria-label="Dismiss safety notice" data-hl-done="1">&times;</button></div>
-<section id="pane"></section>
+<section id="pane"><div class="hub"><button class="hubt" type="button"><span class="hi" style="background:#087f5b"><i class="fas fa-chart-pie"></i></span><b>Overview</b><small>Your position</small></button><button class="hubt" type="button"><span class="hi" style="background:#2563eb"><i class="fas fa-check-to-slot"></i></span><b>Approvals</b><small>Proposals</small></button><button class="hubt" type="button"><span class="hi" style="background:#7c3aed"><i class="fas fa-bullseye"></i></span><b>Funds & goals</b><small>Progress</small></button><button class="hubt" type="button"><span class="hi" style="background:#0e7490"><i class="fas fa-calendar-days"></i></span><b>Meetings</b><small>Minutes</small></button><button class="hubt" type="button"><span class="hi" style="background:#475569"><i class="fas fa-layer-group"></i></span><b>More tools</b><small>Fines, elections</small></button><button class="hubt" type="button"><span class="hi" style="background:#be185d"><i class="fas fa-chart-line"></i></span><b>Insights</b><small>Estimates</small></button><button class="hubt" type="button"><span class="hi" style="background:#15803d"><i class="fas fa-chart-column"></i></span><b>Reports</b><small>Statements</small></button></div></section>
 </main>
 <div class="panel" id="panel"><div class="phead"><button class="pbtn" id="pBack" type="button" aria-label="Back"><i class="fas fa-arrow-left"></i></button><div class="ptitle" id="pTitle">Circle</div><button class="pbtn" id="pGear" type="button" aria-label="Settings" style="display:none"><i class="fas fa-gear"></i></button></div><div class="pbody" id="pBody"></div><div class="pfoot" id="pFoot"></div></div>
-<div class="panel pg" id="page"><div class="phead"><button class="pbtn" id="pgBack" type="button" aria-label="Back"><i class="fas fa-arrow-left"></i></button><div class="ptitle" id="pgTitle">Money</div><button class="pbtn on" id="pgAct" type="button" aria-label="Add" style="display:none"><i class="fas fa-plus"></i></button></div><div class="pbody" id="pgBody"></div></div>
-<div class="modal" id="modal"><div class="sheet"><div class="grab"></div><h3 id="modalTitle">Money</h3><div id="modalBody"></div></div></div>
+<div class="panel pg" id="page"><div class="phead"><button class="pbtn" id="pgBack" type="button" aria-label="Back"><i class="fas fa-arrow-left"></i></button><div class="ptitle" id="pgTitle">Chama</div><button class="pbtn on" id="pgAct" type="button" aria-label="Add" style="display:none"><i class="fas fa-plus"></i></button></div><div class="pbody" id="pgBody"></div></div>
+<div class="modal" id="modal"><div class="sheet"><div class="grab"></div><h3 id="modalTitle">Chama</h3><div id="modalBody"></div></div></div>
 <script src="/marketplace-digital-services.js"></script>
 <script>
 (function(){
@@ -254,7 +254,7 @@ function adultGate(){
   if(document.getElementById('adultGate'))return;
   var o=document.createElement('div');o.id='adultGate';
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(8,10,16,.96);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;font-family:system-ui,sans-serif';
-  o.innerHTML='<div style="max-width:380px;text-align:center"><div style="font-size:42px">\uD83D\uDD12</div><h2 style="margin:12px 0 8px">Money records are for adults</h2><p style="opacity:.8;line-height:1.5;margin:0 0 20px">Chama and money records are available to people aged 18 and over. Please confirm your age to continue.</p><button id="adultYes" style="width:100%;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#04210f;font-weight:700;font-size:16px;margin-bottom:10px">I am 18 or older</button><button id="adultNo" style="width:100%;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:15px">Go back</button><div id="adultErr" style="color:#fca5a5;font-size:13px;margin-top:10px;min-height:16px"></div></div>';
+  o.innerHTML='<div style="max-width:380px;text-align:center"><div style="font-size:42px">\uD83D\uDD12</div><h2 style="margin:12px 0 8px">Chama records are for adults</h2><p style="opacity:.8;line-height:1.5;margin:0 0 20px">Chama records are available to people aged 18 and over. Please confirm your age to continue.</p><button id="adultYes" style="width:100%;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#04210f;font-weight:700;font-size:16px;margin-bottom:10px">I am 18 or older</button><button id="adultNo" style="width:100%;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:15px">Go back</button><div id="adultErr" style="color:#fca5a5;font-size:13px;margin-top:10px;min-height:16px"></div></div>';
   document.body.appendChild(o);
   document.getElementById('adultYes').onclick=async function(){
     var btn=this;btn.disabled=true;

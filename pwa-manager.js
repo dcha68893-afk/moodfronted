@@ -468,7 +468,7 @@
 
   function playStoreUrl() {
     var meta = document.querySelector('meta[name="necpa-play-store-id"]');
-    var id = window.NECPA_PLAY_STORE_ID || (meta && meta.content) || 'com.necpa';
+    var id = window.NECPA_PLAY_STORE_ID || (meta && meta.content) || 'ke.co.necpra';
     return 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(id);
   }
 
@@ -536,10 +536,10 @@
     }
 
     if (isAndroid) {
-      card.appendChild(mk('p', 'np-text', 'Install the official Necpra Android app. Do not install Necpra as a PWA; the Android app is distributed as a signed APK.'));
-      card.appendChild(button('Download Android APK', '', function () {
+      card.appendChild(mk('p', 'np-text', 'Get the official Necpra app from Google Play.'));
+      card.appendChild(button('Get it on Google Play', '', function () {
         closeInstallDialog(false);
-        window.location.assign(APK_DOWNLOAD_URL);
+        window.location.assign(playStoreUrl());
       }));
       card.appendChild(button('Not now', 'np-quiet', function () { closeInstallDialog(true); }));
       return;
@@ -616,6 +616,7 @@
 
   // Auto-open at most once per page load, never when installed, never within 24h of a dismissal.
   function scheduleAutoDialog(delay) {
+    return; // no automatic install pop-ups: the Google Play button on the login page is the only install path
     if (!isTop || autoShown) return;
     setTimeout(function () {
       relatedChecked.then(function () { // never prompt before the installed check has answered
@@ -710,8 +711,24 @@
     }
 
     function showUpdateBanner(version) {
+      if (version !== 'waiting') return promptOnce(version, null);
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        var w = reg && reg.waiting;
+        if (!w) return;
+        var ch = new MessageChannel();
+        ch.port1.onmessage = function (e) { promptOnce(String((e.data && e.data.version) || ''), w); };
+        w.postMessage({ type: 'GET_SW_VERSION' }, [ch.port2]);
+      }).catch(function () {});
+    }
+
+    function promptOnce(version, waiting) {
       if (document.getElementById('pwaUpdateBanner') || applying) return;
       if (dismissedFor(version)) return;
+      if (version && ls('get', 'necpra_update_prompted') === version) {
+        if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+        return;
+      }
+      if (version) ls('set', 'necpra_update_prompted', version);
       inject('pwaUpdateBanner',
         '<div style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.2)">' +
         '<div style="flex:1"><strong style="display:block;font-size:13px">Update ready</strong><span style="font-size:11px;opacity:.9">Refresh to get the latest Necpra version.</span></div>' +
@@ -751,7 +768,7 @@
         reloadOnce();
       }).catch(reloadOnce);
       // Safety net: never leave the user stuck on a dead button.
-      setTimeout(reloadOnce, 6000);
+      setTimeout(reloadOnce, 30000); // install can take 20s; reloading earlier brings the prompt back
     };
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
