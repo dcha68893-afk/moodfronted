@@ -306,12 +306,13 @@ final class NecpraNotifier {
                         .setShowsUserInterface(false).build());
         if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
 
-        // Reply is offered for 1:1 chats. Native-owned DMs are sent in the background by the receiver (encrypted
+        // Group reply: only when native owns group keys, so it can encrypt in the background.
+        // Reply is also offered for 1:1 chats. Native-owned DMs are sent in the background by the receiver (encrypted
         // natively, no UI); otherwise it falls back to opening the app and the web pipeline.
-        if (!group) {
+        if (!group || NecpraDmOwner.isGroupOwner(ctx)) {
             PendingIntent replyPi;
             boolean showsUi;
-            if (nativeDm && nativeChatId > 0) {
+            if (group || (nativeDm && nativeChatId > 0)) {
                 Intent reply = new Intent(ctx, NecpraNotificationActionReceiver.class)
                         .setAction(ACTION_REPLY).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ID, id);
                 replyPi = PendingIntent.getBroadcast(ctx, (key + "#reply").hashCode(), reply,

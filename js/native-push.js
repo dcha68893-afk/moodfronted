@@ -262,6 +262,8 @@ function currentConversation(){
   }
   if(b.classList.contains('chat-panel-active')){
    const fr=document.getElementById('messagesIframe');
+   // Chat left open behind another tab is not "on screen": its notifications must still show.
+   if(!fr||!fr.getClientRects().length||getComputedStyle(fr).visibility==='hidden')return null;
    const MM=fr&&fr.contentWindow&&fr.contentWindow.MessageModule;
    const id=MM&&MM.getActiveChatId&&MM.getActiveChatId();
    if(id!=null&&id!==''&&!/^pending:/.test(String(id)))return {kind:'c',id:String(id)};

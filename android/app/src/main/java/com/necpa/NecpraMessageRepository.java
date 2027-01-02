@@ -862,6 +862,14 @@ public final class NecpraMessageRepository {
         return true;
     }
 
+    /** Notification reply in a group. False when the group is not known on this device. */
+    boolean sendGroupReplyNow(long groupId, String text) throws Exception {
+        NecpraDb.Conv conv = dao().conv(groupId);
+        if (conv == null) { refreshConversations(); conv = dao().conv(groupId); }
+        if (conv == null || !"group".equals(conv.type)) return false;
+        return sendNow(groupId, text);
+    }
+
     /** Status reaction/comment for a creator: same encrypted pipeline as a chat message (type status_reply). */
     boolean sendStatusInteraction(long peerId, String interactionJson) throws Exception {
         if (peerId <= 0 || interactionJson == null || interactionJson.isEmpty()) return false;

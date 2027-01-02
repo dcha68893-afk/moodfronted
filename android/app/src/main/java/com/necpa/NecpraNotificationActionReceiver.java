@@ -55,31 +55,38 @@ public class NecpraNotificationActionReceiver extends BroadcastReceiver {
         }, "necpra-mark-read").start();
     }
 
-    /** Inline reply on a native-owned DM: encrypted and sent natively, the WebView is never involved. */
+    /** Inline reply on a native-owned DM or group: encrypted and sent natively, the WebView is never involved. */
     private void onReply(final Context context, Intent intent) {
         final String kind = intent.getStringExtra(NecpraNotifier.EXTRA_KIND);
         final String id = intent.getStringExtra(NecpraNotifier.EXTRA_ID);
         Bundle results = RemoteInput.getResultsFromIntent(intent);
         CharSequence cs = results == null ? null : results.getCharSequence(NecpraNotifier.KEY_REPLY_TEXT);
         final String text = cs == null ? "" : cs.toString().trim();
-        if (!"c".equals(kind) || id == null) return;
+        if (!("c".equals(kind) || "g".equals(kind)) || id == null) return;
         final String key = NecpraNotifier.key(kind, id);
 
         final PendingResult pending = goAsync();
         new Thread(() -> {
             try {
                 if (text.isEmpty()) return;
-                if (NecpraDmOwner.isOwner(context)) {
+                if ("g".equals(kind)) {
+                    long groupId = id.matches("^[0-9]+$") ? Long.parseLong(id) : 0;
+                    if (!NecpraDmOwner.isGroupOwner(context) || groupId <= 0
+                            || !NecpraMessageRepository.get(context).sendGroupReplyNow(groupId, text)) {
+                        NecpraNotifier.showFallback(context, "Reply not sent", "Open the group to send your reply.");
+                    }
+                } else if (NecpraDmOwner.isOwner(context)) {
                     NecpraMessageRepository repo = NecpraMessageRepository.get(context);
                     long chatId = repo.chatIdForNotification(id);
                     if (chatId > 0) repo.sendNow(chatId, text);
-                    else Log.w(TAG, "reply: could not resolve chat for " + id);
+                    else NecpraNotifier.showFallback(context, "Reply not sent", "Open the chat to send your reply.");
                 } else {
                     // Native no longer owns DMs (signed out / switched off): hand it to the web layer as before.
                     NecpraNotifyPlugin.queueReply(kind, id, text);
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "native reply failed", t);
+                NecpraNotifier.showFallback(context, "Reply not sent", "Open the chat to send your reply.");
             } finally {
                 // Clears the notification and stops the "sending" spinner on the inline reply box.
                 NecpraNotifier.cancelConversation(context, key);
