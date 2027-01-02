@@ -58,6 +58,17 @@ import java.util.Set;
  * so nothing extra is needed here and no key material ever passes through this screen.
  */
 public class NecpraGroupActivity extends AppCompatActivity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
     static final String X_MODE = "mode", X_CHAT = "chatId", X_TITLE = "title";
     static final String RES_CREATED_CHAT = "createdChatId", RES_CREATED_TITLE = "createdTitle", RES_SESSION_EXPIRED = "sessionExpired";
 

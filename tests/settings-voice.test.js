@@ -28,7 +28,6 @@ const cases = [
   ['How do I turn notifications on or off?', { type: 'help', topic: 'notifications' }],
   ['How do I switch to dark mode?', { type: 'help', topic: 'appearance' }],
   ['Will clearing cache delete my messages?', { type: 'help', topic: 'storage' }],
-  ['What are Mood settings?', { type: 'help', topic: 'mood' }],
   ['What advanced settings are available?', { type: 'help', topic: 'advanced' }],
   ['How do I back up my data?', { type: 'help', topic: 'backup' }],
   ['How do I enable two-factor authentication?', { type: 'help', topic: 'security' }],

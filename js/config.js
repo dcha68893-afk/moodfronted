@@ -696,3 +696,105 @@ window.necpraName = function (u) {
     }).catch(function () {});
   });
 })();
+
+/* Language: asked once on first launch. English is what the screens are written in; other languages are a word list
+   in i18n/<code>.json that replaces whole labels. What people type or send is never translated. */
+(function () {
+  var KEY = 'necpra_lang', LANGS = { en: 'English', sw: 'Kiswahili' };
+  if (typeof document === 'undefined') return;
+  var get = function () { try { return localStorage.getItem(KEY); } catch (e) { return 'en'; } };
+  var base = (document.currentScript && document.currentScript.src || '').replace(/js\/config\.js.*$/, '');
+  var SKIP = 'script,style,textarea,[contenteditable="true"],[data-no-translate],.message-bubble,.msg-bubble,.message-text,.msg-text,.chat-messages,#chatMessages,#messages,.messages-container,.ns-viewer-content,.ns-card-caption,.ns-card-text,.name,.username';
+
+  function tellApp(lang) {
+    var tries = 0;
+    (function go() {
+      var n = window.NecpraNative;
+      if (n && n.setLanguage) { n.setLanguage(lang); return; }
+      if (++tries < 20) setTimeout(go, 500);
+    })();
+  }
+
+  // "📷  Choose photo" or "Loading…" -> translate the words, keep the symbols around them.
+  function say(words, text) {
+    var t = text.trim();
+    if (!t || t.length > 120) return null;
+    if (words[t]) return text.replace(t, words[t]);
+    var m = /^([^A-Za-z]*)([\s\S]*?)(\s*(?:…|\.\.\.|:)?)$/.exec(t);
+    return m && words[m[2]] ? text.replace(t, m[1] + words[m[2]] + m[3]) : null;
+  }
+
+  function apply(words, node) {
+    if (node.nodeType === 3) {
+      if (node.parentElement && node.parentElement.closest(SKIP)) return;
+      var to = say(words, node.nodeValue);
+      if (to !== null && to !== node.nodeValue) node.nodeValue = to;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    ['placeholder', 'title', 'aria-label'].forEach(function (a) {
+      var v = node.getAttribute(a), to = v && say(words, v);
+      if (to && to !== v) node.setAttribute(a, to);
+    });
+    if (node.matches(SKIP)) return;
+    for (var c = node.firstChild; c; c = c.nextSibling) apply(words, c);
+  }
+
+  function translate(lang) {
+    if (lang === 'en' || !LANGS[lang]) return;
+    document.documentElement.lang = lang;
+    fetch(base + 'i18n/' + lang + '.json').then(function (r) { return r.json(); }).then(function (words) {
+      apply(words, document.body);
+      new MutationObserver(function (list) {
+        list.forEach(function (m) {
+          if (m.type === 'childList') m.addedNodes.forEach(function (n) { apply(words, n); });
+          else apply(words, m.target);
+        });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+    }).catch(function () {});
+  }
+
+  function choose(lang) {
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    tellApp(lang);
+    location.reload();
+  }
+
+  function picker() {
+    var box = document.createElement('div');
+    box.id = 'necpraLang';
+    box.setAttribute('data-no-translate', '');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0b1220;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;font-family:system-ui;text-align:center';
+    box.innerHTML = '<div style="font-size:22px;font-weight:800">Choose your language</div><div style="opacity:.75">Chagua lugha yako</div>';
+    Object.keys(LANGS).forEach(function (code) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-lang', code);
+      b.textContent = LANGS[code];
+      b.style.cssText = 'width:100%;max-width:320px;padding:16px;border:0;border-radius:16px;background:#2563eb;color:#fff;font-size:18px;font-weight:700';
+      b.onclick = function () { choose(code); };
+      box.appendChild(b);
+    });
+    document.body.appendChild(box);
+  }
+
+  function start() {
+    var lang = get(), top = window.top === window.self;
+    if (!lang) { if (top) picker(); return; }
+    if (top) tellApp(lang);
+    translate(lang);
+    // A way to change the language later, at the top of Settings.
+    var host = /settings\.html$/.test(location.pathname) && document.body;
+    if (host) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'necpraLangChange';
+      b.setAttribute('data-no-translate', '');
+      b.textContent = '🌐 Language / Lugha: ' + (LANGS[lang] || 'English');
+      b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483000;padding:10px 14px;border:0;border-radius:999px;background:#2563eb;color:#fff;font:700 13px system-ui';
+      b.onclick = picker;
+      host.appendChild(b);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

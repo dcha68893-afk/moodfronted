@@ -23,6 +23,17 @@ import java.util.Deque;
 import java.util.Random;
 
 public final class Necpra3DWaterSortActivity extends Activity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
     private WaterSort3DView game;
     private TextView movesView, scoreView, coinsView, statusView;
     private int level, coins;

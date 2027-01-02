@@ -5962,7 +5962,6 @@ const SETTINGS_MENU = [
     { id: 'notifications', icon: 'fas fa-bell', title: 'Notifications' },
     { id: 'appearance', icon: 'fas fa-palette', title: 'Appearance' },
     { id: 'storage', icon: 'fas fa-database', title: 'Storage' },
-    { id: 'mood', icon: 'fas fa-smile', title: 'Mood' },
     { id: 'advanced', icon: 'fas fa-cogs', title: 'Advanced' },
     { id: 'backup', icon: 'fas fa-cloud-upload-alt', title: 'Backup & Restore' },
     { id: 'danger', icon: 'fas fa-exclamation-triangle', title: 'Danger Zone', danger: true }

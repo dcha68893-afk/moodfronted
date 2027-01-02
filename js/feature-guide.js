@@ -71,7 +71,8 @@ function show(key,i,el){var s=G[key][i],box=document.createElement('div');box.id
  var tap=function(e){if(el&&el.contains(e.target))setTimeout(function(){if(live&&live.el===el)next(key)},0)};
  document.addEventListener('click',tap,true);
  live={key:key,i:i,el:el,box:box,ring:box.children[1],tip:box.children[2],card:box.children[3],tap:tap};place()}
-function check(){if(get('off')){close();return}var key=current();
+function gated(){if(document.getElementById('adultGate'))return true;var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length;i++){try{if(fr[i].offsetParent&&fr[i].contentDocument.getElementById('adultGate'))return true}catch(_){}}return false}
+function check(){if(gated()){close();return}if(get('off')){close();return}var key=current();
  if(live){if(live.key!==key||(!document.hidden&&!visible())){leave();return}
   if((live.el&&(!live.el.isConnected||!onScreen(live.el))))close();else{place();return}}
  if(!key||!G[key]||get(key)||!visible())return;

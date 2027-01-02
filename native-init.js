@@ -236,6 +236,7 @@
       nativeGameState: function () { return native.nativeGameState(); },
       nativeGameAck: function () { return native.nativeGameAck(); },
       nativeFriendsAvailable: function () { return native.nativeFriendsAvailable(); },
+      setLanguage: function (lang) { return native.setLanguage({lang: String(lang)}); },
       openNativeFriends: function (section) { return native.openNativeFriends({section: section || 'friends'}); }
     };
   }

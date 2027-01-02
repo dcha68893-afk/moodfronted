@@ -321,7 +321,7 @@
       }
       if(p.what==='suggested-count'){
         var sc=await suggestionsTotal();
-        if(sc==null){await say('I could not load your friend suggestions right now. Open Discover and tap Suggested for you to check.','Sikuweza kupakia mapendekezo sasa hivi. Fungua Discover kisha Suggested for you.');return true;}
+        if(sc==null){await say('I could not load your friend suggestions right now. Open Discover to check.','Sikuweza kupakia mapendekezo sasa hivi. Fungua Discover.');return true;}
         await say('You have '+sc+' friend suggestion'+(sc===1?'':'s')+(sc?'. These are people who are not your friends yet.':'.'),'Una mapendekezo '+sc+' ya marafiki'+(sc?' ambao bado si marafiki wako.':'.'));return true;
       }
       if(p.what==='online-friends'||p.what==='offline-friends'||p.what==='verified'){
@@ -433,7 +433,7 @@
       V.audit('friends.accept-all', Object.assign({ outcome: badN ? 'partial' : 'executed', count: okN }, meta)); await load('requests');
       await say(badN ? 'Accepted ' + okN + ', but ' + badN + ' failed.' : 'Accepted ' + okN + ' friend request' + (okN === 1 ? '.' : 's.'), badN ? 'Nimekubali ' + okN + ', lakini ' + badN + ' vimeshindwa.' : 'Nimekubali maombi ' + okN + '.'); return true;
     }
-    if (p.type === 'chip') { await load('discover'); var chip = root.document.getElementById(p.chip); if (!chip) return false; chip.click(); await say(p.chip === 'suggest' ? 'Showing suggested people.' : 'Showing all people.', p.chip === 'suggest' ? 'Inaonyesha watu wanaopendekezwa.' : 'Inaonyesha watu wote.'); return true; }
+    if (p.type === 'chip') { await load('discover'); await say('Discover shows friends of your friends. Search a name to find anyone else.', 'Discover inaonyesha marafiki wa marafiki zako. Tafuta jina kupata mtu mwingine.'); return true; }
     if (p.type === 'join-group') {
       if (!p.name) return false; await load('groups'); var gs = ((api().state().groups) || []).filter(function (g) { return g && clean(g.name).toLowerCase().indexOf(p.name.toLowerCase()) >= 0; });
       if (!gs.length) { await say('I could not find a group called "' + p.name + '" to join.', 'Sikupata kikundi kinachoitwa "' + p.name + '" cha kujiunga.'); return true; }

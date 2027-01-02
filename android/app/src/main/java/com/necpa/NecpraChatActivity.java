@@ -56,6 +56,17 @@ import java.util.Set;
  */
 public class NecpraChatActivity extends AppCompatActivity implements NecpraMessageRepository.Listener, NecpraRealtime.Listener {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
+
     private static final String X_CHAT = "chatId", X_PEER = "peerId", X_TITLE = "title", X_AVATAR = "avatar";
     private static final long POLL_MS = 3_000L, POLL_LIVE_MS = 20_000L, TYPING_EMIT_MS = 2_500L, TYPING_IDLE_MS = 4_000L, PEER_TYPING_TTL_MS = 6_000L;
     private static final String[] EMOJIS = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02", "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDE4F"};

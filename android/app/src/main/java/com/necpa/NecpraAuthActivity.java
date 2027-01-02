@@ -60,6 +60,17 @@ import java.util.concurrent.Executors;
  */
 public class NecpraAuthActivity extends AppCompatActivity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
+
     static final String EXTRA_REASON = "reason";
     static final String EXTRA_START = "start";          // "landing" (default) | "login" | "signup"
     static final String RES_ACTION = "action";

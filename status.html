@@ -55,13 +55,65 @@
 #necpa-status-root .ns-viewer-more:not(.open){display:none!important}
 #necpa-status-root .ns-viewer-more.open{display:flex!important;flex-direction:column;position:absolute;inset:auto 0 0 0!important;width:auto!important;transform:none!important;z-index:20;background:#fff;border-radius:20px 20px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.35)}
 #necpa-status-root .ns-viewer-more.open button{color:#111827!important;background:none!important;border:0;text-align:left;font-size:16px;padding:14px 8px;width:100%}
-/* Composer: writing area first, everything else one tap away. */
-.ns-compose-box{width:100%!important;max-width:640px;height:100%;max-height:100%!important;border-radius:0!important;padding:14px!important}
-.ns-compose-box [data-pane=text] [data-content]{min-height:90px}
-.ns-compose-box .ns-editor{min-height:38vh}
-.ns-compose-box .ns-bg-grid,.ns-compose-box [data-pane=text] .ns-editor-tools{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px}
-.ns-compose-box .ns-bg{flex:0 0 40px;width:40px;height:40px;border-radius:50%}
-.ns-compose-box [data-pane=text] .ns-tool{flex:0 0 auto}
+/* One icon style for the whole module. */
+.ns-ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#necpa-status-root [hidden]{display:none!important}
+.ns-viewer-more button{display:flex;align-items:center;gap:12px}
+#necpa-status-root .ns-ic-btn{display:grid;place-items:center;width:42px;height:42px;flex:none;border:0;border-radius:50%;background:color-mix(in srgb,#2563eb 12%,transparent);color:#2563eb;cursor:pointer;padding:0}
+#necpa-status-root .ns-ic-btn.ns-accent{background:#2563eb;color:#fff}
+/* List screen: the same coloured icon tabs the Friends module uses. */
+#necpa-status-root .ns-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:none;border:0;padding:0;margin:10px 0}
+#necpa-status-root .ns-tabs button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none!important;color:inherit;font:600 12px system-ui;padding:6px 0;cursor:pointer}
+#necpa-status-root .ns-tabs i{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.ns-tabs [data-tab=friends]{--c:#2563eb}.ns-tabs [data-tab=discover]{--c:#0284c7}.ns-tabs [data-open-vibes]{--c:#e11d48}.ns-tabs [data-compose]{--c:#047857}
+#necpa-status-root .ns-tabs button.active i{background:var(--c);color:#fff}
+/* Feed / Discover header */
+#necpa-status-root .ns-main-head{display:flex!important;flex-direction:column;align-items:stretch!important;gap:10px;padding:10px 12px}
+#necpa-status-root.ns-mobile[data-panel="list"] .ns-main-head{display:none!important}
+.ns-head-row{display:flex;align-items:center;gap:8px}.ns-head-row h2{flex:1;margin:0;font-size:22px}
+#necpa-status-root .ns-main-head .ns-search{width:100%!important;border-radius:999px;padding:11px 16px}
+.ns-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+#necpa-status-root .ns-chip{display:flex;align-items:center;gap:6px;flex:none;border:1px solid var(--status-border,#e2e8f0);background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer}
+.ns-chip .ns-ico{width:16px;height:16px}
+#necpa-status-root .ns-chip.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.ns-empty .ns-ico{display:block;width:56px;height:56px;margin:0 auto 12px;color:#2563eb;stroke-width:1.4}
+/* Composer: the canvas fills the screen, tools stay behind icons. */
+#necpa-status-root .ns-compose-box{position:relative;display:flex;flex-direction:column;width:100%!important;max-width:640px;height:100%;max-height:100%!important;margin:auto;border-radius:0!important;padding:0!important;overflow:hidden;background:#0b1220;color:#fff}
+#necpa-status-root .ns-compose-head{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 10px;margin:0}
+#necpa-status-root .ns-compose-box .ns-ic-btn{background:rgba(255,255,255,.14);color:#fff}
+.ns-grow{flex:1}
+.ns-for-text,.ns-for-poll,.ns-for-photo{display:none!important}
+#necpa-status-root [data-mode=text] .ns-for-text,#necpa-status-root [data-mode=poll] .ns-for-poll,#necpa-status-root [data-mode=media][data-media=image] .ns-for-photo{display:grid!important}
+#necpa-status-root .ns-canvas{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+#necpa-status-root .ns-canvas .ns-pane{display:none;flex:1;min-height:0;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:16px}
+#necpa-status-root .ns-canvas .ns-pane.active{display:flex}
+#necpa-status-root .ns-compose-box [data-content]{width:100%!important;flex:1;border:0;outline:0;background:transparent;color:#fff;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0;text-align:center;font-size:30px;font-weight:700;resize:none;padding:22vh 8px 0}
+#necpa-status-root .ns-compose-box [data-content]::placeholder{color:rgba(255,255,255,.6)}
+#necpa-status-root .ns-upload{display:flex;flex-direction:column;align-items:center;gap:8px;border:2px dashed rgba(255,255,255,.35);border-radius:22px;padding:34px 24px;cursor:pointer;color:#fff}
+#necpa-status-root .ns-upload>.ns-ico{width:52px!important;height:52px!important}
+[data-media-preview]{width:100%;min-height:0;text-align:center}
+#necpa-status-root [data-media-preview] .ns-preview{max-width:100%;max-height:55vh}
+.ns-change{border:0;border-radius:999px;padding:7px 16px;background:rgba(255,255,255,.16);color:#fff;font-weight:700}
+.ns-card-form{width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;background:rgba(0,0,0,.35);border-radius:20px;padding:16px}
+#necpa-status-root .ns-compose-box .ns-canvas .ns-input,#necpa-status-root .ns-card-form textarea{background:#fff;color:#0f172a;border:0;border-radius:12px;width:100%}
+.ns-card-form .ns-poll-options{display:flex;flex-direction:column;gap:8px}.ns-card-form .ns-poll-row{display:flex;gap:8px}
+#necpa-status-root [data-vibe-publish]{width:100%;max-width:440px}
+#necpa-status-root [data-vibe-publish] .ns-section-title,#necpa-status-root [data-vibe-publish] small{color:#cbd5e1}
+#necpa-status-root .ns-tray{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;background:rgba(0,0,0,.45)}
+.ns-tray .ns-bg{width:38px;height:38px;border-radius:50%;border:2px solid #fff;padding:0}.ns-tray .ns-bg.selected{outline:3px solid #38bdf8}
+.ns-emoji{border:0;background:none;font-size:26px;padding:2px;cursor:pointer}
+#necpa-status-root .ns-compose-tabs{display:grid!important;grid-template-columns:repeat(4,1fr)!important;position:static;gap:4px;margin:0;padding:8px 10px 4px;background:none}
+.ns-mode{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:rgba(255,255,255,.65);font:700 11px system-ui;padding:6px 0;border-radius:12px;cursor:pointer}
+.ns-mode.active{color:#fff;background:rgba(255,255,255,.14)}
+#necpa-status-root .ns-compose-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:8px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.ns-audience-pill{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;cursor:pointer}
+.ns-send{display:flex;align-items:center;justify-content:center;gap:8px;min-width:54px;height:54px;padding:0 15px;border:0;border-radius:999px;background:#22c55e;color:#04210f;font-weight:800;cursor:pointer}
+.ns-sheet{position:absolute;inset:0;z-index:12;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+.ns-sheet-box{width:100%;max-height:82%;overflow:auto;background:#fff;color:#0f172a;border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.ns-sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#necpa-status-root .ns-sheet .ns-select,#necpa-status-root .ns-sheet .ns-input,#necpa-status-root .ns-sheet .ns-tool{background:#fff;color:#0f172a}
+/* The report flag must not cover the composer or a status being viewed. */
+body:has(.ns-composer.open) #__pr_btn,body:has(.ns-viewer.open) #__pr_btn{display:none!important}
 .ns-settings{margin:14px 0;border:1px solid #e2e8f0;border-radius:16px;padding:0 12px}
 .ns-settings summary{padding:14px 2px;font-weight:700;cursor:pointer}
 </style>

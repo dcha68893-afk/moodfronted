@@ -43,6 +43,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import ke.co.necpra.R;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -98,6 +99,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Vibes (the short-video feed) is not part of this screen: the "Vibes" button hands back to the web module.
  */
 public class NecpraStatusActivity extends AppCompatActivity implements NecpraRealtime.StatusListener {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
 
     static final String EXTRA_SECTION = "section";      // "feed" (default) | "compose"
     static final String EXTRA_USER_ID = "userId";       // open this person's statuses straight away
@@ -174,6 +186,14 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
     private LinearLayout list;
     private TextView banner;
     private final TextView[] tabViews = new TextView[2];
+    private String discoverKind = "";
+
+    private static final String[] FONT_NAMES = {"system-ui", "Georgia", "monospace", "cursive"};
+    private static final String[] FONT_FACES = {"sans-serif", "serif", "monospace", "cursive"};
+    private int cFont, cTurns, cFilter;
+    private View cEmojiBtn, cFontBtn, cColourBtn, cRotateBtn, cFilterBtn, cColourTray, cEmojiTray;
+    private FrameLayout cSheet;
+    private TextView cAudiencePill;
 
     private JSONArray mine = new JSONArray();
     private JSONArray friends = new JSONArray();
@@ -990,37 +1010,32 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(t.surface);
         bar.setPadding(dp(8), dp(6), dp(8), dp(6));
-
-        TextView back = text("\u2190", 24, t.text, true);
-        back.setPadding(dp(10), dp(6), dp(14), dp(6));
-        back.setOnClickListener(v -> onBack());
-        bar.addView(back);
-
-        TextView title = text("Status", 20, t.text, true);
+        bar.addView(iconButton(R.drawable.ic_st_back, "Back", t.text, 0, v -> onBack()));
+        TextView title = text("Status", 22, t.text, true);
+        title.setPadding(dp(8), 0, 0, 0);
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        TextView vibes = text("Vibes", 14, t.accent, true);
-        vibes.setPadding(dp(12), dp(8), dp(12), dp(8));
-        vibes.setOnClickListener(v -> closeScreen(true));
-        bar.addView(vibes);
-
-        TextView refresh = text("\u21BB", 22, t.text, true);
-        refresh.setPadding(dp(12), dp(4), dp(10), dp(4));
-        refresh.setOnClickListener(v -> { pullAll(); toast("Refreshing\u2026"); });
-        bar.addView(refresh);
+        bar.addView(iconButton(R.drawable.ic_st_refresh, "Refresh", t.accent, 0x1F2563EB, v -> { pullAll(); toast("Refreshing\u2026"); }));
         page.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
+        // the same coloured icon tabs the Friends screen uses
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setBackgroundColor(t.surface);
-        String[] names = {"Friends", "Discover"};
-        for (int i = 0; i < 2; i++) {
-            final String key = i == 0 ? "friends" : "discover";
-            TextView tv = text(names[i], 15, t.subtext, true);
+        tabs.setPadding(0, dp(4), 0, dp(8));
+        String[] names = {"Friends", "Discover", "Vibes", "Create"};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            TextView tv = text(names[i], 12, t.text, true);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(0, dp(12), 0, dp(12));
-            tv.setOnClickListener(v -> selectTab(key));
-            tabViews[i] = tv;
+            tv.setCompoundDrawablePadding(dp(6));
+            tile(tv, i, false);
+            tv.setOnClickListener(v -> {
+                if (idx == 0) selectTab("friends");
+                else if (idx == 1) selectTab("discover");
+                else if (idx == 2) closeScreen(true);
+                else openComposer();
+            });
+            if (i < 2) tabViews[i] = tv;
             tabs.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         page.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
@@ -1065,8 +1080,8 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         if (list == null) return;
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 0) == "friends".equals(tab);
-            tabViews[i].setTextColor(on ? t.accent : t.subtext);
-            tabViews[i].setBackgroundColor(t.surface);
+            tabViews[i].setTextColor(on ? t.accent : t.text);
+            tile(tabViews[i], i, on);
         }
         list.removeAllViews();
         if ("friends".equals(tab)) renderFriends(); else renderDiscover();
@@ -1088,10 +1103,80 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
     }
 
     private void renderDiscover() {
-        list.addView(sectionLabel("Public updates"));
-        List<Person> all = people(discover);
-        if (all.isEmpty()) list.addView(placeholder(discoverLoaded ? "Nothing to discover right now" : "Loading\u2026"));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setPadding(dp(12), dp(12), dp(12), 0);
+        String[] labels = {"All", "Photos", "Videos", "Text", "Polls"};
+        final String[] kinds = {"", "image", "video", "text", "poll"};
+        int[] icons = {R.drawable.ic_st_grid, R.drawable.ic_st_photo, R.drawable.ic_st_play, R.drawable.ic_st_text, R.drawable.ic_st_poll};
+        for (int i = 0; i < labels.length; i++) {
+            final String kind = kinds[i];
+            boolean on = kind.equals(discoverKind);
+            TextView c = text(labels[i], 13, on ? Color.WHITE : t.text, true);
+            c.setGravity(Gravity.CENTER_VERTICAL);
+            c.setBackground(NecpraConversationsActivity.rounded(on ? t.accent : t.surface, 20, this));
+            c.setPadding(dp(12), dp(8), dp(14), dp(8));
+            c.setCompoundDrawablesRelative(icon(icons[i], on ? Color.WHITE : t.accent, 16), null, null, null);
+            c.setCompoundDrawablePadding(dp(6));
+            c.setOnClickListener(v -> { discoverKind = kind; render(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.setMarginEnd(dp(8));
+            chips.addView(c, lp);
+        }
+        hs.addView(chips);
+        list.addView(hs);
+
+        list.addView(sectionLabel("New on Discover"));
+        JSONArray shown = new JSONArray();
+        for (int i = 0; i < discover.length(); i++) {
+            JSONObject st = discover.optJSONObject(i);
+            if (st != null && (discoverKind.isEmpty() || discoverKind.equals(typeOf(st)))) shown.put(st);
+        }
+        List<Person> all = people(shown);
+        if (all.isEmpty()) {
+            TextView empty = text(!discoverLoaded ? "Loading\u2026" : discoverKind.isEmpty() ? "Nothing public yet" : "Nothing matches", 15, t.subtext, true);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(16), dp(48), dp(16), dp(16));
+            empty.setCompoundDrawablesRelative(null, icon(R.drawable.ic_st_globe, t.accent, 56), null, null);
+            empty.setCompoundDrawablePadding(dp(12));
+            list.addView(empty);
+        }
         for (Person p : all) list.addView(personRow(p));
+    }
+
+    // ------------------------------------------------------------------ icons
+
+    private android.graphics.drawable.Drawable icon(int res, int color, int sizeDp) {
+        android.graphics.drawable.Drawable d = getDrawable(res).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
+        return d;
+    }
+
+    private View iconButton(int res, String label, int color, int bg, View.OnClickListener click) {
+        ImageView b = new ImageView(this);
+        b.setImageDrawable(icon(res, color, 22));
+        b.setContentDescription(label);
+        b.setScaleType(ImageView.ScaleType.CENTER);
+        b.setBackground(NecpraConversationsActivity.rounded(bg, 22, this));
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** One of the four header tiles: a rounded square in the tab's colour with its icon above the label. */
+    private void tile(TextView tv, int i, boolean on) {
+        int[] colors = {0xFF2563EB, 0xFF0284C7, 0xFFE11D48, 0xFF047857};
+        int[] icons = {R.drawable.ic_st_people, R.drawable.ic_st_globe, R.drawable.ic_st_play, R.drawable.ic_st_plus};
+        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                NecpraConversationsActivity.rounded(on ? colors[i] : (colors[i] & 0x00FFFFFF) | 0x24000000, 16, this),
+                icon(icons[i], on ? Color.WHITE : colors[i], 24)});
+        d.setLayerInset(1, dp(11), dp(11), dp(11), dp(11));
+        d.setBounds(0, 0, dp(46), dp(46));
+        tv.setCompoundDrawables(null, d, null, null);
     }
 
     private View sectionLabel(String s) {
@@ -1208,6 +1293,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(14), 0, dp(8), 0);
         col.addView(text(name, 16, t.text, true));
+        if (p.owner != null && p.owner.optBoolean("isAdmin", false)) col.addView(text("Necpra team", 11, t.accent, true));
         int n = p.items.size();
         col.addView(text((n == 1 ? "1 update" : n + " updates") + " \u00B7 " + ago(p.newest), 13, t.subtext, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1602,13 +1688,33 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add(0, 1, 0, "Share");
         if (!vOwn) pm.getMenu().add(0, 2, 1, "Report");
+        if (!mediaUrl(st).isEmpty()) pm.getMenu().add(0, 3, 2, "Download");
         pm.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 3) { downloadStatus(st); return true; }
             if (item.getItemId() == 1) shareStatus(st);
             else if (item.getItemId() == 2) reportStatus(st);
             return true;
         });
         pm.setOnDismissListener(m -> { if (vReply == null || !vReply.hasFocus()) vBlocked = false; });
         pm.show();
+    }
+
+    /** Saves the photo or video to the phone's Downloads folder. */
+    private void downloadStatus(JSONObject st) {
+        String url = mediaUrl(st);
+        if (!url.startsWith("https://")) { toast("This status has nothing to download"); return; }
+        if (Build.VERSION.SDK_INT < 29) { openLink(url); return; }   // older Android needs a storage permission; let the browser save it
+        try {
+            String name = "necpra-status-" + idOf(st) + ("video".equals(typeOf(st)) ? ".mp4" : ".jpg");
+            android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(Uri.parse(url));
+            r.setTitle(name);
+            r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name);
+            ((android.app.DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+            toast("Downloading\u2026");
+        } catch (Exception e) {
+            toast("Could not download");
+        }
     }
 
     private void shareStatus(JSONObject st) {
@@ -1879,69 +1985,156 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         cTab = 0;
 
         composer = new FrameLayout(this);
-        composer.setBackgroundColor(t.bg);
+        composer.setBackgroundColor(0xFF0B1220);
         composer.setClickable(true);
         root.addView(composer, new FrameLayout.LayoutParams(-1, -1));
         View fab = root.findViewWithTag("fab");
         if (fab != null) fab.setVisibility(View.GONE);
+        cFont = 0; cTurns = 0; cFilter = 0;
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         composer.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        // header
+        // top bar: close on the left, the tools for the current type on the right
         LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(t.surface);
-        bar.setPadding(dp(8), dp(6), dp(12), dp(6));
-        TextView x = text("\u2715", 20, t.text, true);
-        x.setPadding(dp(10), dp(6), dp(14), dp(6));
-        x.setOnClickListener(v -> requestCloseComposer());
-        bar.addView(x);
-        bar.addView(text("New status", 19, t.text, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        cPublish = text("Publish", 15, Color.WHITE, true);
-        cPublish.setPadding(dp(18), dp(9), dp(18), dp(9));
-        cPublish.setBackground(NecpraConversationsActivity.rounded(t.accent, 20, this));
-        cPublish.setOnClickListener(v -> publish());
-        bar.addView(cPublish);
+        bar.setPadding(dp(8), dp(8), dp(8), dp(8));
+        bar.addView(tool(R.drawable.ic_st_close, "Close", v -> requestCloseComposer()));
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        cEmojiBtn = tool(R.drawable.ic_st_emoji, "Emoji", v -> toggleTray(cEmojiTray));
+        cFontBtn = tool(R.drawable.ic_st_font, "Change font", v -> {
+            cFont = (cFont + 1) % FONT_NAMES.length;
+            cText.setTypeface(Typeface.create(FONT_FACES[cFont], Typeface.BOLD));
+        });
+        cColourBtn = tool(R.drawable.ic_st_palette, "Background colour", v -> toggleTray(cColourTray));
+        cRotateBtn = tool(R.drawable.ic_st_rotate, "Rotate photo", v -> { if (hasPhoto()) { cTurns = (cTurns + 1) % 4; showPhoto(); } });
+        cFilterBtn = tool(R.drawable.ic_st_filter, "Photo filter", v -> { if (hasPhoto()) { cFilter = (cFilter + 1) % 5; showPhoto(); } });
+        bar.addView(cEmojiBtn);
+        bar.addView(cFontBtn);
+        bar.addView(cColourBtn);
+        bar.addView(cRotateBtn);
+        bar.addView(cFilterBtn);
+        bar.addView(tool(R.drawable.ic_st_settings, "Status settings", v -> openSheet()));
         col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
-        // type tabs
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setBackgroundColor(t.surface);
-        String[] names = {"Text", "Photo/Video", "Poll", "Link"};
-        for (int i = 0; i < 4; i++) {
-            final int idx = i;
-            TextView tv = text(names[i], 14, t.subtext, true);
-            tv.setGravity(Gravity.CENTER);
-            tv.setPadding(0, dp(12), 0, dp(12));
-            tv.setOnClickListener(v -> selectComposerTab(idx));
-            cTabViews[i] = tv;
-            tabs.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
-        col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
-
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
+        // canvas
         FrameLayout panes = new FrameLayout(this);
-        panes.setPadding(dp(14), dp(14), dp(14), dp(14));
-        sv.addView(panes, new ViewGroup.LayoutParams(-1, -2));
-        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-
         cPanes[0] = buildTextPane();
         cPanes[1] = buildMediaPane();
         cPanes[2] = buildPollPane();
         cPanes[3] = buildLinkPane();
-        for (View p : cPanes) panes.addView(p, new FrameLayout.LayoutParams(-1, -2));
+        panes.addView(cPanes[0], new FrameLayout.LayoutParams(-1, -1));
+        for (int i = 1; i < 4; i++) {
+            ScrollView sv = new ScrollView(this);
+            sv.setFillViewport(true);
+            ((LinearLayout) cPanes[i]).setGravity(Gravity.CENTER_VERTICAL);
+            cPanes[i].setPadding(dp(16), dp(8), dp(16), dp(8));
+            sv.addView(cPanes[i], new ViewGroup.LayoutParams(-1, -2));
+            panes.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+            cPanes[i] = sv;
+        }
+        col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
+        col.addView(cColourTray);
+        col.addView(cEmojiTray = buildEmojiTray());
 
-        // footer: audience + duration (+ where a video goes)
+        // the four kinds of status
+        LinearLayout modes = new LinearLayout(this);
+        modes.setPadding(dp(8), dp(6), dp(8), dp(4));
+        String[] names = {"Text", "Photo", "Poll", "Link"};
+        int[] icons = {R.drawable.ic_st_text, R.drawable.ic_st_photo, R.drawable.ic_st_poll, R.drawable.ic_st_link};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            TextView tv = text(names[i], 11, Color.WHITE, true);
+            tv.setGravity(Gravity.CENTER);
+            tv.setPadding(0, dp(7), 0, dp(6));
+            tv.setCompoundDrawables(null, icon(icons[i], Color.WHITE, 22), null, null);
+            tv.setOnClickListener(v -> selectComposerTab(idx));
+            cTabViews[i] = tv;
+            modes.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        col.addView(modes, new LinearLayout.LayoutParams(-1, -2));
+
+        // audience + send
         LinearLayout foot = new LinearLayout(this);
-        foot.setOrientation(LinearLayout.HORIZONTAL);
         foot.setGravity(Gravity.CENTER_VERTICAL);
-        foot.setBackgroundColor(t.surface);
-        foot.setPadding(dp(12), dp(8), dp(12), dp(8));
+        foot.setPadding(dp(12), dp(8), dp(12), dp(12));
+        cAudiencePill = text("", 13, Color.WHITE, true);
+        cAudiencePill.setGravity(Gravity.CENTER_VERTICAL);
+        cAudiencePill.setPadding(dp(14), dp(10), dp(16), dp(10));
+        cAudiencePill.setBackground(NecpraConversationsActivity.rounded(0x24FFFFFF, 24, this));
+        cAudiencePill.setCompoundDrawables(icon(R.drawable.ic_st_people, Color.WHITE, 20), null, null, null);
+        cAudiencePill.setCompoundDrawablePadding(dp(8));
+        cAudiencePill.setOnClickListener(v -> openSheet());
+        foot.addView(cAudiencePill);
+        foot.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        cPublish = text("", 13, Color.WHITE, true);
+        cPublish.setGravity(Gravity.CENTER);
+        cPublish.setContentDescription("Publish");
+        cPublish.setMinWidth(dp(54));
+        cPublish.setMinHeight(dp(54));
+        cPublish.setPadding(dp(15), 0, dp(15), 0);
+        cPublish.setBackground(NecpraConversationsActivity.rounded(0xFF16A34A, 27, this));
+        cPublish.setCompoundDrawables(icon(R.drawable.ic_st_send, Color.WHITE, 24), null, null, null);
+        cPublish.setOnClickListener(v -> publish());
+        foot.addView(cPublish);
+        col.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+
+        buildSheet();
+        selectComposerTab(0);
+        refreshFooter();
+        cText.requestFocus();
+    }
+
+    private View tool(int res, String label, View.OnClickListener click) {
+        return iconButton(res, label, Color.WHITE, 0x24FFFFFF, click);
+    }
+
+    private void toggleTray(View tray) {
+        boolean show = tray.getVisibility() != View.VISIBLE;
+        cColourTray.setVisibility(View.GONE);
+        cEmojiTray.setVisibility(View.GONE);
+        if (show) { hideKeyboard(composer); tray.setVisibility(View.VISIBLE); }
+    }
+
+    private View buildEmojiTray() {
+        android.widget.GridLayout g = new android.widget.GridLayout(this);
+        g.setColumnCount(8);
+        g.setPadding(dp(8), dp(8), dp(8), dp(8));
+        g.setVisibility(View.GONE);
+        String[] all = {"\uD83D\uDE00", "\uD83D\uDE02", "\uD83D\uDE0D", "\uD83E\uDD70", "\uD83D\uDE0E", "\uD83E\uDD29", "\uD83D\uDE22", "\uD83D\uDE21",
+                "\uD83D\uDE4F", "\uD83D\uDC4F", "\uD83D\uDCAA", "\uD83D\uDD25", "\u2728", "\uD83C\uDF89", "\uD83C\uDF93", "\uD83D\uDCDA",
+                "\u26BD", "\uD83C\uDFB5", "\uD83C\uDF72", "\uD83C\uDF0D", "\u2764\uFE0F", "\uD83D\uDCAF", "\uD83D\uDC4D", "\uD83E\uDD1D"};
+        for (final String e : all) {
+            TextView tv = text(e, 22, Color.WHITE, false);
+            tv.setGravity(Gravity.CENTER);
+            tv.setOnClickListener(v -> {
+                int a = Math.max(0, cText.getSelectionStart()), b = Math.max(a, cText.getSelectionEnd());
+                cText.getText().replace(a, b, e);
+            });
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams(
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f));
+            lp.width = 0;
+            lp.height = dp(40);
+            g.addView(tv, lp);
+        }
+        return g;
+    }
+
+    /** Audience, timing and video destination live in a sheet that only opens on request. */
+    private void buildSheet() {
+        cSheet = new FrameLayout(this);
+        cSheet.setBackgroundColor(0x8C000000);
+        cSheet.setVisibility(View.GONE);
+        cSheet.setOnClickListener(v -> cSheet.setVisibility(View.GONE));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClickable(true);
+        box.setPadding(dp(16), dp(16), dp(16), dp(20));
+        box.setBackground(NecpraConversationsActivity.rounded(t.surface, 20, this));
+        box.addView(text("Status settings", 17, t.text, true));
+        box.addView(text("Tap a line to change it", 12, t.subtext, false));
         cPrivacyBtn = footBtn("");
         cPrivacyBtn.setOnClickListener(v -> {
             cPrivacy = "all_contacts".equals(cPrivacy) ? "public" : "public".equals(cPrivacy) ? "private" : "all_contacts";
@@ -1954,29 +2147,37 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
             cTarget = "status".equals(cTarget) ? "both" : "both".equals(cTarget) ? "vibe" : "status";
             refreshFooter();
         });
-        foot.addView(cPrivacyBtn);
-        foot.addView(cDurationBtn);
-        foot.addView(cTargetBtn);
-        col.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(cPrivacyBtn, gap(12));
+        box.addView(cDurationBtn, gap(8));
+        box.addView(cTargetBtn, gap(8));
+        TextView done = text("Done", 15, Color.WHITE, true);
+        done.setGravity(Gravity.CENTER);
+        done.setPadding(0, dp(12), 0, dp(12));
+        done.setBackground(NecpraConversationsActivity.rounded(t.accent, 22, this));
+        done.setOnClickListener(v -> cSheet.setVisibility(View.GONE));
+        box.addView(done, gap(14));
+        cSheet.addView(box, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        composer.addView(cSheet, new FrameLayout.LayoutParams(-1, -1));
+    }
 
-        selectComposerTab(0);
+    private void openSheet() {
+        hideKeyboard(composer);
         refreshFooter();
-        cText.requestFocus();
+        cSheet.setVisibility(View.VISIBLE);
     }
 
     private TextView footBtn(String s) {
-        TextView tv = text(s, 13, t.text, true);
-        tv.setPadding(dp(12), dp(8), dp(12), dp(8));
-        tv.setBackground(NecpraConversationsActivity.rounded(t.bg, 16, this));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, 0, dp(8), 0);
-        tv.setLayoutParams(lp);
+        TextView tv = text(s, 15, t.text, true);
+        tv.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tv.setBackground(NecpraConversationsActivity.rounded(t.bg, 14, this));
         return tv;
     }
 
     private void refreshFooter() {
         if (cPrivacyBtn == null) return;
-        cPrivacyBtn.setText("all_contacts".equals(cPrivacy) ? "\uD83D\uDC65 My contacts" : "public".equals(cPrivacy) ? "\uD83C\uDF10 Public" : "\uD83D\uDD12 Only me");
+        String who = "all_contacts".equals(cPrivacy) ? "My contacts" : "public".equals(cPrivacy) ? "Public" : "Only me";
+        cPrivacyBtn.setText(who);
+        cAudiencePill.setText(who);
         cDurationBtn.setText("\u23F1 " + DURATIONS[cDurationIdx] + "s");
         cDurationBtn.setVisibility(cTab == 1 && cMediaVideo ? View.GONE : View.VISIBLE);
         cTargetBtn.setVisibility(cTab == 1 && cMediaVideo ? View.VISIBLE : View.GONE);
@@ -1987,10 +2188,49 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         cTab = idx;
         for (int i = 0; i < 4; i++) {
             cPanes[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
-            cTabViews[i].setTextColor(i == idx ? t.accent : t.subtext);
-            cTabViews[i].setBackgroundColor(t.surface);
+            cTabViews[i].setBackground(i == idx ? NecpraConversationsActivity.rounded(0x24FFFFFF, 12, this) : null);
         }
+        cEmojiBtn.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
+        cFontBtn.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
+        cColourBtn.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
+        boolean photo = idx == 1 && cMediaUri != null && !cMediaVideo;
+        cRotateBtn.setVisibility(photo ? View.VISIBLE : View.GONE);
+        cFilterBtn.setVisibility(photo ? View.VISIBLE : View.GONE);
+        cColourTray.setVisibility(View.GONE);
+        cEmojiTray.setVisibility(View.GONE);
         refreshFooter();
+    }
+
+    private boolean hasPhoto() { return cMediaUri != null && !cMediaVideo; }
+
+    private void showPhoto() {
+        final Uri u = cMediaUri;
+        final int turns = cTurns, filter = cFilter;
+        reads.execute(() -> {
+            final Bitmap b = editPhoto(decodeForPreview(u), turns, filter);
+            ui.post(() -> { if (composer != null && u.equals(cMediaUri) && turns == cTurns && filter == cFilter) cPreview.setImageBitmap(b); });
+        });
+    }
+
+    /** Rotation and filter are drawn into the picture itself, so what is uploaded matches the preview. */
+    private static Bitmap editPhoto(Bitmap b, int turns, int filter) {
+        if (b == null) return null;
+        if (turns != 0) {
+            Matrix m = new Matrix();
+            m.postRotate(90 * turns);
+            b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        }
+        if (filter == 0) return b;
+        android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+        if (filter == 1) cm.setSaturation(0f);
+        else if (filter == 2) cm.set(new float[]{0.5f, 0.6f, 0.15f, 0, 0, 0.3f, 0.7f, 0.15f, 0, 0, 0.25f, 0.5f, 0.25f, 0, 0, 0, 0, 0, 1, 0});
+        else if (filter == 3) cm.setSaturation(1.6f);
+        else cm.setScale(1.2f, 1.2f, 1.2f, 1f);
+        Bitmap out = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+        new android.graphics.Canvas(out).drawBitmap(b, 0, 0, paint);
+        return out;
     }
 
     private EditText field(String hint, int maxLen, boolean multiline) {
@@ -2035,12 +2275,12 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         cText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(700)});
         cText.setPadding(dp(20), dp(20), dp(20), dp(20));
         cTextBox.addView(cText, new FrameLayout.LayoutParams(-1, -1));
-        pane.addView(cTextBox, new LinearLayout.LayoutParams(-1, dp(280)));
+        pane.addView(cTextBox, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout sw = new LinearLayout(this);
-        sw.setOrientation(LinearLayout.HORIZONTAL);
+        sw.setPadding(dp(12), dp(10), dp(12), dp(10));
         for (final String bgv : BACKGROUNDS) {
             View dot = new View(this);
             dot.setBackground(gradientFor(bgv));
@@ -2048,13 +2288,14 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
                 @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
             });
             dot.setClipToOutline(true);
-            dot.setOnClickListener(v -> { cBg = bgv; cTextBox.setBackground(gradientFor(cBg)); });
+            dot.setOnClickListener(v -> { cBg = bgv; cTextBox.setBackground(gradientFor(cBg)); cColourTray.setVisibility(View.GONE); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
             lp.setMargins(0, 0, dp(10), 0);
             sw.addView(dot, lp);
         }
         hs.addView(sw);
-        pane.addView(hs, gap(14));
+        hs.setVisibility(View.GONE);
+        cColourTray = hs;
         return pane;
     }
 
@@ -2082,14 +2323,14 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         pane.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
         cPreview = new ImageView(this);
-        cPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cPreview.setBackground(NecpraConversationsActivity.rounded(t.surface, 12, this));
+        cPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cPreview.setBackground(NecpraConversationsActivity.rounded(0xFF000000, 12, this));
         cPreview.setClipToOutline(true);
         cPreview.setVisibility(View.GONE);
         pane.addView(cPreview, new LinearLayout.LayoutParams(-1, dp(260)));
         ((LinearLayout.LayoutParams) cPreview.getLayoutParams()).topMargin = dp(14);
 
-        cMediaInfo = text("Statuses stay up for 24 hours. Videos are limited to 20 seconds.", 13, t.subtext, false);
+        cMediaInfo = text("Statuses stay up for 24 hours. Videos are limited to 20 seconds.", 13, 0xFFCBD5E1, false);
         pane.addView(cMediaInfo, gap(10));
         cCaption = field("Add a caption (optional)", 600, true);
         pane.addView(cCaption, gap(14));
@@ -2138,6 +2379,8 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         cMediaUri = uri;
         cMediaVideo = video;
         cVideoMs = 0;
+        cTurns = 0;
+        cFilter = 0;
         if (video) {
             try {
                 MediaMetadataRetriever mr = new MediaMetadataRetriever();
@@ -2162,7 +2405,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
             cMediaInfo.setText("\uD83D\uDCF7 " + queryName(uri));
         }
         cPreview.setVisibility(View.VISIBLE);
-        refreshFooter();
+        selectComposerTab(1);
     }
 
     private Bitmap decodeForPreview(Uri uri) {
@@ -2218,7 +2461,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         if (cPublish == null) return;
         cPublish.setEnabled(!on);
         cPublish.setAlpha(on ? 0.6f : 1f);
-        cPublish.setText(label);
+        cPublish.setText(on ? "  " + label : "");
     }
 
     private void publish() {
@@ -2279,7 +2522,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
                 body.put("content", content);
                 body.put("caption", caption);
                 body.put("background", bg);
-                body.put("font", "system-ui");
+                body.put("font", FONT_NAMES[cFont]);
                 body.put("publicationTarget", target);
                 body.put("vibeDurationHours", 24);
                 body.put("privacy", privacy);
@@ -2404,6 +2647,7 @@ public class NecpraStatusActivity extends AppCompatActivity implements NecpraRea
         float sc = 1600f / Math.max(b.getWidth(), b.getHeight());
         if (sc < 1f) b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * sc), Math.round(b.getHeight() * sc), true);
 
+        b = editPhoto(b, cTurns, cFilter);
         File f = File.createTempFile("status_", ".jpg", getCacheDir());
         try (FileOutputStream fo = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 85, fo); }
         return f;

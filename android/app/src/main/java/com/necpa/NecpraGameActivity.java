@@ -39,6 +39,17 @@ import java.util.concurrent.Executors;
  * layer when the screen closes. A game only builds its own scene and rules.
  */
 public abstract class NecpraGameActivity extends Activity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
     public static final String EXTRA_LEVEL = "level";
     public static final String EXTRA_ROOM = "room";
     public static final String EXTRA_MODE = "mode";

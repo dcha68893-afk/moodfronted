@@ -29,6 +29,12 @@ import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
 import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
     private static final String BACKGROUND_WORK_NAME = "necpra-native-maintenance";
 
     @Override
@@ -45,6 +51,8 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         showLaunchCover();
+        // Web pages follow the same font cap as the Java screens.
+        getBridge().getWebView().getSettings().setTextZoom(Math.round(getResources().getConfiguration().fontScale * 100));
 
         // Hardware / gesture back. Capacitor core has no back handling of its own (that lives in @capacitor/app, which
         // this project does not include), so back closed the app from any web screen. Step back through WebView history

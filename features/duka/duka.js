@@ -463,7 +463,7 @@ function cartHtml() {
 }
 function viewPos() {
   return '<div class="bar"><input id="posQ" class="grow" type="search" placeholder="Search product or scan barcode" value="' + esc(S.posQ) + '" autocomplete="off"><button class="btn2" data-act="openScan" type="button" aria-label="Scan barcode" style="flex:0 0 auto"><i class="fas fa-barcode"></i> Scan</button><button class="btn2" data-act="openCam" type="button" aria-label="Camera sell" style="flex:0 0 auto"><i class="fas fa-camera"></i> Camera</button></div>' + parkedHtml() +
-    '<details class="card"><summary><b>Type what you sold</b> (not in the list)</summary><label>Item</label><input id="qName" maxlength="160"><div class="two"><div><label>Price (KSh)</label><input id="qPrice" inputmode="decimal"></div><div><label>Quantity</label><input id="qQty" inputmode="decimal" value="1"></div></div><div class="actions"><button class="btn" type="button" onclick="sellTyped(this)">Add to sale</button></div></details>' +
+    '<details class="card"><summary><b>Type what you sold</b> (not in the list)</summary><label>Item</label><input id="qName" maxlength="160"><div class="two"><div><label>Price (KSh)</label><input id="qPrice" inputmode="decimal"></div><div><label>Quantity</label><input id="qQty" inputmode="decimal" value="1"></div></div><label>Buying price (optional, so profit is right)</label><input id="qCost" inputmode="decimal"><div class="actions"><button class="btn" type="button" data-act="sellTyped">Add to sale</button></div></details>' +
     '<div id="posResults">' + posResults() + '</div><h3>Current sale</h3><div id="posCart">' + cartHtml() + '</div>';
 }
 // Typing in qty/price/discount must not rebuild the DOM (focus would be lost) — patch the numbers in place.
@@ -484,9 +484,32 @@ function addToCart(id) {
 async function sellTyped(btn) {
   var name = val('qName'), price = numOrNull('qPrice'), qty = Number(val('qQty'));
   if (!name || !(price > 0) || !(qty > 0)) return toast('Enter the item, price and quantity', true);
-  var id = uuid();
-  var o = { id: id, clientOpId: uuid(), name: name, category: 'Typed sale', unit: 'piece', buyingPrice: price, sellingPrice: price, minStock: 0, stockQty: qty };
+  var cost = numOrNull('qCost'), hasCost = cost !== null && cost >= 0;
+  await refresh(); // stock may have changed since the screen was drawn
+  var old = S.products.filter(function (p) { return String(p.name).trim().toLowerCase() === name.toLowerCase(); })[0];
+  if (old && old.category !== 'Typed sale') return toast(old.name + ' is already in your list. Add it from the list above.', true);
   busy(btn, true, 'Adding…');
+  if (old) {
+    // Typed before: reuse that product, adding only the stock this sale still needs.
+    try {
+      var line = S.cart.filter(function (l) { return l.productId === old.id; })[0];
+      var total = (line ? Number(line.qty) : 0) + qty, short = Math.round((total - old.stockQty) * 1000) / 1000;
+      var base = '/shops/' + S.shopId + '/products/' + old.id;
+      if (hasCost) await write({ type: 'product.update', id: uuid(), method: 'PATCH', path: base, body: { buyingPrice: cost }, label: 'Buying price: ' + old.name, offlineOk: true });
+      if (short > 0) {
+        var op = uuid();
+        await write({ type: 'stock.adjust', id: op, path: base + '/stock', body: { qtyChange: short, type: 'adjustment', note: 'Typed sale', clientOpId: op }, label: 'Typed item: ' + old.name, offlineOk: true });
+      }
+      if (!S.saleId) S.saleId = uuid();
+      var have = Math.max(old.stockQty, total);
+      if (line) { line.qty = total; line.price = price; line.stock = have; }
+      else S.cart.push({ productId: old.id, name: old.name, unit: old.unit, price: price, qty: qty, stock: have });
+      saveCart(); await refresh(); render();
+    } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
+    return;
+  }
+  var id = uuid();
+  var o = { id: id, clientOpId: uuid(), name: name, category: 'Typed sale', unit: 'piece', buyingPrice: hasCost ? cost : price, sellingPrice: price, minStock: 0, stockQty: qty };
   try {
     await write({ type: 'product.create', id: id, path: '/shops/' + S.shopId + '/products', body: o, label: 'Typed item: ' + name, offlineOk: true });
     if (!S.saleId) S.saleId = uuid();
@@ -2569,6 +2592,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'closeModal') { closeModal(); if (S.tab === 'pos') render(); }
   else if (a === 'addToCart') addToCart(id);
   else if (a === 'rmLine') { S.cart.splice(Number(t.dataset.i), 1); if (!S.cart.length) S.saleId = null; saveCart(); render(); }
+  else if (a === 'sellTyped') sellTyped(t);
   else if (a === 'clearCart') clearCart();
   else if (a === 'parkBill') parkBill();
   else if (a === 'resumeBill') resumeBill(Number(t.dataset.i));

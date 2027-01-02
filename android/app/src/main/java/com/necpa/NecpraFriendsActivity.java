@@ -96,6 +96,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class NecpraFriendsActivity extends AppCompatActivity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
+
     static final String EXTRA_SECTION = "section";
     static final String RES_SESSION_EXPIRED = "sessionExpired";
     static final String RES_UNAVAILABLE = "unavailable";   // screen could not be shown: web Friends takes over
@@ -166,6 +177,8 @@ public class NecpraFriendsActivity extends AppCompatActivity {
     private JSONArray blocked = new JSONArray();
     private JSONArray discover = new JSONArray();
     private String discoverReason = "";
+    private boolean discoverMore = false;
+    private int discoverTotal = 0;
     private String discoverMode = "suggest"; // suggest | browse | search
     private boolean discoverLoading = false;
     private String discoverError = null;
@@ -460,7 +473,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
             incoming = arr(st, "incoming");
             outgoing = arr(st, "outgoing");
             blocked = arr(st, "blocked");
-            discover = arr(st, "discover");
+            discover = arr(st, "discoverFof");
             discoverReason = st.optString("discoverReason", "");
         } else {
             // First paint from the encrypted background snapshot that WorkManager already keeps.
@@ -488,7 +501,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
             st.put("outgoing", outgoing);
             st.put("blocked", blocked);
             if (!"search".equals(discoverMode)) {
-                st.put("discover", discover);
+                st.put("discoverFof", discover);
                 st.put("discoverReason", discoverReason);
             }
             SharedPreferences p = authPrefs();
@@ -916,22 +929,6 @@ public class NecpraFriendsActivity extends AppCompatActivity {
     // Discover / search (reads only; never queued)
     // ------------------------------------------------------------------
 
-    private boolean suggestionsEnabled() {
-        try {
-            String snap = NativeBackgroundSync.readSnapshot(this);
-            if (snap == null) return true;
-            JSONObject s = new JSONObject(snap).optJSONObject("settings");
-            if (s == null) return true;
-            JSONObject d = s.optJSONObject("data");
-            JSONObject root = d != null && d.optJSONObject("settings") != null ? d.optJSONObject("settings")
-                    : (s.optJSONObject("settings") != null ? s.optJSONObject("settings") : d != null ? d : s);
-            JSONObject f = root.optJSONObject("friends");
-            return f == null || f.optBoolean("friendSuggestions", true);
-        } catch (Exception e) {
-            return true;
-        }
-    }
-
     private void loadDiscover(String mode, String q) {
         discoverMode = mode;
         discoverError = null;
@@ -942,19 +939,23 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         final String path;
         try {
             if ("search".equals(mode)) path = "/api/friend-discovery/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&limit=50";
-            else if ("browse".equals(mode)) path = "/api/friend-discovery/browse?offset=0&limit=60";
-            else path = "/api/friend-discovery/suggestions?limit=30";
+            // Friends of your friends, a few at a time; a refresh keeps as many as are already open.
+            else path = "/api/friend-discovery/browse?offset=0&limit=" + Math.max(DISCOVER_STEP, Math.min(100, discover.length()));
         } catch (Exception e) { return; }
         reads.execute(() -> {
             try {
                 JSONObject r = request("GET", path, null);
                 JSONObject d = r.optJSONObject("data");
                 final JSONArray users = arr(d, "users");
-                final String reason = d == null ? "" : d.optString("reason", "browse".equals(mode) ? "browse" : "");
+                final String reason = d == null ? "" : d.optString("reason", "");
+                final boolean more = d != null && d.optBoolean("hasMore", false);
+                final int total = d == null ? 0 : d.optInt("total", users.length());
                 ui.post(() -> {
                     if (seq != discoverSeq.get() || finishing) return;
                     discover = users;
                     discoverReason = "search".equals(mode) ? "search" : reason;
+                    discoverMore = more && !"search".equals(mode);
+                    discoverTotal = total;
                     discoverLoading = false;
                     if (!"search".equals(mode)) saveCache();
                     render();
@@ -992,7 +993,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         if ("discover".equals(t)) {
             String q = searchBox.getText().toString().trim();
             if (q.length() >= 2) loadDiscover("search", q);
-            else if (discover.length() == 0 || "search".equals(discoverMode)) loadDiscover(suggestionsEnabled() ? "suggest" : "browse", "");
+            else if (discover.length() == 0 || "search".equals(discoverMode)) loadDiscover("suggest", "");
             else { render(); loadDiscover(discoverMode, ""); }
         } else {
             render();
@@ -1006,7 +1007,7 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         if (!"discover".equals(tab)) return;
         searchDebounce = () -> {
             if (query.length() >= 2) loadDiscover("search", query);
-            else if ("search".equals(discoverMode)) loadDiscover(suggestionsEnabled() ? "suggest" : "browse", "");
+            else if ("search".equals(discoverMode)) loadDiscover("suggest", "");
         };
         ui.postDelayed(searchDebounce, 350);
     }
@@ -1159,36 +1160,74 @@ public class NecpraFriendsActivity extends AppCompatActivity {
         body.addView(blockedLink);
     }
 
+    private static final int DISCOVER_STEP = 8;
+
     private void renderDiscover() {
-        LinearLayout chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        chips.addView(chip("Suggested for you", !"browse".equals(discoverMode) && !"search".equals(discoverMode),
-                () -> { searchBox.setText(""); loadDiscover("suggest", ""); }));
-        chips.addView(chip("Browse all users", "browse".equals(discoverMode),
-                () -> { searchBox.setText(""); loadDiscover("browse", ""); }));
-        body.addView(chips);
+        boolean searching = "search".equals(discoverMode);
+        body.addView(emptyBox(searching ? "Search results" : "People you may know",
+                searching ? "" : "Friends of your friends. Search a name to find anyone else."));
+        if (searching) body.addView(wideButton("Clear search", false, () -> { searchBox.setText(""); discover = new JSONArray(); loadDiscover("suggest", ""); }));
 
-        String heading = "search".equals(discoverMode) ? "Search results"
-                : "mutuals".equals(discoverReason) ? "People you may know" : "Discover people";
-        body.addView(sectionTitle(heading, discover.length() + " shown"));
+        if (discoverLoading && discover.length() == 0) { body.addView(emptyBox("Loading\u2026", "")); return; }
+        if (discoverError != null && discover.length() == 0) { body.addView(emptyBox(discoverError, "")); return; }
 
-        if (discoverLoading && discover.length() == 0) {
-            body.addView(emptyBox("Loading\u2026", ""));
-            return;
-        }
-        if (discoverError != null && discover.length() == 0) {
-            body.addView(emptyBox(discoverError, ""));
-            return;
-        }
-        int shown = 0;
+        String count = !searching && discoverTotal > discover.length() ? discover.length() + " of " + discoverTotal + " shown" : discover.length() + " shown";
+        if (discover.length() > 0) body.addView(sectionTitle(searching ? "People" : "Suggested", count));
         for (int i = 0; i < discover.length(); i++) {
             JSONObject u = discover.optJSONObject(i);
             if (u == null) continue;
             int mutual = u.optInt("mutualCount", 0);
             body.addView(personCard(u, mutual > 0 ? mutual + " mutual friend" + (mutual == 1 ? "" : "s") : ""));
-            shown++;
         }
-        if (shown == 0) body.addView(emptyBox("No people found", "Try another username."));
+        if (discover.length() == 0) body.addView(searching ? emptyBox("No people found", "Try another username.")
+                : emptyBox("No suggestions yet", "Add a friend by searching their name; their friends will then appear here."));
+        else if (discoverMore && !searching) body.addView(wideButton(discoverLoading ? "Loading\u2026" : "Show more", true, this::loadMoreDiscover));
+    }
+
+    private View wideButton(String label, boolean primary, Runnable onTap) {
+        TextView b = text(label, 14, primary ? Color.WHITE : cText, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        b.setBackground(primary ? rounded(0xFF2563EB, 0xFF2563EB, 14) : rounded(cCard, cLine, 14));
+        b.setOnClickListener(v -> onTap.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(6), 0, dp(12));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void loadMoreDiscover() {
+        if (discoverLoading) return;
+        discoverLoading = true;
+        final int seq = discoverSeq.incrementAndGet();
+        final String path = "/api/friend-discovery/browse?offset=" + discover.length() + "&limit=" + DISCOVER_STEP;
+        render();
+        reads.execute(() -> {
+            try {
+                JSONObject d = request("GET", path, null).optJSONObject("data");
+                final JSONArray users = arr(d, "users");
+                final boolean more = d != null && d.optBoolean("hasMore", false);
+                final int total = d == null ? 0 : d.optInt("total", 0);
+                ui.post(() -> {
+                    if (seq != discoverSeq.get() || finishing) return;
+                    for (int i = 0; i < users.length(); i++) discover.put(users.optJSONObject(i));
+                    discoverMore = more;
+                    discoverTotal = total;
+                    discoverLoading = false;
+                    saveCache();
+                    render();
+                });
+            } catch (NativeBackgroundSync.SessionExpiredException se) {
+                ui.post(this::sessionExpired);
+            } catch (Throwable t) {
+                ui.post(() -> {
+                    if (seq != discoverSeq.get() || finishing) return;
+                    discoverLoading = false;
+                    render();
+                    toast("Couldn't load more. Check your connection.");
+                });
+            }
+        });
     }
 
     private void renderRequests() {

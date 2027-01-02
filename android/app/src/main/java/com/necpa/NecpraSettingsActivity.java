@@ -45,6 +45,17 @@ import java.util.concurrent.Executors;
  * another settings store. Browser/PWA keeps the web settings implementation.
  */
 public class NecpraSettingsActivity extends AppCompatActivity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
     static final String EXTRA_SECTION = "section";
     static final String RES_CHANGED = "settingsChanged";
     static final String RES_LOGGED_OUT = "loggedOut";

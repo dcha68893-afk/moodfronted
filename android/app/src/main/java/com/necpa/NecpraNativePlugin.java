@@ -1049,6 +1049,14 @@ public class NecpraNativePlugin extends Plugin {
         call.resolve(out);
     }
 
+    /** The web layer owns the language choice; Java screens read this copy. */
+    @PluginMethod
+    public void setLanguage(PluginCall call) {
+        String lang = call.getString("lang", "en");
+        getContext().getSharedPreferences("necpra_ui", android.content.Context.MODE_PRIVATE).edit().putString("lang", lang).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void openNativeProfile(PluginCall call) {
         try {

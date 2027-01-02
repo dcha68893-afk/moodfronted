@@ -1,5 +1,6 @@
 package com.necpa;
 
+import org.json.JSONObject;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -50,6 +51,17 @@ import java.util.concurrent.Executors;
  */
 public class NecpraConversationsActivity extends AppCompatActivity implements NecpraMessageRepository.Listener {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(NecpraConversationsActivity.fit(base));
+    }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle state) {
+        super.onPostCreate(state);
+        NecpraConversationsActivity.localise(this);
+    }
+
     static final String RES_SESSION_EXPIRED = "sessionExpired";
     static final String RES_GROUP_ID = "groupId";
     static final String RES_OPEN_WEB_GROUPS = "openWebGroups";   // "Manage" tapped: hand over to the web group module (create / members / settings)
@@ -88,6 +100,85 @@ public class NecpraConversationsActivity extends AppCompatActivity implements Ne
             mineBubble = 0xFF2563EB; mineText = 0xFFFFFFFF;
             theirsBubble = dark ? 0xFF1F2937 : 0xFFFFFFFF; theirsText = text;
             danger = 0xFFDC2626;
+        }
+    }
+
+    // ---- one size for every phone -------------------------------------------------------------
+    // The screens were designed on a 393dp-wide phone. Narrower phones shrink everything a little so the same
+    // layout fits; tablets grow a little. Very large system fonts are capped so buttons do not break apart.
+    static Context fit(Context base) {
+        android.content.res.Configuration now = base.getResources().getConfiguration();
+        int sw = now.smallestScreenWidthDp;
+        if (sw <= 0) return base;
+        float k = sw < 393 ? Math.max(0.84f, sw / 393f) : sw >= 600 ? 1.15f : 1f;
+        float font = Math.max(0.85f, Math.min(now.fontScale, 1.15f));
+        if (k == 1f && font == now.fontScale) return base;
+        android.content.res.Configuration c = new android.content.res.Configuration(now);
+        c.densityDpi = Math.round(now.densityDpi * k);
+        c.screenWidthDp = Math.round(now.screenWidthDp / k);
+        c.screenHeightDp = Math.round(now.screenHeightDp / k);
+        c.smallestScreenWidthDp = Math.round(sw / k);
+        c.fontScale = font;
+        return base.createConfigurationContext(c);
+    }
+
+    // ---- language -----------------------------------------------------------------------------
+    // The chosen language is picked on first launch (see js/config.js). Screens built in Java are translated from the
+    // same word list the web pages use: assets/public/i18n/<code>.json. Only exact, whole labels are replaced.
+    private static String wordsLang = "";
+    private static JSONObject words;
+
+    static JSONObject words(Context c) {
+        String lang = c.getSharedPreferences("necpra_ui", Context.MODE_PRIVATE).getString("lang", "en");
+        if (!lang.equals(wordsLang)) {
+            wordsLang = lang;
+            words = null;
+            if (!"en".equals(lang) && lang.matches("[a-z]{2}")) {
+                try (InputStream in = c.getAssets().open("public/i18n/" + lang + ".json")) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    words = new JSONObject(out.toString("UTF-8"));
+                } catch (Exception ignored) { }
+            }
+        }
+        return words;
+    }
+
+    static void localise(android.app.Activity a) {
+        final JSONObject w = words(a);
+        if (w == null) return;
+        final View top = a.getWindow().getDecorView();
+        top.getViewTreeObserver().addOnGlobalLayoutListener(() -> translate(top, w));
+    }
+
+    // "Choose photo" with an icon or symbol in front, or "Loading..." -> translate the words, keep the symbols.
+    private static final java.util.regex.Pattern LABEL = java.util.regex.Pattern.compile("^([^A-Za-z]*)([\\s\\S]*?)(\\s*(?:\u2026|\\.\\.\\.|:)?)$");
+
+    private static String say(JSONObject w, CharSequence text) {
+        if (text == null || text.length() == 0 || text.length() > 120) return null;
+        String t = text.toString(), to = w.optString(t, "");
+        if (!to.isEmpty()) return to;
+        java.util.regex.Matcher m = LABEL.matcher(t);
+        if (!m.matches()) return null;
+        to = w.optString(m.group(2), "");
+        return to.isEmpty() ? null : m.group(1) + to + m.group(3);
+    }
+
+    private static void translate(View v, JSONObject w) {
+        // Lists hold people's names and messages, which are never translated.
+        if (v.getClass().getName().contains("RecyclerView")) return;
+        if (v instanceof android.widget.EditText) {          // never what the person typed, only the hint
+            android.widget.EditText e = (android.widget.EditText) v;
+            String to = say(w, e.getHint());
+            if (to != null && !to.contentEquals(e.getHint())) e.setHint(to);
+        } else if (v instanceof TextView) {
+            CharSequence s = ((TextView) v).getText();
+            String to = say(w, s);
+            if (to != null && !to.contentEquals(s)) ((TextView) v).setText(to);
+        } else if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) translate(g.getChildAt(i), w);
         }
     }
 
